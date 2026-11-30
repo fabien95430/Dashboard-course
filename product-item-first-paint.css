@@ -99,13 +99,16 @@ html .catalog-controls>.categories,
 html .catalog-controls>.dish-filters{
   order:3!important;
   min-width:0!important;
-  height:48px!important;
+  align-self:end!important;
+  /* 8px réservés au-dessus des filtres : le rail défile (overflow-x), il rognerait sinon
+     la pastille du chip Favoris (top:-6px). Le rail déborde vers le haut, les filtres ne bougent pas. */
+  height:56px!important;
   margin:0 2px!important;
   display:flex;
-  align-items:center;
+  align-items:flex-end;
   gap:9px!important;
   overflow-x:auto;
-  padding:0!important;
+  padding:8px 0 0!important;
   scrollbar-width:none;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior-inline:contain;
@@ -173,11 +176,11 @@ html .catalog-view>#products.is-catalog-mode-hidden{
   html .catalog-controls>.dish-filters{
     grid-row:4!important;
     align-self:end!important;
-    height:38px!important;
+    height:46px!important;
     margin-left:0!important;
     margin-right:0!important;
     gap:7px!important;
-    padding:0!important;
+    padding:8px 0 0!important;
   }
   /* Le rail déborde jusqu'aux bords, seul le premier filtre reste aligné. */
   html .catalog-controls>.categories .cat:first-child,

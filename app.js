@@ -2030,6 +2030,7 @@ function enterFamilyMode(info){
   status('','Synchronisé','Liste famille');
   setAccountKind('family');
   if(info?.needsDeviceName)openFamilyDeviceDialog();
+  void prepareFamilyUpdate();
 }
 function leaveFamilyMode(){
   state.family=false;state.demo=false;state.items=[];
@@ -3723,6 +3724,39 @@ async function checkForUpdateBeforeUnlock(){
     if(!reloading&&(state.securityMode==='unlock'||state.securityMode==='login'))setUnlockGate(false);
   }
 }
+/* Mise à jour des comptes famille (jamais d'écran de connexion chez eux) : Ma liste s'ouvre
+   toujours sans attente. La nouvelle version s'installe en arrière-plan, à l'ouverture et à chaque
+   retour sur l'appli, puis l'appli redémarre dessus au retour suivant, seulement si rien n'est en
+   cours (popup ouverte, saisie). Un seul rechargement par version : jamais de boucle. */
+const FAMILY_UPDATE_RELOAD_KEY='courses-family-update-reloaded-from';
+let familyUpdateReady=false,familyUpdateCheck=null;
+function prepareFamilyUpdate(){
+  if(!state.family||familyUpdateReady||familyUpdateCheck)return familyUpdateCheck;
+  familyUpdateCheck=latestAppVersionStatus()
+    .then(status=>{familyUpdateReady=status==='ready'})
+    .catch(error=>console.warn('courses-app: mise à jour famille',error))
+    .finally(()=>{familyUpdateCheck=null});
+  return familyUpdateCheck;
+}
+function familyUpdateBusy(){
+  if(document.querySelector('dialog[open],.overlay.is-visible'))return true;
+  const active=document.activeElement;
+  return !!active&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName||'');
+}
+// Retour sur l'appli : redémarre sur la version déjà installée, sinon prépare la suivante.
+function applyFamilyUpdateOnResume(){
+  if(!state.family)return false;
+  const fromVersion=String(currentAppVersion());
+  let alreadyTried=false;
+  try{alreadyTried=sessionStorage.getItem(FAMILY_UPDATE_RELOAD_KEY)===fromVersion}catch(_){}
+  if(familyUpdateReady&&!alreadyTried&&!familyUpdateBusy()){
+    try{sessionStorage.setItem(FAMILY_UPDATE_RELOAD_KEY,fromVersion)}catch(_){}
+    location.reload();
+    return true;
+  }
+  void prepareFamilyUpdate();
+  return false;
+}
 /* Mise à jour depuis l'en-tête : l'étape en cours s'écrit sous le titre de Réglages, dans le style du sous-titre ;
    le résultat s'efface ensuite en fondu et le sous-titre d'origine revient. */
 const HEADER_STATUS_HOLD_MS={ok:3500,new:3500,error:6000};
@@ -3888,6 +3922,7 @@ function resumeForegroundSession(){
     state.view='list';
     renderView();
   }
+  if(applyFamilyUpdateOnResume())return;
   if(lockExempt()){
     refreshItems();
     return;

@@ -95,3 +95,11 @@ test('les marques À racheter suivent le thème global',()=>{
   assert.match(css,/\.product\.is-due \.pcat\{color:var\(--due\);font-weight:700\}/);
   assert.match(css,/\.cat \.cat-count\{[^}]*background:var\(--danger\);[^}]*text-box:trim-both cap alphabetic/);
 });
+
+test('le rail des catégories laisse la place à la pastille Favoris (pas de rognage en haut)',()=>{
+  const css=fs.readFileSync(new URL('../product-item-first-paint.css',import.meta.url),'utf8');
+  const desktop=css.slice(css.indexOf('html .catalog-controls>.categories,'),css.indexOf('html .catalog-controls>.categories::-webkit-scrollbar'));
+  assert.match(desktop,/align-self:end!important;[\s\S]*height:56px!important;[\s\S]*padding:8px 0 0!important/);
+  const mobile=css.slice(css.indexOf('@media(max-width:520px){'));
+  assert.match(mobile,/height:46px!important;[\s\S]*?padding:8px 0 0!important/);
+});

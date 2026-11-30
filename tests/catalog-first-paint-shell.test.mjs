@@ -214,7 +214,7 @@ test('le Catalogue occupe la première page avec neuf cartes plus grandes, sans 
   assert.ok(row>132,'les tuiles sont réellement agrandies');
   assert.ok(style.includes('overflow-y:auto;'),'défilement natif conservé');
   assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=610'));
+  assert.ok(index.includes('product-item-first-paint.css?v=916'));
 });
 
 test('le rail des catégories défile bord à bord et les cartes Produits restent ivoire clair et les boutons + vert forêt',()=>{
@@ -254,7 +254,7 @@ test('les grilles Produits et Plats défilent sous la barre Liquid Glass sans pe
   assert.ok(catalog.includes("'./dishes.css?v=675'"));
   assert.ok(sw.includes('"./dishes.css?v=675"'));
   assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=610'));
+  assert.ok(index.includes('product-item-first-paint.css?v=916'));
 });
 
 test('sélection sauge visible et lettres descendantes non rognées sur les trois vues',()=>{
@@ -270,7 +270,7 @@ test('sélection sauge visible et lettres descendantes non rognées sur les troi
   assert.ok(catalog.includes("'./dishes.css?v=675'"));
   assert.ok(sw.includes('"./dishes.css?v=675"'));
   assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=610'));
+  assert.ok(index.includes('product-item-first-paint.css?v=916'));
   const localImages=read('dish-local-images.js');
   const version=localImages.match(/const APP_VERSION='(v\d+)'/)?.[1];
   assert.ok(version,'version applicative introuvable');
