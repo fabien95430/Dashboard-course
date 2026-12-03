@@ -1,0 +1,78 @@
+name: Photos de plats remplacées
+
+# Quand une photo www/Plats/<nom>.png est ajoutée ou remplacée sur main (par exemple
+# « Add files via upload » sur GitHub), refait ses copies WebP (cartes et fiches),
+# met à jour les empreintes des visuels de sw.js et incrémente la version globale,
+# pour que les téléphones remplacent l'ancienne photo dès la mise à jour suivante.
+# Les commits poussés ici avec GITHUB_TOKEN ne relancent pas ce workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/Plats/*.png'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dish-photos
+  cancel-in-progress: false
+
+jobs:
+  copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Lister les photos ajoutées ou remplacées
+        id: photos
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+          names = []
+          for commit in event.get('commits') or []:
+              for path in (commit.get('added') or []) + (commit.get('modified') or []):
+                  if path.startswith('www/Plats/') and path.endswith('.png') and path.count('/') == 2:
+                      names.append(path)
+          photos = [p for p in dict.fromkeys(names) if Path(p).is_file()]
+          print('Photos :', photos or 'aucune')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write('list=' + ' '.join(photos) + '\n')
+
+      - uses: actions/setup-python@v5
+        if: steps.photos.outputs.list != ''
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        if: steps.photos.outputs.list != ''
+        with:
+          node-version: 24
+
+      - name: Refaire les copies WebP et la version
+        if: steps.photos.outputs.list != ''
+        run: |
+          pip install --quiet pillow
+          python3 scripts/make_dish_cards.py ${{ steps.photos.outputs.list }}
+          python3 -c "import sys; sys.path.insert(0, 'scripts'); import bureau_agent; print('v%d' % bureau_agent.bump_versions([]))"
+
+      - name: Valider et publier sur main
+        if: steps.photos.outputs.list != ''
+        run: |
+          git config user.name 'Photos de plats'
+          git config user.email 'photos@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && { echo 'Rien à publier'; exit 0; }
+          VERSION=$(grep -o "APP_VERSION='v[0-9]*'" dish-local-images.js | grep -o 'v[0-9]*')
+          git commit -q -m "$VERSION — photos de plats remplacées : ${{ steps.photos.outputs.list }}"
+          git fetch --depth=20 origin main
+          git rebase origin/main
+          bash scripts/validate_repo.sh
+          git push origin HEAD:main

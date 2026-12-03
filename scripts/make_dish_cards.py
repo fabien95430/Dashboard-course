@@ -6,7 +6,11 @@ Chaque photo www/Plats/<nom>.png reste la source :
 - www/Plats/fiches/<nom>.webp (1200 px, qualité 92) pour la photo de la fiche plat (~290 Ko au lieu de ~2,4 Mo).
 Sans copie WebP, l'application reprend automatiquement la photo PNG d'origine (plus lente).
 Nécessite Pillow.
-Usage : python3 scripts/make_dish_cards.py [--force]
+Usage :
+  python3 scripts/make_dish_cards.py [--force]          copies manquantes (ou toutes avec --force)
+  python3 scripts/make_dish_cards.py www/Plats/x.png …  refait les copies de ces photos (photo remplacée)
+La photo de fiche reste sous FICHE_MAX_BYTES (tests/dish-image-loading.test.mjs) : la qualité baisse
+par paliers si besoin.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ TARGETS = (
     (SOURCE / "cartes", 720, 92),
     (SOURCE / "fiches", 1200, 92),
 )
+FICHE_MAX_BYTES = 400 * 1024
 
 
 def make_copies(photo: Path, force: bool = False) -> list[Path]:
@@ -38,15 +43,26 @@ def make_copies(photo: Path, force: bool = False) -> list[Path]:
         with Image.open(photo) as image:
             image = image.convert("RGB")
             height = round(image.height * width / image.width)
-            image.resize((width, height), Image.LANCZOS).save(copy, "WEBP", quality=quality, method=6)
+            resized = image.resize((width, height), Image.LANCZOS)
+            for step in (quality, 90, 88, 86, 84, 82, 80):
+                if step > quality:
+                    continue
+                resized.save(copy, "WEBP", quality=step, method=6)
+                if target.name != "fiches" or copy.stat().st_size < FICHE_MAX_BYTES:
+                    break
         created.append(copy)
     return created
 
 
 def main() -> int:
-    force = "--force" in sys.argv[1:]
+    args = sys.argv[1:]
+    force = "--force" in args
+    named = [ROOT / arg for arg in args if arg.endswith(".png")]
+    # Photos nommées (remplacées) : copies toujours refaites ; sinon, toutes les photos du dossier.
+    photos = [photo for photo in named if photo.is_file()] if named else sorted(SOURCE.glob("*.png"))
+    force = force or bool(named)
     created = 0
-    for photo in sorted(SOURCE.glob("*.png")):
+    for photo in photos:
         for copy in make_copies(photo, force):
             created += 1
             print(f"copie créée : {copy.relative_to(ROOT)}")

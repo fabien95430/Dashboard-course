@@ -80,7 +80,8 @@ def main() -> None:
                 raise ValueError('Le visuel produit doit être enregistré en WebP')
         else:
             width,height=png_dimensions(image)
-            expected=(1536,1024)
+            # Photo recadrée en 4:3 par scripts/integrate_dish.py (DISH_PHOTO_SIZE).
+            expected=(1448,1086)
             allowed_dimensions={expected}
             if path.suffix.lower()!='.png':
                 raise ValueError('Le visuel du plat doit être enregistré en PNG')

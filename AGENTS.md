@@ -105,6 +105,8 @@ Toute la suite `tests/*.test.mjs` doit être verte. Aucune baseline en échec ne
 
 Après tout ajout, remplacement ou suppression d'image dans `www/Items/` ou `www/Plats/{cartes,fiches}/`, lancer `python3 scripts/update_visual_hashes.py` et committer `sw.js` dans le même commit que l'image. Les scripts d'intégration le font déjà ; `tests/visual-hashes.test.mjs` échoue si une empreinte manque.
 
+Une photo de plat `www/Plats/<nom>.png` ajoutée ou remplacée directement sur `main` (envoi depuis GitHub) est traitée par `.github/workflows/dish-photos.yml` : copies WebP refaites (`scripts/make_dish_cards.py <photos>`), empreintes de `sw.js` et version globale incrémentée, en un commit validé.
+
 Ne jamais réintroduire de liste de visuels à invalider dans `sw.js` (ancienne `UPDATED_ITEM_VISUALS`, qui grossissait à chaque version), ni d'invalidation fondée sur ETag/Last-Modified : GitHub Pages remet ces marqueurs à neuf à chaque mise en ligne, ce qui faisait re-télécharger toutes les images et afficher les nouvelles avec une ouverture de retard. Ne pas affaiblir ce test pour faire passer un changement.
 
 ## Visuels des plats

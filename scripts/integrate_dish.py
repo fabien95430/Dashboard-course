@@ -240,6 +240,34 @@ def image_prompt(name: str, metadata: dict, child: bool) -> str:
     )
 
 
+# Format des photos de plats de l'app (cartes iPhone en 4:3) : la génération sort du 1536x1024 (3:2),
+# recadré au centre en 4:3 puis mis à 1448x1086 comme les photos existantes de www/Plats/.
+DISH_PHOTO_SIZE = (1448, 1086)
+
+
+def fit_dish_photo(image: bytes) -> bytes:
+    """Recadre au centre la photo générée en 4:3 et la met au format DISH_PHOTO_SIZE (PNG)."""
+    import io
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image)) as source:
+        photo = source.convert("RGB")
+    target_ratio = DISH_PHOTO_SIZE[0] / DISH_PHOTO_SIZE[1]
+    width, height = photo.size
+    if width / height > target_ratio:
+        crop_width = round(height * target_ratio)
+        left = (width - crop_width) // 2
+        photo = photo.crop((left, 0, left + crop_width, height))
+    elif width / height < target_ratio:
+        crop_height = round(width / target_ratio)
+        top = (height - crop_height) // 2
+        photo = photo.crop((0, top, width, top + crop_height))
+    photo = photo.resize(DISH_PHOTO_SIZE, Image.LANCZOS)
+    output = io.BytesIO()
+    photo.save(output, "PNG", optimize=True)
+    return output.getvalue()
+
+
 def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> bytes:
     model = os.getenv("COURSES_IMAGE_MODEL", "gpt-image-2")
     # Référence photographique réelle ; un nom de fichier dans le prompt ne suffit pas.
@@ -257,8 +285,8 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
         "L'image jointe est une RÉFÉRENCE DE STYLE UNIQUEMENT : retrouve son angle trois-quarts, sa perspective "
         "légèrement plongeante, sa lumière chaude naturelle, son assiette et son fond de table en bois. "
         "Ne copie jamais ses ingrédients : la nourriture doit être uniquement celle du plat demandé. "
-        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE : fichier source 1536x1024 recadré avec object-fit: cover "
-        "dans un cadre proche de 4:3. Toute l'assiette et le plat doivent tenir dans les 80 % centraux de la largeur. "
+        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE : fichier source 1536x1024 recadré ensuite au centre en 4:3 (1448x1086), "
+        "puis affiché avec object-fit: cover. Toute l'assiette et le plat doivent tenir dans les 80 % centraux de la largeur. "
         "L'assiette est centrée, entière ou quasi entière, avec une marge naturelle visible de table sur les côtés. "
         "Ne prends pas une vue strictement zénithale ; le bord de l'assiette et le volume du plat restent visibles. "
         "Aucun texte, main, watermark, collage, second plat, bord coupé ou angle différent de la référence."
@@ -384,7 +412,7 @@ def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tup
     if image_path.exists():
         fail(f"Le fichier image existe déjà: {filename}")
     image_path.parent.mkdir(parents=True, exist_ok=True)
-    image_path.write_bytes(image)
+    image_path.write_bytes(fit_dish_photo(image))
     catalog_path.write_text(catalog_text, encoding="utf-8")
     quantities_path.write_text(quantities_text, encoding="utf-8")
     dishes_path.write_text(dishes_text, encoding="utf-8")
