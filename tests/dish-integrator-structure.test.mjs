@@ -101,3 +101,21 @@ test('v905 : l intégration automatique d un plat crée sa vignette de carte et 
   assert.match(workflow,/"www\/Plats\/cartes\/\$stem\.webp" "www\/Plats\/fiches\/\$stem\.webp"/);
   assert.match(workflow,/pip install --quiet --disable-pip-version-check "Pillow>=10,<12"\s*python3 scripts\/run_openai_integration\.py dish/);
 });
+
+test('l ajout des quantités d un plat conserve tout catalog-quantities.js',()=>{
+  const python=String.raw`
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / 'scripts'))
+import integrate_dish
+original = Path('catalog-quantities.js').read_text(encoding='utf-8')
+updated = integrate_dish.insert_dish_needs(original, 'Plat test', {'Bœuf': 300})
+assert len(updated) == len(original) + len("  'Plat test':{'Bœuf':300},\n"), 'Le fichier a été tronqué'
+assert updated.endswith(original[-200:]), 'La fin du fichier a disparu'
+assert "  'Plat test':{'Bœuf':300},\n" in updated
+`;
+  const result=spawnSync('python3',['-c',python],{
+    cwd:new URL('../',import.meta.url),encoding:'utf8'
+  });
+  assert.equal(result.status,0,result.stderr||result.stdout);
+});

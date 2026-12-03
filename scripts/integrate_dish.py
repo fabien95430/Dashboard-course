@@ -325,7 +325,7 @@ def insert_dish_needs(text: str, name: str, needs: dict[str, float]) -> str:
     entry = "  " + js_quote(name) + ":{" + ",".join(
         js_quote(item) + ":" + format(amount, "g") for item, amount in needs.items()
     ) + "},\n"
-    return text[:start.end()] + entry + text[start.end()]
+    return text[:start.end()] + entry + text[start.end():]
 
 
 def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tuple[int, str]:
