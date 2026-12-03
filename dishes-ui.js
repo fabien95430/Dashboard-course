@@ -25,7 +25,7 @@ const DISHES=Object.freeze([
   {name:'Poulet riz légumes',photoId:'20258760',tags:['Poulet'],ingredients:['Poulet','Riz basmati','Poivrons','Courgettes','Carottes']},
   {name:'Wrap poulet crudités',photoId:'29535635',tags:['Poulet','Rapides'],ingredients:['Wraps','Poulet','Salade verte','Tomates','Avocat']},
   {name:'Poulet crème champignons',photoId:'5713768',tags:['Poulet'],ingredients:['Poulet','Crème fraîche','Champignons','Riz basmati']},
-  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides'],ingredients:['Salade verte','Poulet','Parmesan','Croûtons','Sauce César']},
+  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides'],ingredients:['Salade verte','Blanc de poulet','Parmesan','Croûtons','Sauce César']},
   {name:'Poulet tomate mozzarella',photoId:'33158330',tags:['Poulet'],ingredients:['Escalopes de poulet','Mozzarella','Tomates','Sauce tomate']},
   {name:'Poulet brocoli riz',photoId:'21822134',tags:['Poulet'],ingredients:['Poulet','Brocoli','Riz basmati','Crème fraîche']},
   {name:'Fajitas poulet',photoId:'32371281',tags:['Poulet','Rapides'],ingredients:['Galettes de blé','Poulet','Poivrons','Oignons rouges','Avocat']},
@@ -91,7 +91,7 @@ const DISHES=Object.freeze([
   {name:'Riz au lait',photoId:'',tags:['Dessert'],ingredients:['Lait entier','Riz long','Sucre','Vanille']},
   {name:'Rougail saucisse',photoId:'',tags:['Viandes'],ingredients:['Saucisses','Tomates pelées','Oignons jaunes','Ail','Piments','Riz long','Gingembre','Curcuma']},
   {name:'Steak tartare',photoId:'',tags:['Viandes','Rapides'],ingredients:['Bœuf','Cornichon','Échalotes','Moutarde','Œufs','Persil']},
-  {name:'Salade gésiers',photoId:'',tags:['Viandes','Rapides'],ingredients:['Salade verte','Bacon','Croûtons','Noix','Huile d\'olive','Vinaigre balsamique']},
+  {name:'Salade gésiers',photoId:'',tags:['Viandes','Rapides'],ingredients:['Salade verte','Gésiers','Bacon','Croûtons','Noix']},
 ]);
 window.COURSES_DISH_NAMES=Object.freeze(DISHES.map(dish=>dish.name));
 // Ingrédients de base de chaque plat : référence pour les modifications des familles (écran « Familles »).
