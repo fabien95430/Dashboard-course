@@ -25,7 +25,7 @@ const DISHES=Object.freeze([
   {name:'Poulet riz légumes',photoId:'20258760',tags:['Poulet'],ingredients:['Poulet','Riz basmati','Poivrons','Courgettes','Carottes']},
   {name:'Wrap poulet crudités',photoId:'29535635',tags:['Poulet','Rapides'],ingredients:['Wraps','Poulet','Salade verte','Tomates','Avocat']},
   {name:'Poulet crème champignons',photoId:'5713768',tags:['Poulet'],ingredients:['Poulet','Crème fraîche','Champignons','Riz basmati']},
-  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides','Salades'],ingredients:['Salade verte','Blanc de poulet','Parmesan','Croûtons','Sauce César']},
+  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides','Salades'],ingredients:['Salade verte','Filets de poulet','Parmesan','Croûtons','Sauce César']},
   {name:'Poulet tomate mozzarella',photoId:'33158330',tags:['Poulet'],ingredients:['Escalopes de poulet','Mozzarella','Tomates','Sauce tomate']},
   {name:'Poulet brocoli riz',photoId:'21822134',tags:['Poulet'],ingredients:['Poulet','Brocoli','Riz basmati','Crème fraîche']},
   {name:'Fajitas poulet',photoId:'32371281',tags:['Poulet','Rapides'],ingredients:['Galettes de blé','Poulet','Poivrons','Oignons rouges','Avocat']},

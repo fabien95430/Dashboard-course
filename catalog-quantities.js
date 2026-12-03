@@ -371,7 +371,7 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Poulet riz légumes':{'Poulet':250,'Riz basmati':140,'Poivrons':150,'Courgettes':150,'Carottes':150},
   'Wrap poulet crudités':{'Wraps':2,'Poulet':200,'Salade verte':0.5,'Tomates':150,'Avocat':1},
   'Poulet crème champignons':{'Poulet':250,'Crème fraîche':100,'Champignons':250,'Riz basmati':140},
-  'Salade César':{'Salade verte':0.5,'Blanc de poulet':4,'Parmesan':40,'Croûtons':50,'Sauce César':60},
+  'Salade César':{'Salade verte':0.5,'Filets de poulet':200,'Parmesan':40,'Croûtons':50,'Sauce César':60},
   'Poulet tomate mozzarella':{'Escalopes de poulet':250,'Mozzarella':125,'Tomates':200,'Sauce tomate':100},
   'Poulet brocoli riz':{'Poulet':250,'Brocoli':300,'Riz basmati':140,'Crème fraîche':60},
   'Fajitas poulet':{'Galettes de blé':2,'Poulet':200,'Poivrons':200,'Oignons rouges':100,'Avocat':1},

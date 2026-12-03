@@ -22,11 +22,11 @@ test('aucun plat ne contient huile, vinaigre, sel ni poivre', () => {
   assert.doesNotMatch(needs.slice(0, needs.indexOf('});')), /'(Huile[^']*|Vinaigre[^']*|Sel|Poivre)':/);
 });
 
-test('Salade César utilise du blanc de poulet, pas un poulet entier', () => {
+test('Salade César utilise des filets de poulet, pas un poulet entier', () => {
   const ingredients = dishIngredients('Salade César');
-  assert.ok(ingredients.includes('Blanc de poulet'));
-  assert.ok(!ingredients.includes('Poulet'));
-  assert.match(quantities, /'Salade César':\{[^}]*'Blanc de poulet':\d/);
+  assert.ok(ingredients.includes('Filets de poulet'));
+  assert.ok(!ingredients.includes('Poulet') && !ingredients.includes('Blanc de poulet'));
+  assert.match(quantities, /'Salade César':\{[^}]*'Filets de poulet':\d/);
 });
 
 test('Salade gésiers ajoute bien les gésiers', () => {
