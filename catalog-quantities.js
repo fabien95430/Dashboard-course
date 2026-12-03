@@ -348,6 +348,7 @@ const RECIPE_UNITS=Object.freeze({
 });
 
 const DISH_NEEDS_FOR_TWO=Object.freeze({
+  'Salade gésiers':{'Salade verte':100,'Bacon':100,'Croûtons':40,'Noix':25,'Huile d\'olive':20,'Vinaigre balsamique':10},
   'Steak tartare':{'Bœuf':300,'Cornichon':40,'Échalotes':50,'Moutarde':15,'Œufs':2,'Persil':8},
   'Spaghetti carbonara':{'Spaghetti':200,'Lardons':100,'Œufs':2,'Parmesan':80},
   'Spaghetti bolognaise':{'Spaghetti':200,'Viande hachée':200,'Sauce tomate':200,'Oignons jaunes':100,'Carottes':100,'Ail':1},
