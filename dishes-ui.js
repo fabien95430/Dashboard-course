@@ -25,15 +25,15 @@ const DISHES=Object.freeze([
   {name:'Poulet riz légumes',photoId:'20258760',tags:['Poulet'],ingredients:['Poulet','Riz basmati','Poivrons','Courgettes','Carottes']},
   {name:'Wrap poulet crudités',photoId:'29535635',tags:['Poulet','Rapides'],ingredients:['Wraps','Poulet','Salade verte','Tomates','Avocat']},
   {name:'Poulet crème champignons',photoId:'5713768',tags:['Poulet'],ingredients:['Poulet','Crème fraîche','Champignons','Riz basmati']},
-  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides'],ingredients:['Salade verte','Blanc de poulet','Parmesan','Croûtons','Sauce César']},
+  {name:'Salade César',photoId:'8251537',tags:['Poulet','Rapides','Salades'],ingredients:['Salade verte','Blanc de poulet','Parmesan','Croûtons','Sauce César']},
   {name:'Poulet tomate mozzarella',photoId:'33158330',tags:['Poulet'],ingredients:['Escalopes de poulet','Mozzarella','Tomates','Sauce tomate']},
   {name:'Poulet brocoli riz',photoId:'21822134',tags:['Poulet'],ingredients:['Poulet','Brocoli','Riz basmati','Crème fraîche']},
   {name:'Fajitas poulet',photoId:'32371281',tags:['Poulet','Rapides'],ingredients:['Galettes de blé','Poulet','Poivrons','Oignons rouges','Avocat']},
   {name:'Saumon riz brocoli',photoId:'10156758',tags:['Poissons'],ingredients:['Saumon','Riz basmati','Brocoli','Citrons']},
   {name:'Cabillaud pommes de terre',photoId:'32645261',tags:['Poissons'],ingredients:['Cabillaud','Pommes de terre','Haricots verts','Citrons']},
   {name:'Crevettes nouilles asiatiques',photoId:'17952224',tags:['Poissons'],ingredients:['Crevettes','Nouilles chinoises','Poivrons','Carottes','Sauce soja']},
-  {name:'Salade saumon avocat',photoId:'9001197',tags:['Poissons','Rapides'],ingredients:['Saumon fumé','Avocat','Salade verte','Tomates','Citrons']},
-  {name:'Salade thon riz maïs',photoId:'9218773',tags:['Poissons','Rapides'],ingredients:['Thon en boîte','Riz long','Maïs en boîte','Tomates','Concombres']},
+  {name:'Salade saumon avocat',photoId:'9001197',tags:['Poissons','Rapides','Salades'],ingredients:['Saumon fumé','Avocat','Salade verte','Tomates','Citrons']},
+  {name:'Salade thon riz maïs',photoId:'9218773',tags:['Poissons','Rapides','Salades'],ingredients:['Thon en boîte','Riz long','Maïs en boîte','Tomates','Concombres']},
   {name:'Moules frites',photoId:'10432619',tags:['Poissons','Rapides'],ingredients:['Moules','Frites surgelées']},
   {name:'Hot-dog',photoId:'4113456',tags:['Viandes','Rapides'],ingredients:['Pains hot-dog','Saucisses','Oignons jaunes']},
   {name:'Omelette jambon fromage',photoId:'12310569',tags:['Viandes','Rapides'],ingredients:['Œufs','Jambon blanc','Fromage râpé','Champignons']},
@@ -45,7 +45,7 @@ const DISHES=Object.freeze([
   {name:'Buddha bowl quinoa',photoId:'8286776',tags:['Végé'],ingredients:['Quinoa','Avocat','Pois chiches','Carottes','Concombres']},
   {name:'Gratin de courgettes',photoId:'16824040',tags:['Végé'],ingredients:['Courgettes','Crème fraîche','Fromage râpé','Œufs']},
   {name:'Ratatouille',photoId:'36863876',tags:['Végé'],ingredients:['Tomates','Courgettes','Aubergines','Poivrons','Oignons jaunes','Ail']},
-  {name:'Salade chèvre noix',photoId:'25524078',tags:['Végé','Rapides'],ingredients:['Salade verte','Chèvre','Noix','Tomates']},
+  {name:'Salade chèvre noix',photoId:'25524078',tags:['Végé','Rapides','Salades'],ingredients:['Salade verte','Chèvre','Noix','Tomates']},
   {name:'Pâtes pesto mozzarella',photoId:'18171195',tags:['Pâtes','Végé','Rapides'],ingredients:['Penne','Pesto','Mozzarella','Tomates']},
   {name:'Chili sin carne',photoId:'36040965',tags:['Végé'],ingredients:['Haricots rouges','Maïs en boîte','Tomates pelées','Poivrons','Oignons jaunes','Riz basmati','Carottes','Chili']},
   {name:'Riz champignons parmesan',photoId:'31779539',tags:['Végé'],ingredients:['Riz long','Champignons','Parmesan','Crème fraîche']},
@@ -66,9 +66,9 @@ const DISHES=Object.freeze([
   {name:'Quiche lorraine',photoId:'',tags:['Viandes'],ingredients:['Pâte brisée','Œufs','Lardons','Crème fraîche','Lait']},
   {name:'Quiche poireaux chèvre',photoId:'',tags:['Végé'],ingredients:['Pâte brisée','Poireaux','Chèvre','Œufs','Crème fraîche']},
   {name:'Tarte tomate mozzarella',photoId:'',tags:['Végé'],ingredients:['Pâte brisée','Tomates','Mozzarella','Moutarde','Basilic']},
-  {name:'Salade poulet avocat',photoId:'',tags:['Poulet','Rapides'],ingredients:['Poulet','Avocat','Salade verte','Tomates']},
-  {name:'Salade César saumon',photoId:'',tags:['Poissons','Rapides'],ingredients:['Salade verte','Saumon','Parmesan','Croûtons','Sauce César','Citrons']},
-  {name:'Salade mozzarella avocat',photoId:'',tags:['Végé','Rapides'],ingredients:['Mozzarella','Avocat','Tomates','Salade verte']},
+  {name:'Salade poulet avocat',photoId:'',tags:['Poulet','Rapides','Salades'],ingredients:['Poulet','Avocat','Salade verte','Tomates']},
+  {name:'Salade César saumon',photoId:'',tags:['Poissons','Rapides','Salades'],ingredients:['Salade verte','Saumon','Parmesan','Croûtons','Sauce César','Citrons']},
+  {name:'Salade mozzarella avocat',photoId:'',tags:['Végé','Rapides','Salades'],ingredients:['Mozzarella','Avocat','Tomates','Salade verte']},
   {name:'Saumon pommes de terre',photoId:'',tags:['Poissons'],ingredients:['Saumon','Pommes de terre','Citrons']},
   {name:'Saumon crème épinards',photoId:'',tags:['Poissons'],ingredients:['Saumon','Crème fraîche','Épinards','Riz basmati']},
   {name:'Cabillaud riz légumes',photoId:'',tags:['Poissons'],ingredients:['Cabillaud','Riz basmati','Poivrons','Courgettes','Carottes']},
@@ -91,13 +91,13 @@ const DISHES=Object.freeze([
   {name:'Riz au lait',photoId:'',tags:['Dessert'],ingredients:['Lait entier','Riz long','Sucre','Vanille']},
   {name:'Rougail saucisse',photoId:'',tags:['Viandes'],ingredients:['Saucisses','Tomates pelées','Oignons jaunes','Ail','Piments','Riz long','Gingembre','Curcuma']},
   {name:'Steak tartare',photoId:'',tags:['Viandes','Rapides'],ingredients:['Bœuf','Cornichon','Échalotes','Moutarde','Œufs','Persil']},
-  {name:'Salade gésiers',photoId:'',tags:['Viandes','Rapides'],ingredients:['Salade verte','Gésiers','Bacon','Croûtons','Noix']},
+  {name:'Salade gésiers',photoId:'',tags:['Viandes','Rapides','Salades'],ingredients:['Salade verte','Gésiers','Bacon','Croûtons','Noix']},
 ]);
 window.COURSES_DISH_NAMES=Object.freeze(DISHES.map(dish=>dish.name));
 // Ingrédients de base de chaque plat : référence pour les modifications des familles (écran « Familles »).
 window.COURSES_DISH_BASE=Object.freeze(Object.fromEntries(DISHES.map(dish=>[dish.name,Object.freeze([...dish.ingredients])])));
 
-const FILTERS=['Tous','Favoris','Dessert','Enfants','Pâtes','Poissons','Poulet','Rapides','Végé','Viandes'];
+const FILTERS=['Tous','Favoris','Dessert','Enfants','Pâtes','Poissons','Poulet','Rapides','Salades','Végé','Viandes'];
 const STORAGE_FAVORITES='courses-dish-favorites-v1';
 const STORAGE_CUSTOMIZATIONS='courses-dish-customizations-v1';
 const RECIPE_CUSTOMIZATION_SERVINGS=2;
@@ -853,7 +853,7 @@ function renderDishFilters(){
 }
 function visibleDishes(){
   const needle=normalize(searchInput?.value||'');
-  return DISHES.filter(dish=>{
+  const dishes=DISHES.filter(dish=>{
     if(!needle){
       if(filter==='Favoris'&&!favorites.has(dish.name))return false;
       if(filter!=='Tous'&&filter!=='Favoris'&&!dish.tags.includes(filter))return false;
@@ -862,6 +862,9 @@ function visibleDishes(){
     const hay=normalize([dish.name,...dish.tags,...dish.ingredients].join(' '));
     return needle.split(' ').filter(Boolean).every(token=>hay.includes(token));
   });
+  // Favoris : ordre alphabétique, pas l'ordre d'ajout des plats.
+  if(!needle&&filter==='Favoris')dishes.sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+  return dishes;
 }
 function syncDishFavorite(card,name){
   const button=card?.querySelector('.dish-favorite');

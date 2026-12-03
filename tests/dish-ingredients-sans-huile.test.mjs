@@ -33,3 +33,14 @@ test('Salade gésiers ajoute bien les gésiers', () => {
   assert.ok(dishIngredients('Salade gésiers').includes('Gésiers'));
   assert.match(quantities, /'Salade gésiers':\{[^}]*'Gésiers':\d/);
 });
+
+test('catégorie Salades : filtre présent et toutes les salades y sont rangées', () => {
+  assert.match(dishes, /const FILTERS=\[[^\]]*'Salades'[^\]]*\]/);
+  const salads = dishes.split('\n').filter(l => /^\s*\{name:'Salade /.test(l));
+  assert.ok(salads.length >= 8);
+  salads.forEach(line => assert.match(line, /tags:\[[^\]]*'Salades'/));
+});
+
+test('Favoris : plats triés par ordre alphabétique', () => {
+  assert.match(dishes, /filter==='Favoris'\)dishes\.sort\(\(a,b\)=>a\.name\.localeCompare\(b\.name,'fr'/);
+});
