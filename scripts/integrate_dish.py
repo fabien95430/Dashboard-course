@@ -240,9 +240,12 @@ def image_prompt(name: str, metadata: dict, child: bool) -> str:
     )
 
 
-# Format des photos de plats de l'app (cartes iPhone en 4:3) : la génération sort du 1536x1024 (3:2),
-# recadré au centre en 4:3 puis mis à 1448x1086 comme les photos existantes de www/Plats/.
+# Format des photos de plats de l'app (cartes iPhone en 4:3), comme les photos existantes de www/Plats/.
+# La génération est demandée directement en 4:3 (côtés multiples de 16) : aucune partie de l'assiette
+# n'est retirée, la photo est seulement réduite à DISH_PHOTO_SIZE. Le recadrage centré de fit_dish_photo
+# ne sert plus que de garde-fou si l'API renvoyait un autre format.
 DISH_PHOTO_SIZE = (1448, 1086)
+DISH_GENERATION_SIZE = "1472x1104"
 
 
 def fit_dish_photo(image: bytes) -> bytes:
@@ -285,8 +288,8 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
         "L'image jointe est une RÉFÉRENCE DE STYLE UNIQUEMENT : retrouve son angle trois-quarts, sa perspective "
         "légèrement plongeante, sa lumière chaude naturelle, son assiette et son fond de table en bois. "
         "Ne copie jamais ses ingrédients : la nourriture doit être uniquement celle du plat demandé. "
-        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE : fichier source 1536x1024 recadré ensuite au centre en 4:3 (1448x1086), "
-        "puis affiché avec object-fit: cover. Toute l'assiette et le plat doivent tenir dans les 80 % centraux de la largeur. "
+        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE : image au format 4:3, affichée avec object-fit: cover. "
+        "Toute l'assiette et le plat doivent tenir dans les 80 % centraux de la largeur. "
         "L'assiette est centrée, entière ou quasi entière, avec une marge naturelle visible de table sur les côtés. "
         "Ne prends pas une vue strictement zénithale ; le bord de l'assiette et le volume du plat restent visibles. "
         "Aucun texte, main, watermark, collage, second plat, bord coupé ou angle différent de la référence."
@@ -297,7 +300,7 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
             "model": model,
             "images": [{"image_url": reference_image}],
             "prompt": image_prompt(name, metadata, child) + "\n\n" + framing,
-            "size": "1536x1024",
+            "size": DISH_GENERATION_SIZE,
             "quality": "high",
             "output_format": "png",
             "background": "opaque",

@@ -25,10 +25,12 @@ test('make_dish_cards refait les copies des photos nommées et garde la fiche so
   assert.match(script,/update_visual_hashes\.refresh\(\)/);
 });
 
-test('la photo générée (1536x1024) est recadrée au centre en 4:3, au format 1448x1086 des photos de plats',async()=>{
+test('la photo de plat est générée directement en 4:3 et mise au format 1448x1086 (recadrage centré en garde-fou)',async()=>{
   const {execFileSync,spawnSync}=await import('node:child_process');
   const validator=read('scripts/validate_generated_asset.py');
   assert.match(validator,/expected=\(1448,1086\)/);
+  assert.match(read('scripts/integrate_dish.py'),/DISH_GENERATION_SIZE = "1472x1104"/);
+  assert.match(read('scripts/integrate_dish.py'),/"size": DISH_GENERATION_SIZE,/);
   assert.match(read('scripts/integrate_dish.py'),/image_path\.write_bytes\(fit_dish_photo\(image\)\)/);
   // Le recadrage réel demande Pillow (installé par les automatisations, pas forcément par la CI).
   if(spawnSync('python3',['-c','import PIL']).status!==0)return;

@@ -70,7 +70,7 @@ import integrate_dish as dish
 calls=[]
 def stub(url,payload,key,timeout=180):
     assert url.endswith('/images/edits')
-    assert payload['size']=='1536x1024'
+    assert payload['size']=='1472x1104'
     assert payload['images'][0]['image_url'].startswith('data:image/png;base64,')
     assert '80 % centraux' in payload['prompt']
     assert 'object-fit: cover' in payload['prompt']
