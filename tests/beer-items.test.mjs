@@ -16,7 +16,7 @@ const beers=[
 ];
 
 test('la catégorie bières recense exactement les neuf références validées sans doublon',()=>{
-  const catalog=read('catalog.js').toString();
+  const catalog=read('js/catalog/catalog.js').toString();
   const match=catalog.match(/"Bières & vins":(\[[^\]]+\])/);
   assert.ok(match,'sous-catégorie Bières & vins absente');
   const items=JSON.parse(match[1]);
@@ -44,8 +44,8 @@ test('chaque bière utilise un WebP unitaire 256px, transparent et de 15 000 oct
 });
 
 test('le mode Bouteille et les priorités de Home Assistant restent inchangés',()=>{
-  const modes=read('catalog-quantities.js').toString();
+  const modes=read('js/catalog/catalog-quantities.js').toString();
   assert.match(modes,/'Bières & vins':'Bouteille'/);
-  const app=read('app.js').toString();
+  const app=read('js/core/app.js').toString();
   assert.match(app,/todo\.courses/);
 });

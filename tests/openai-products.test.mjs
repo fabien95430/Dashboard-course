@@ -9,8 +9,8 @@ const rootPath=fileURLToPath(root);
 const read=file=>readFileSync(new URL(file,root),'utf8');
 
 test('un produit manquant utilise le même déclencheur OpenAI et le même relais Home Assistant qu’un plat',()=>{
-  const fixes=read('missing-products-fixes.js');
-  const popup=read('missing-products-popup-ui.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
+  const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.match(fixes,/const PRODUCT_PREFIX='__courses_product__:'/);
   assert.match(fixes,/\[data-openai-missing-product\],\[data-openai-missing-dish\]/);
   assert.match(fixes,/haCallService\('rest_command','courses_integrate_dish_openai'/);
@@ -20,7 +20,7 @@ test('un produit manquant utilise le même déclencheur OpenAI et le même relai
 });
 
 test('le lancement OpenAI reste visible dans le popup et notifie Courses immédiatement',()=>{
-  const fixes=read('missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
   assert.ok(fixes.includes("const progressLabel=cancelled?'Annulé':failed?'Erreur':'En cours';"));
   assert.ok(fixes.includes('if(progress.textContent!==progressLabel)progress.textContent=progressLabel;'));
   assert.ok(fixes.includes('const openAiErrors=new Set();'));
@@ -39,12 +39,12 @@ test('le workflow OpenAI route les produits vers une intégration WebP avec noti
   assert.match(runner,/import integrate_product_openai as product/);
   assert.match(runner,/product\.main\(\)/);
   assert.match(workflow,/www\/Items\/\$\{\{ steps\.result\.outputs\.filename \}\}/);
-  assert.match(workflow,/git add catalog\.js app\.js catalog-quantities\.js index\.html product-item-images\.js dish-local-images\.js sw\.js/);
+  assert.match(workflow,/git add js\/catalog\/catalog\.js js\/core\/app\.js js\/catalog\/catalog-quantities\.js index\.html js\/catalog\/product-item-images\.js js\/catalog\/dish-local-images\.js sw\.js/);
   assert.match(workflow,/node scripts\/send_web_push\.mjs/);
   assert.match(script,/"output_format":"webp"/);
   assert.match(script,/"background":"transparent"/);
   assert.match(script,/ROOT \/ "www" \/ "Items" \/ filename/);
-  assert.match(script,/ROOT \/ "catalog\.js"/);
+  assert.match(script,/ROOT \/ "js\/catalog\/catalog\.js"/);
 });
 
 test('les visuels produits OpenAI sont générés au plus petit carré valide et pensés pour une vignette 192 px',()=>{
@@ -115,7 +115,7 @@ test('les données Web Push sont masquées avant les actions du workflow',()=>{
 });
 
 test('une nouvelle tuile produit peut être remplacée par son image unitaire',()=>{
-  const images=read('product-item-images.js');
+  const images=read('js/catalog/product-item-images.js');
   assert.match(images,/card\.querySelector\('\.product-svg'\)/);
   assert.match(images,/fallback\.replaceWith\(sprite\)/);
   assert.match(images,/const compact=fallback\.classList\.contains\('is-compact'\)/);
@@ -126,8 +126,8 @@ test('une nouvelle tuile produit peut être remplacée par son image unitaire',(
 });
 
 test('Ma liste reprend la même image unitaire que le Catalogue sans atlas de secours',()=>{
-  const images=read('product-item-images.js');
-  const app=read('app.js');
+  const images=read('js/catalog/product-item-images.js');
+  const app=read('js/core/app.js');
   assert.match(images,/listItems=document\.getElementById\('listItems'\)/);
   assert.match(images,/listItems\?\.querySelectorAll\('\.list-row\[data-name\]'\)\.forEach\(card=>decorateCard\(card,true\)\)/);
   assert.match(images,/document\.addEventListener\('courses:list-rendered',scheduleDecorateList\)/);

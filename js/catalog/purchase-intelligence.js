@@ -431,7 +431,7 @@ function styles(){
     #dishDialog .dish-ingredient-recent{display:block!important;margin-top:1px!important;color:#8b958f!important;font-size:9.8px!important;line-height:1.05!important;font-weight:720!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}`;
   document.head.appendChild(style);
 }
-// dishes-ui.js ne construit les lignes qu'à l'ouverture de la fiche : les marques posées ici
+// js/catalog/dishes-ui.js ne construit les lignes qu'à l'ouverture de la fiche : les marques posées ici
 // (décoché automatiquement, recoché par l'utilisateur) durent donc jusqu'à sa fermeture.
 function clearRecent(row,restoreSelection=false){
   const autoDeselected=row.dataset.recentPurchaseDefault==='1',overridden=row.dataset.recentPurchaseOverride==='1';
@@ -462,14 +462,14 @@ function scheduleDish(){
 function consumeRecentDishClick(event){
   if(!event.isTrusted)return;
   const row=event.target?.closest?.('#dishDialog .dish-ingredient.is-recent-purchase');if(!row)return;
-  // Écoute en capture : la ligne n'est pas encore cochée par dishes-ui.js.
+  // Écoute en capture : la ligne n'est pas encore cochée par js/catalog/dishes-ui.js.
   if(row.disabled||row.getAttribute('aria-pressed')!=='false')return;
   const name=String(row.dataset.ingredient||'');if(!name)return;
   row.dataset.recentPurchaseOverride='1';clearRecent(row);
   setTimeout(()=>recordFeedback(name),0);
 }
 function bindHistoryEvents(){
-  // Demande d'ajout publiée par dishes-ui.js (propriétaire du bouton « Ajouter ») : pas d'interception du clic.
+  // Demande d'ajout publiée par js/catalog/dishes-ui.js (propriétaire du bouton « Ajouter ») : pas d'interception du clic.
   document.addEventListener('courses:dish-add-requested',event=>watchDishConsumption(event.detail?.button));
   document.addEventListener('courses:purchase-settled',consumePurchaseSettled);
   document.addEventListener('courses:dish-add-settled',consumeDishAddSettled);

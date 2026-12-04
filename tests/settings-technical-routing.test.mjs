@@ -14,7 +14,7 @@ test('le popup des demandes ne présente plus les paramètres techniques',()=>{
  assert.match(missing,/id="missingProductName"/);
 });
 test('Connexion Home Assistant présente les deux statuts sans toucher aux listes',()=>{
- const html=read('index.html'),app=read('app.js');
+ const html=read('index.html'),app=read('js/core/app.js');
  const connection=fragment(html,'<dialog id="connectionDialog"','<dialog id="preferencesDialog"');
  assert.match(connection,/id="connectionEntitySelect"/);
  assert.match(connection,/id="connectionListSyncStatus"/);
@@ -24,7 +24,7 @@ test('Connexion Home Assistant présente les deux statuts sans toucher aux liste
  assert.match(app,/MISSING_REQUESTS\.getSharedStatus\?\.\(\)/);
 });
 test('Notifications s ouvre depuis Réglages › Préférences et conserve les actions Push',()=>{
- const html=read('index.html'),ui=read('settings-ui.js'),notify=read('courses-notifications.js');
+ const html=read('index.html'),ui=read('js/ui/settings-ui.js'),notify=read('js/core/courses-notifications.js');
  const preferences=fragment(html,'<dialog id="preferencesDialog"','<dialog id="missingProductsDialog"');
  for(const id of ['preferencesNotificationsPanel','enableMissingNotifications','disableMissingNotifications','missingNotificationsStatus'])assert.match(preferences,new RegExp('id="'+id+'"'));
  // v891 : la ligne Notifications est dans Réglages › Préférences, plus dans Gestion de l'application.
@@ -39,7 +39,7 @@ test('Notifications s ouvre depuis Réglages › Préférences et conserve les a
  assert.match(notify,/getElementById\('disableMissingNotifications'\)\?\.addEventListener\('click'/);
 });
 test('le clic Notifications affiche la sous-vue seule',()=>{
- const source=read('settings-ui.js');
+ const source=read('js/ui/settings-ui.js');
  const method=fragment(source,'  function showNotifications(){','  window.COURSES_SETTINGS_NAV=');
  const title={hidden:false},intro={hidden:false,textContent:''};
  const options={hidden:false},notificationPanel={hidden:true},other={hidden:false};
@@ -57,7 +57,7 @@ test('le clic Notifications affiche la sous-vue seule',()=>{
  assert.equal(opened,true);
 });
 test('le design préserve les safe areas et évite de masquer les panneaux cachés',()=>{
- const settings=read('settings-ui.js'),styles=read('styles.css');
+ const settings=read('js/ui/settings-ui.js'),styles=read('css/styles.css');
  assert.match(settings,/#preferencesNotificationsPanel\[hidden\]\{display:none!important\}/);
  assert.match(settings,/#preferencesNotificationsPanel \.notifications-management-actions/);
  assert.match(styles,/\.settings-sheet\{[\s\S]*?safe-area-inset-top/);

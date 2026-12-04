@@ -6,7 +6,7 @@ import test from 'node:test';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
 test('la tuile Accès privé est la page d accueil : plus d écran Home Assistant de démarrage',()=>{
-  const index=read('index.html'),app=read('app.js'),css=read('styles.css');
+  const index=read('index.html'),app=read('js/core/app.js'),css=read('css/styles.css');
   assert.doesNotMatch(index,/id="setup"/);
   assert.doesNotMatch(index,/Tester sans Home Assistant/);
   assert.doesNotMatch(app,/showSetup|hideSetup|UI\.setup\b|haUrlInput|setupError/);
@@ -19,7 +19,7 @@ test('la tuile Accès privé est la page d accueil : plus d écran Home Assistan
 });
 
 test('le tri admin / famille est local : empreinte SHA-256 de l identifiant normalisé',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const hash=app.match(/const ADMIN_IDENTIFIER_SHA256 = '([0-9a-f]{64})';/)?.[1];
   assert.ok(hash,'empreinte absente');
   assert.equal(hash,createHash('sha256').update('admin').digest('hex'));
@@ -34,7 +34,7 @@ test('le tri admin / famille est local : empreinte SHA-256 de l identifiant norm
 });
 
 test('l identifiant est mémorisé sans secret et oublié à la déconnexion',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/account:'courses-account-v1'/);
   assert.match(app,/function rememberAccount\(id,kind\)\{saveJson\(STORAGE\.account,\{id:String\(id\|\|''\),kind\}\)\}/);
   assert.match(app,/const login=mode==='login';[\s\S]*?const withIdentifier=login\|\|mode==='unlock';\s*UI\.securityIdentifierWrap\.hidden=!withIdentifier;/);
@@ -46,7 +46,7 @@ test('l identifiant est mémorisé sans secret et oublié à la déconnexion',()
 });
 
 test('Home Assistant se connecte depuis le popup Connexion (état non connecté)',()=>{
-  const index=read('index.html'),app=read('app.js');
+  const index=read('index.html'),app=read('js/core/app.js');
   assert.match(index,/id="connectionOAuthHint"[^>]*hidden>Connexion OAuth sécurisée\. L’autorisation reste chiffrée sur cet appareil\.<\/p>/);
   assert.match(index,/id="connectionConnectBtn" class="primary connection-connect-btn" type="button" hidden>Connecter Home Assistant<\/button>/);
   assert.match(app,/UI\.connectionConnectBtn\.hidden=!notConnected;/);
@@ -56,13 +56,13 @@ test('Home Assistant se connecte depuis le popup Connexion (état non connecté)
 });
 
 test('popup Connexion : statut de synchronisation court et libellé protégé contre le chevauchement',()=>{
-  assert.match(read('missing-requests-store.js'),/setSharedStatus\('synced','Synchronisé'\);/);
-  assert.match(read('styles.css'),/\.settings-sheet#connectionDialog \.connection-sync-line>span:first-child\{[^}]*overflow:hidden;text-overflow:ellipsis;/);
+  assert.match(read('js/core/missing-requests-store.js'),/setSharedStatus\('synced','Synchronisé'\);/);
+  assert.match(read('css/styles.css'),/\.settings-sheet#connectionDialog \.connection-sync-line>span:first-child\{[^}]*overflow:hidden;text-overflow:ellipsis;/);
 });
 
 test('clavier iOS : le formulaire garde sa composition et tous ses éléments visibles',()=>{
-  const ui=readFileSync(new URL('../app-ui.js',import.meta.url),'utf8');
-  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../js/ui/app-ui.js',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.doesNotMatch(ui+css,/is-keyboard-lifted|securityKeyboardIntent|--security-keyboard-lift/);
   assert.match(ui,/function syncSecurityLayoutHeight\(\)/);
   assert.match(css,/--security-screen-height:var\(--lock-screen-h,var\(--security-layout-height,100svh\)\)/);
@@ -75,13 +75,13 @@ test('clavier iOS : le formulaire garde sa composition et tous ses éléments vi
 });
 
 test('déverrouillage : la liste enregistrée est prête avant de quitter l’écran de connexion',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
 });
 
 test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fois, sans saisie double',()=>{
   // v889 : le même mot de passe admin sur tous les appareils (choix du propriétaire).
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const login=app.match(/async function completeLogin\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   const admin=login.slice(login.indexOf('isAdminIdentifier(identifier)'),login.indexOf('enterAdminVaultMode(password,familyAdmin);'));
   assert.ok(admin.includes("if(vaultRecord()){showSecurity('unlock');return}"),'un coffre existant se déverrouille localement');
@@ -93,7 +93,7 @@ test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fo
   // Coffre vide accepté au déchiffrement, sans adresse HA isolée.
   assert.match(app,/const empty=!!payload&&!payload\.refresh_token&&!payload\.ha_url;/);
   assert.match(app,/ha_url:refreshToken\?normalizeHaUrl\(haUrl\):'',/);
-  const service=read('family-service.js');
+  const service=read('js/family/family-service.js');
   assert.match(service,/adminEmail:'admin\.maison@gmail\.com'/);
   // v894 : e-mail optionnel (par défaut le compte admin) pour revérifier le mot de passe rangé dans le coffre.
   const verify=service.match(/async function adminVerify\(password,email=CONFIG\.adminEmail\)\{[\s\S]*?\n\}/)?.[0]||'';
@@ -104,7 +104,7 @@ test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fo
 });
 
 test('coffre admin vide : déverrouillage local, accès admin conservé, verrouillage actif',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/if\(!payload\.refresh_token\)\{enterAdminVaultMode\(password,payload\.family_admin\);return\}/);
   assert.match(app,/function enterAdminVaultMode\(password,familyAdmin\)\{\s*enterLocalMode\(\);\s*state\.adminVault=true;[\s\S]*?rememberVaultSeal\(password\);\s*armIdleLock\(\);/);
   assert.match(app,/function lockExempt\(\)\{return state\.demo&&!state\.adminVault\}/);
@@ -113,7 +113,7 @@ test('coffre admin vide : déverrouillage local, accès admin conservé, verroui
 });
 
 test('retour OAuth dans un coffre existant : mot de passe vérifié avant le code, accès Supabase admin conservé',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/const oauthIntoVault=state\.securityMode==='oauth'&&!!vaultRecord\(\);/);
   const branch=app.slice(app.indexOf("if(state.securityMode==='oauth'){\n      const code"),app.indexOf('await connectAuthorized(state.accessToken);'));
   assert.ok(branch.indexOf('decryptVault(vaultRecord(),password)')<branch.indexOf('exchangeCodeRaw('));
@@ -123,7 +123,7 @@ test('retour OAuth dans un coffre existant : mot de passe vérifié avant le cod
 });
 
 test('retour Home Assistant sans deuxième mot de passe : clé du coffre non exportable, effacée au retour',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   // Clé dérivée du mot de passe (deriveVaultKey : extractable false), jamais le mot de passe lui-même.
   assert.match(app,/\{name:'AES-GCM',length:256\},\s*false,/);
   assert.match(app,/vaultCarryKey=async\(\)=>\{const \{salt,iterations\}=vaultParts\(vaultRecord\(\)\);return deriveVaultKey\(secret,salt,iterations\)\};/);
@@ -143,7 +143,7 @@ test('retour Home Assistant sans deuxième mot de passe : clé du coffre non exp
 });
 
 test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton de déconnexion sur l’écran de déverrouillage',()=>{
-  const app=read('app.js'),html=read('index.html');
+  const app=read('js/core/app.js'),html=read('index.html');
   const verify=app.match(/function verifyAdminPasswordLater\(familyAdmin\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.match(verify,/navigator\.onLine===false\)return;/,'hors ligne : rien');
   assert.match(verify,/if\(error\?\.code!=='wrong'\|\|state\.family\|\|localStorage\.getItem\(STORAGE\.vault\)!==vault\)return;/,'seul un refus net déconnecte');
@@ -156,7 +156,7 @@ test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton 
 });
 
 test('v901 : mot de passe du coffre propre, choisi dans Connexion Home Assistant après le retour OAuth',()=>{
-  const app=read('app.js'),html=read('index.html');
+  const app=read('js/core/app.js'),html=read('index.html');
   // Indicateur dans le contenu chiffré : coffre distinct du mot de passe Supabase rangé dedans.
   assert.match(app,/const vaultCode=!\(familyAdmin\?\.password&&String\(password\)===String\(familyAdmin\.password\)\);/);
   assert.match(app,/if\(vaultCode\)payload\.vault_code=true;/);

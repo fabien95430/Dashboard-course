@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source=readFileSync(new URL('../dish-added-marker.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/dish-added-marker.js',import.meta.url),'utf8');
 const normalize=value=>String(value||'').toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const plain=value=>JSON.parse(JSON.stringify(value));
 
@@ -91,7 +91,7 @@ test('l état « Déjà dans Ma liste » est appliqué dans la même image que l
   vm.runInNewContext(source.slice(start,bindEnd)+';bindMarkerEvents();',context);
   frames.splice(0).forEach(fn=>fn());
   guards=0;
-  // catalog-quantities.js publie l'événement depuis son image d'animation : un nouvel appel à
+  // js/catalog/catalog-quantities.js publie l'événement depuis son image d'animation : un nouvel appel à
   // requestAnimationFrame repousserait la garde à l'image suivante (ligne active affichée une image).
   listeners.get('courses:dish-quantities-updated').forEach(fn=>fn());
   assert.equal(guards,1);

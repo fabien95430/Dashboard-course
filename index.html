@@ -25,7 +25,7 @@
   <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./www/startup/launch-1170x2532.jpg?v=888">
   <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="./www/startup/launch-1125x2436.jpg?v=888">
   <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="./www/startup/launch-750x1334.jpg?v=888">
-  <!-- Fond de l'écran de connexion peint avant même styles.css : pas d'éclair clair pendant le rechargement d'une mise à jour. -->
+  <!-- Fond de l'écran de connexion peint avant même css/styles.css : pas d'éclair clair pendant le rechargement d'une mise à jour. -->
   <style>html{background:#f4f0e8 url("./welcome-kitchen-sage-v887.webp") center/cover no-repeat}</style>
   <link rel="preload" as="image" href="./welcome-kitchen-sage-v887.webp" fetchpriority="high">
   <link rel="preload" as="image" href="./www/empty-list-premium-v4.webp?v=305" fetchpriority="high">
@@ -33,8 +33,8 @@
   <!-- Fond de Ma liste : image déjà calculée (le SVG à filtres était recalculé par Safari au déverrouillage, d'où le fond en retard). -->
   <link rel="preload" as="image" href="./marble-ivory-sage-v852.jpg">
   <title>Mes courses</title>
-  <link rel="stylesheet" href="./styles.css?v=915">
-  <link rel="stylesheet" href="./product-item-first-paint.css?v=916">
+  <link rel="stylesheet" href="./css/styles.css?v=924">
+  <link rel="stylesheet" href="./css/product-item-first-paint.css?v=916">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -71,7 +71,7 @@
         <div>
           <div class="page-title-row">
             <h1>Ma liste</h1>
-            <span class="page-version">v923</span>
+            <span class="page-version">v924</span>
           </div>
           <p>Votre liste de courses</p>
         </div>
@@ -94,7 +94,7 @@
         <div>
           <div class="page-title-row">
             <h1>Catalogue</h1>
-            <span class="page-version">v923</span>
+            <span class="page-version">v924</span>
           </div>
           <p>Ajouter vos produits</p>
         </div>
@@ -126,7 +126,7 @@
         <div>
           <div class="page-title-row">
             <h1>Réglages</h1>
-            <span class="page-version">v923</span>
+            <span class="page-version">v924</span>
           </div>
           <p id="settingsHeaderStatus" aria-live="polite">Personnalisez votre expérience</p>
         </div>
@@ -511,19 +511,19 @@
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
-  <script src="./catalog.js?v=923"></script>
-  <script src="./product-item-images.js?v=890" data-product-item-images="1"></script>
-  <script src="./preferences-service.js?v=398"></script>
-  <script src="./missing-requests-store.js?v=824"></script>
-  <script src="./courses-notifications.js?v=832"></script>
-  <script src="./bottom-nav-liquid.js?v=573"></script>
-  <script src="./app-ui.js?v=915" data-app-ui="script"></script>
-  <script src="./family-service.js?v=909"></script>
-  <script src="./app.js?v=916"></script>
-  <script src="./settings-tab-badge.js?v=904"></script>
-  <script src="./settings-ui.js?v=908"></script>
-  <script src="./error-center.js?v=904"></script>
-  <script src="./family-admin.js?v=909"></script>
-  <script src="./bureau-ui.js?v=904"></script>
+  <script src="./js/catalog/catalog.js?v=924"></script>
+  <script src="./js/catalog/product-item-images.js?v=890" data-product-item-images="1"></script>
+  <script src="./js/core/preferences-service.js?v=398"></script>
+  <script src="./js/core/missing-requests-store.js?v=824"></script>
+  <script src="./js/core/courses-notifications.js?v=832"></script>
+  <script src="./js/ui/bottom-nav-liquid.js?v=573"></script>
+  <script src="./js/ui/app-ui.js?v=915" data-app-ui="script"></script>
+  <script src="./js/family/family-service.js?v=909"></script>
+  <script src="./js/core/app.js?v=916"></script>
+  <script src="./js/ui/settings-tab-badge.js?v=904"></script>
+  <script src="./js/ui/settings-ui.js?v=924"></script>
+  <script src="./js/ui/error-center.js?v=904"></script>
+  <script src="./js/admin/family-admin.js?v=909"></script>
+  <script src="./js/admin/bureau-ui.js?v=904"></script>
 </body>
 </html>

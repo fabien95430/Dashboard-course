@@ -6,8 +6,8 @@ Cette note est la référence pour recréer ou remplacer l’image d’un produi
 
 - **Un item = une image = un fichier WebP.**
 - Les images unitaires sont stockées dans `www/Items/`.
-- `catalog.js` reste la source de vérité pour les noms et catégories des produits.
-- `product-item-images.js` transforme le nom du produit en slug puis charge `./www/Items/<slug>.webp`.
+- `js/catalog/catalog.js` reste la source de vérité pour les noms et catégories des produits.
+- `js/catalog/product-item-images.js` transforme le nom du produit en slug puis charge `./www/Items/<slug>.webp`.
 - Toutes les catégories utilisent les images unitaires.
 - Si une image unitaire manque ou ne charge pas, l’application utilise uniquement le visuel SVG premium local de secours.
 - Pour les nouveaux visuels produits générés via OpenAI, l’automatisation utilise actuellement **816×816 px**, le plus petit carré valide pour le modèle configuré, tout en optimisant le rendu pour une **petite vignette mobile cible de 192×192 px**.
@@ -27,7 +27,7 @@ Le seuil de 15 000 octets est **une condition sur le fichier réellement publié
 
 ## Sélection active des prompts de génération — 8 novembre 2026
 
-Le script `scripts/integrate_product_openai.py` sélectionne une règle de navigation pour **chacune des 41 sous-catégories courantes de `catalog.js`**, puis la règle de la **famille visuelle** et l'exception du produit. Le groupe de navigation peut être hétérogène (Bières & vins, Surgelés, Monde & pratique, etc.) : ne pas imposer à tous les produits d'un même sous-groupe une seule silhouette.
+Le script `scripts/integrate_product_openai.py` sélectionne une règle de navigation pour **chacune des 41 sous-catégories courantes de `js/catalog/catalog.js`**, puis la règle de la **famille visuelle** et l'exception du produit. Le groupe de navigation peut être hétérogène (Bières & vins, Surgelés, Monde & pratique, etc.) : ne pas imposer à tous les produits d'un même sous-groupe une seule silhouette.
 
 **Priorité :** exception produit validée > gabarit canonique de famille > règle de sous-catégorie > rendu premium général. En cas de conflit, les validations les plus récentes remplacent les anciennes. Les sachets de fruits secs v778 remplacent les anciens bocaux, les jus v783 remplacent le modèle v748, et Whisky v785 remplace le bouchon de liège v780. Les étiquettes sans texte restent sans texte sauf exceptions validées (Bière 0 %, Rhum, Ricard, Tonic, Whisky, parfums de confitures, Coca déjà validés, etc.). Les illustrations autorisées sont imprimées sur l'emballage, jamais ajoutées à côté.
 
@@ -160,7 +160,7 @@ Revoir les dix-huit produits Fromages ensemble, en conservant leur identité et 
 
 ## Conditionnement fidèle — boulangerie
 
-Revoir ensemble les douze produits de Boulangerie de catalog.js, en conservant les présentations validées : pain et tranches, viennoiserie seule, petits pains, galettes en pile. Les différences naturelles de cuisson, mie et graines restent visibles. Ne pas ajouter d’emballage ou recolorer les aliments pour appliquer la palette beige chaud ; cette palette concerne les emballages éventuels. Croissants : supprimer toute ombre de sol ou halo externe, en conservant les creux naturels du feuilletage. Préserver les visuels déjà corrects et vérifier la lisibilité après compression.
+Revoir ensemble les douze produits de Boulangerie de js/catalog/catalog.js, en conservant les présentations validées : pain et tranches, viennoiserie seule, petits pains, galettes en pile. Les différences naturelles de cuisson, mie et graines restent visibles. Ne pas ajouter d’emballage ou recolorer les aliments pour appliquer la palette beige chaud ; cette palette concerne les emballages éventuels. Croissants : supprimer toute ombre de sol ou halo externe, en conservant les creux naturels du feuilletage. Préserver les visuels déjà corrects et vérifier la lisibilité après compression.
 
 ## Conditionnement fidèle — yaourts et desserts
 
@@ -208,7 +208,7 @@ La **« Crème liquide »** est un produit distinct : conserver son conditionnem
 
 Le périmètre courant est : Curcuma, Curry, Paprika, Poivre, Sel, Chili et Vanille. Chili est ici représenté comme assaisonnement de piment séché ; Vanille conserve des gousses naturelles visibles dans le bocal, sans les remplacer par une poudre inventée. Les herbes fraîches et les piments du rayon Fruits & Légumes gardent leur présentation propre.
 
-Pour les **épices et assaisonnements secs** de `catalog.js`, notamment **Curcuma, Curry, Paprika et Poivre**, représenter **un petit pot à épices rigide avec son couvercle** (bocal ou flacon à épices) : **pas de sachet souple, de paquet cartonné, de brique, de cuillère ni de tas d'épices en vrac**. Lorsque le **Sel** est représenté comme un assaisonnement sec, privilégier également un pot adapté. Le contenu, sa couleur et sa texture doivent correspondre exactement au produit.
+Pour les **épices et assaisonnements secs** de `js/catalog/catalog.js`, notamment **Curcuma, Curry, Paprika et Poivre**, représenter **un petit pot à épices rigide avec son couvercle** (bocal ou flacon à épices) : **pas de sachet souple, de paquet cartonné, de brique, de cuillère ni de tas d'épices en vrac**. Lorsque le **Sel** est représenté comme un assaisonnement sec, privilégier également un pot adapté. Le contenu, sa couleur et sa texture doivent correspondre exactement au produit.
 
 Le pot doit être **isolé, centré, sur fond transparent**, dans le style 3D semi-réaliste premium des autres visuels, **sans marque ni texte inventés**. Vérifier le nom exact du produit avant d'appliquer cette règle : ne pas transformer un plat ou une préparation portant un nom d'épice (par exemple « Chili ») en pot à épices sans confirmer qu'il s'agit réellement de l'épice.
 
@@ -218,7 +218,7 @@ Le pot doit être **isolé, centré, sur fond transparent**, dans le style 3D se
 
 Appliquer aussi ce modèle à Bolognaise, Harissa, Guacamole, Houmous, Tapenade et Coulis de fruit. Cornichon, huiles, vinaigres, confitures, miel, crèmes laitières et pâtes à tartiner sucrées ne sont pas assimilés à des sauces par cette consigne.
 
-Pour **toutes les sauces** présentes dans `catalog.js`, imposer un **pot ou bocal rigide avec couvercle**, adapté à la texture du produit : **Sauce barbecue, Sauce burger, Sauce César, Sauce soja, Sauce tomate, Ketchup, Mayonnaise, Moutarde, Pesto, Tabasco et Coulis de fruit**. Étendre cette présentation aux préparations apparentées vendues en pot, comme **Harissa, Guacamole, Houmous et Tapenade**. Même les sauces habituellement commercialisées en flacon doivent être illustrées **en pot**, conformément à la direction visuelle choisie pour le catalogue. **Pas de bouteille, tube, brique, sachet ou sauce déposée seule dans une coupelle.**
+Pour **toutes les sauces** présentes dans `js/catalog/catalog.js`, imposer un **pot ou bocal rigide avec couvercle**, adapté à la texture du produit : **Sauce barbecue, Sauce burger, Sauce César, Sauce soja, Sauce tomate, Ketchup, Mayonnaise, Moutarde, Pesto, Tabasco et Coulis de fruit**. Étendre cette présentation aux préparations apparentées vendues en pot, comme **Harissa, Guacamole, Houmous et Tapenade**. Même les sauces habituellement commercialisées en flacon doivent être illustrées **en pot**, conformément à la direction visuelle choisie pour le catalogue. **Pas de bouteille, tube, brique, sachet ou sauce déposée seule dans une coupelle.**
 
 Cette consigne concerne les sauces et les préparations assimilées, **pas les huiles ni les vinaigres** : conserver pour ces derniers un conditionnement adapté à leur nature, sauf instruction ultérieure spécifique.
 
@@ -234,11 +234,11 @@ Pour **tous les produits dont le conditionnement imposé est un pot** (crèmes �
 
 Utiliser ce modèle lorsque l’on demande la régénération d’un item :
 
-> Régénère uniquement l’image de l’item **« [NOM EXACT DU PRODUIT] »** dans le même style que les autres produits existants de sa catégorie **[CATÉGORIE]**. Commence par lire l’état actuel de `main`, `catalog.js`, `product-item-images.js` et plusieurs images existantes de `www/Items/` appartenant à la même catégorie afin de reprendre leur style réel. Le rendu doit être 3D semi-réaliste, propre, simple, premium et immédiatement identifiable en petite vignette mobile, avec une cible d’affichage finale de **192×192 px**. Utilise des formes lisibles, des volumes simples, des contours nets, des textures sobres et uniquement les détails indispensables à l’identification. Génère exactement **un seul produit**, isolé sur **fond transparent**, centré, avec des proportions naturelles et une marge régulière autour. Le produit principal doit occuper environ 86 à 92 % de sa plus grande dimension dans le carré, sans bord important coupé. Évite les micro-détails, textures photographiques complexes, reflets multiples, bruit visuel, grain, motifs fins, petits accessoires secondaires et détails invisibles à petite taille. Privilégie les surfaces sobres et les détails utiles pour faciliter une compression WebP efficace sans perdre la lisibilité à 192 px. Aucun décor, aucune main, aucune personne, aucun collage, aucune grille, aucun deuxième produit, aucun texte ajouté autour, aucune marque ou logo inventé. Si le produit est emballé, utilise un emballage générique simple, visuellement léger et non dominant, cohérent avec les références. Intègre le résultat en **WebP** dans `www/Items/` avec le nom de fichier attendu par le slug actuel. Ne modifie aucun autre comportement de l’application sauf ce qui est strictement nécessaire pour versionner et invalider le cache conformément aux règles du dépôt. Vérifie le résultat dans Catalogue et Ma liste, sur mobile et avec le mode hors ligne. Vérifie aussi que le fallback SVG local reste lisible si le WebP ne charge pas.
+> Régénère uniquement l’image de l’item **« [NOM EXACT DU PRODUIT] »** dans le même style que les autres produits existants de sa catégorie **[CATÉGORIE]**. Commence par lire l’état actuel de `main`, `js/catalog/catalog.js`, `js/catalog/product-item-images.js` et plusieurs images existantes de `www/Items/` appartenant à la même catégorie afin de reprendre leur style réel. Le rendu doit être 3D semi-réaliste, propre, simple, premium et immédiatement identifiable en petite vignette mobile, avec une cible d’affichage finale de **192×192 px**. Utilise des formes lisibles, des volumes simples, des contours nets, des textures sobres et uniquement les détails indispensables à l’identification. Génère exactement **un seul produit**, isolé sur **fond transparent**, centré, avec des proportions naturelles et une marge régulière autour. Le produit principal doit occuper environ 86 à 92 % de sa plus grande dimension dans le carré, sans bord important coupé. Évite les micro-détails, textures photographiques complexes, reflets multiples, bruit visuel, grain, motifs fins, petits accessoires secondaires et détails invisibles à petite taille. Privilégie les surfaces sobres et les détails utiles pour faciliter une compression WebP efficace sans perdre la lisibilité à 192 px. Aucun décor, aucune main, aucune personne, aucun collage, aucune grille, aucun deuxième produit, aucun texte ajouté autour, aucune marque ou logo inventé. Si le produit est emballé, utilise un emballage générique simple, visuellement léger et non dominant, cohérent avec les références. Intègre le résultat en **WebP** dans `www/Items/` avec le nom de fichier attendu par le slug actuel. Ne modifie aucun autre comportement de l’application sauf ce qui est strictement nécessaire pour versionner et invalider le cache conformément aux règles du dépôt. Vérifie le résultat dans Catalogue et Ma liste, sur mobile et avec le mode hors ligne. Vérifie aussi que le fallback SVG local reste lisible si le WebP ne charge pas.
 
 ## Nom du fichier
 
-Le nom du fichier doit correspondre exactement au `slugify()` actuellement utilisé dans `product-item-images.js` :
+Le nom du fichier doit correspondre exactement au `slugify()` actuellement utilisé dans `js/catalog/product-item-images.js` :
 
 1. passage en minuscules ;
 2. `œ` devient `oe` ;
@@ -256,11 +256,11 @@ Chemin final :
 
 `www/Items/<slug>.webp`
 
-Ne jamais renommer le produit dans `catalog.js` uniquement pour simplifier le fichier image.
+Ne jamais renommer le produit dans `js/catalog/catalog.js` uniquement pour simplifier le fichier image.
 
 ## Régénération d’un item existant
 
-Si le produit existe déjà dans `catalog.js` :
+Si le produit existe déjà dans `js/catalog/catalog.js` :
 
 1. vérifier son nom exact et sa catégorie ;
 2. choisir plusieurs références visuelles proches dans `www/Items/` ;
@@ -271,13 +271,13 @@ Si le produit existe déjà dans `catalog.js` :
 7. après tout ajout, remplacement ou suppression d’image dans `www/Items/` ou `www/Plats/{cartes,fiches}/`, lancer `python3 scripts/update_visual_hashes.py` et committer `sw.js` avec l’image. Le service worker compare ces empreintes de contenu : seule l’image modifiée est re-téléchargée, avant l’affichage. Ne jamais lister de visuels à invalider dans `sw.js` ni s’appuyer sur ETag/Last-Modified (GitHub Pages les remet à neuf à chaque mise en ligne) ; `tests/visual-hashes.test.mjs` bloque toute empreinte obsolète ;
 8. vérifier Catalogue, Ma liste, affichage compact, mobile et hors ligne.
 
-Une simple régénération visuelle ne doit pas modifier `catalog.js`, Home Assistant, OAuth, WebSocket, le coffre chiffré, le verrouillage ou la biométrie.
+Une simple régénération visuelle ne doit pas modifier `js/catalog/catalog.js`, Home Assistant, OAuth, WebSocket, le coffre chiffré, le verrouillage ou la biométrie.
 
 ## Nouvel item qui n’existe pas encore
 
 Créer une image ne suffit pas à ajouter un nouveau produit au catalogue.
 
-Si le nom n’existe pas dans `catalog.js`, l’ajout au catalogue est une demande fonctionnelle distincte. Il faut alors relire l’implémentation actuelle et suivre les règles du dépôt avant d’intégrer le produit et son visuel.
+Si le nom n’existe pas dans `js/catalog/catalog.js`, l’ajout au catalogue est une demande fonctionnelle distincte. Il faut alors relire l’implémentation actuelle et suivre les règles du dépôt avant d’intégrer le produit et son visuel.
 
 ## Contrôle qualité avant validation
 

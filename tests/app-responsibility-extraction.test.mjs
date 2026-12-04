@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const app=read('app.js');
-const nav=read('bottom-nav-liquid.js');
+const app=read('js/core/app.js');
+const nav=read('js/ui/bottom-nav-liquid.js');
 const index=read('index.html');
 const sw=read('sw.js');
 
@@ -23,11 +23,11 @@ test('le module de navigation reste découplé de l état métier',()=>{
   assert.doesNotMatch(nav,/\bstate\.view\b|\bshowView\s*\(|COURSES_HA_CLIENT|WebSocket|MutationObserver/);
 });
 
-test('le module est chargé avant app.js et précaché avec sa propre révision',()=>{
-  const navIndex=index.indexOf('./bottom-nav-liquid.js?v=573');
-  const appScript=index.match(/<script src="(\.\/app\.js\?v=\d+)"><\/script>/)?.[1]||'';
+test('le module est chargé avant js/core/app.js et précaché avec sa propre révision',()=>{
+  const navIndex=index.indexOf('./js/ui/bottom-nav-liquid.js?v=573');
+  const appScript=index.match(/<script src="(\.\/js\/core\/app\.js\?v=\d+)"><\/script>/)?.[1]||'';
   const appIndex=appScript?index.indexOf(appScript):-1;
   assert.ok(navIndex>=0&&appIndex>navIndex);
-  assert.match(sw,/\.\/bottom-nav-liquid\.js\?v=573/);
-  assert.ok(sw.includes('"'+appScript+'"'),'le shell précache la révision réellement chargée de app.js');
+  assert.match(sw,/\.\/js\/ui\/bottom-nav-liquid\.js\?v=573/);
+  assert.ok(sw.includes('"'+appScript+'"'),'le shell précache la révision réellement chargée de js/core/app.js');
 });

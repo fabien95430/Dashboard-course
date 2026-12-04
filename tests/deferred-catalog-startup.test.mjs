@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const source=read('catalog.js');
+const source=read('js/catalog/catalog.js');
 const index=read('index.html');
-const runtime=read('runtime-features.js');
+const runtime=read('js/core/runtime-features.js');
 const sw=read('sw.js');
 const assetRef=(text,path)=>{
   const marker='./'+path+'?v=';
@@ -61,20 +61,20 @@ test('le précache hors ligne conserve les URL réellement chargées pour les fo
   const shell=sw.match(/const SHELL=(\[[^\n]+\]);/)?.[1]||'';
   assert.ok(shell);
   const deferred=[
-    assetRef(source,'dishes-ui.js'),
-    assetRef(source,'catalog-quantities.js'),
-    assetRef(source,'catalog-liquid.js'),
-    assetRef(source,'dish-local-images.js'),
-    assetRef(source,'dish-added-marker.js'),
-    assetRef(source,'repurchase-soon.js'),
-    assetRef(source,'catalog-product-admin.js'),
+    assetRef(source,'js/catalog/dishes-ui.js'),
+    assetRef(source,'js/catalog/catalog-quantities.js'),
+    assetRef(source,'js/catalog/catalog-liquid.js'),
+    assetRef(source,'js/catalog/dish-local-images.js'),
+    assetRef(source,'js/catalog/dish-added-marker.js'),
+    assetRef(source,'js/catalog/repurchase-soon.js'),
+    assetRef(source,'js/admin/catalog-product-admin.js'),
   ];
   const startup=[
-    assetRef(index,'catalog.js'),
-    assetRef(index,'app.js'),
-    assetRef(index,'settings-ui.js'),
-    assetRef(source,'runtime-features.js'),
-    assetRef(runtime,'product-item-images.js'),
+    assetRef(index,'js/catalog/catalog.js'),
+    assetRef(index,'js/core/app.js'),
+    assetRef(index,'js/ui/settings-ui.js'),
+    assetRef(source,'js/core/runtime-features.js'),
+    assetRef(runtime,'js/catalog/product-item-images.js'),
   ];
   for(const ref of [...deferred,...startup]){
     assert.ok(ref,'URL active introuvable');
@@ -96,9 +96,9 @@ test('aucune préparation du catalogue ne tourne pendant la saisie sur l écran 
 });
 
 test('le fond de Ma liste est une image déjà calculée, préchargée et décodée avant le déverrouillage',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   const html=read('index.html');
-  assert.match(css,/body\{[^}]*url\("\.\/marble-ivory-sage-v852\.jpg"\)/);
+  assert.match(css,/body\{[^}]*url\("\.\.\/marble-ivory-sage-v852\.jpg"\)/);
   assert.doesNotMatch(css,/marble-ivory-sage-v517\.svg/);
   assert.match(html,/rel="preload" as="image" href="\.\/marble-ivory-sage-v852\.jpg"/);
   assert.match(source,/listBackground\.src='\.\/marble-ivory-sage-v852\.jpg';\s*listBackground\.decode/);

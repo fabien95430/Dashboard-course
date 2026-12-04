@@ -30,7 +30,7 @@ def require_web_push() -> None:
 
 
 def harmonized_integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tuple[int, str]:
-    local_path = base.ROOT / "dish-local-images.js"
+    local_path = base.ROOT / "js/catalog/dish-local-images.js"
     sw_path = base.ROOT / "sw.js"
     local_text = local_path.read_text(encoding="utf-8")
     sw_text = sw_path.read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 # Harmonisation des sauces et épices — 4 novembre 2026
 
-Demande autorisée sur `main` : utiliser Mayonnaise pour toutes les sauces et Paprika pour toutes les épices, avec leur forme et leur étiquette. Source initiale relue : `cff6253a088c88588764345f40c92cc9c6655f43` (v740). Le catalogue reste dans `catalog.js` ; les noms, catégories et modes de synchronisation ne changent pas.
+Demande autorisée sur `main` : utiliser Mayonnaise pour toutes les sauces et Paprika pour toutes les épices, avec leur forme et leur étiquette. Source initiale relue : `cff6253a088c88588764345f40c92cc9c6655f43` (v740). Le catalogue reste dans `js/catalog/catalog.js` ; les noms, catégories et modes de synchronisation ne changent pas.
 
 ## Deux références conservées
 
@@ -17,7 +17,7 @@ Sauces tomate et Bolognaise : filet brique ; sauces crémeuses et autres sauces 
 
 ## Périmètre et exclusions
 
-Le groupe Sauces & condiments est relu dans `catalog.js`, en excluant Cornichon, huiles et vinaigres. Ajouter Coulis de fruit du groupe Sauces sucrées et les préparations Harissa, Guacamole, Houmous et Tapenade, déjà soumises à la règle du pot dans IMAGES_ITEMS.md.
+Le groupe Sauces & condiments est relu dans `js/catalog/catalog.js`, en excluant Cornichon, huiles et vinaigres. Ajouter Coulis de fruit du groupe Sauces sucrées et les préparations Harissa, Guacamole, Houmous et Tapenade, déjà soumises à la règle du pot dans IMAGES_ITEMS.md.
 
 Épices et assaisonnements : Curcuma, Curry, Paprika, Poivre, Sel, Chili et Vanille. Le contenu de Chili est du piment séché ; Vanille conserve des gousses naturelles visibles en bocal. Les produits frais Piments et herbes fraîches restent distincts. Les crèmes laitières, confitures, miel et pâtes à tartiner sucrées ne sont pas inclus.
 

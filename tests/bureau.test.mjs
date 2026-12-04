@@ -14,7 +14,7 @@ function loadBureau(){
   };
   sandbox.window=sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(read('bureau-ui.js'),sandbox);
+  vm.runInContext(read('js/admin/bureau-ui.js'),sandbox);
   return sandbox.COURSES_BUREAU;
 }
 
@@ -56,15 +56,15 @@ test('bureau : titres courts et dates lisibles',()=>{
 });
 
 test('bureau : ligne admin sous Familles, chargé avec l’app, données oubliées au verrouillage',()=>{
-  const ui=read('bureau-ui.js'),html=read('index.html'),sw=read('sw.js'),css=read('styles.css');
+  const ui=read('js/admin/bureau-ui.js'),html=read('index.html'),sw=read('sw.js'),css=read('css/styles.css');
   assert.match(ui,/families\.after\(row\)/);
   assert.match(ui,/id="settingsBureauCount" class="settings-count"/);
   assert.match(ui,/event\.detail\?\.locked\)forget\(\)/);
   assert.match(ui,/adminWatchRequests\?\.\(credentials,scheduleRefresh\)/);
-  assert.match(html,/<script src="\.\/family-admin\.js\?v=\d+"><\/script>\s*<script src="\.\/bureau-ui\.js\?v=\d+"><\/script>/);
+  assert.match(html,/<script src="\.\/js\/admin\/family-admin\.js\?v=\d+"><\/script>\s*<script src="\.\/js\/admin\/bureau-ui\.js\?v=\d+"><\/script>/);
   assert.match(html,/<symbol id="i-briefcase"/);
-  const version=html.match(/bureau-ui\.js\?v=(\d+)/)[1];
-  assert.ok(sw.includes('"./bureau-ui.js?v='+version+'"'),'bureau-ui.js dans le cache de l’app');
+  const version=html.match(/js\/admin\/bureau-ui\.js\?v=(\d+)/)[1];
+  assert.ok(sw.includes('"./js/admin/bureau-ui.js?v='+version+'"'),'js/admin/bureau-ui.js dans le cache de l’app');
   assert.match(css,/html\[data-account="family"\] #settingsBureauBtn\{display:none!important\}/);
   // Le fichier de maquette reste une référence, jamais chargé.
   assert.doesNotMatch(html,/maquette-scene/);
@@ -72,7 +72,7 @@ test('bureau : ligne admin sous Familles, chargé avec l’app, données oublié
 });
 
 test('bureau : lecture admin des retours et canal temps réel partagé avec Familles',()=>{
-  const service=read('family-service.js');
+  const service=read('js/family/family-service.js');
   assert.match(service,/async function adminBureau\(credentials\)/);
   assert.match(service,/from\('retours'\)\.select\('id,famille,type,message,contexte,statut,cree_le,traite_le,etape,agent,etape_le'\)/);
   assert.match(service,/adminRequestListeners\.add\(onChange\)/);
@@ -82,7 +82,7 @@ test('bureau : lecture admin des retours et canal temps réel partagé avec Fami
 
 test('bureau : scène en images WebP légères tirées des PNG d’origine',async()=>{
   const {statSync,existsSync}=await import('node:fs');
-  const ui=read('bureau-ui.js');
+  const ui=read('js/admin/bureau-ui.js');
   assert.match(ui,/const SCENE_IMAGES='\.\/www\/Bureau\/webp\/'/);
   let total=0;
   for(const file of ['piece','trieur-repos','developpeur-repos','testeur-repos']){
@@ -96,7 +96,7 @@ test('bureau : scène en images WebP légères tirées des PNG d’origine',asyn
   assert.match(generator,/POSTE_WIDTH = 360/);
   assert.ok(generator.includes('ROOM_SOURCE = "14-piece-vide 2.png"'));
   assert.ok(generator.includes('(728, 0), (1404, 391)'),'le haut du mur ne doit pas couper les fenêtres');
-  assert.match(read('styles.css'),/\.bureau-poste\.is-trieur\{left:[\d.]+%;top:[\d.]+%\}/);
+  assert.match(read('css/styles.css'),/\.bureau-poste\.is-trieur\{left:[\d.]+%;top:[\d.]+%\}/);
 });
 
 test('bureau : actions, étiquettes reliées aux agents, onglets et dossier à valider',()=>{
@@ -105,7 +105,7 @@ test('bureau : actions, étiquettes reliées aux agents, onglets et dossier à v
   const frames=['trieur','testeur','developpeur'].map(id=>bureau.posteFrame(id,0));
   assert.equal(new Set(frames).size>1,true,'les trois postes ne bougent pas en même temps');
   for(let ms=0;ms<10000;ms+=480)assert.match(bureau.posteFrame('trieur',ms),/^(repos|frappe|tete)$/);
-  const ui=read('bureau-ui.js'),css=read('styles.css');
+  const ui=read('js/admin/bureau-ui.js'),css=read('css/styles.css');
   assert.match(ui,/node\.addEventListener\('close',onDialogClose\)/,'traitement coupé à la fermeture du popup');
   assert.match(ui,/function onDialogClose\(\)\{if\(demo&&!demo\.finished\)stopDemo\(\)\}/,'dossier fini gardé jusqu’à la validation');
   assert.match(ui,/prefers-reduced-motion: reduce/,'coupé si réduire les animations');
@@ -182,21 +182,21 @@ test('bureau : la pile suit les tâches actives et disparaît quand il n’en re
 test('bureau : étapes des agents, dossier prêt à valider et décisions de l’administrateur',()=>{
   const bureau=loadBureau();
   const rows=[
-    {id:'p',famille:'a',type:'correction',message:'Prix faux',statut:'nouveau',etape:'a_valider',agent:{resume:'Corrige le prix',fichiers:['app.js'],tests:'461 tests réussis'},cree_le:'2026-11-20T10:00:00Z'},
+    {id:'p',famille:'a',type:'correction',message:'Prix faux',statut:'nouveau',etape:'a_valider',agent:{resume:'Corrige le prix',fichiers:['js/core/app.js'],tests:'461 tests réussis'},cree_le:'2026-11-20T10:00:00Z'},
     {id:'d',famille:'a',type:'idee',message:'Trier',statut:'nouveau',etape:'developpeur',cree_le:'2026-11-20T09:00:00Z'},
     {id:'e',famille:'a',type:'correction',message:'Bug',statut:'nouveau',etape:'echec',agent:{etape_echec:'testeur',raison:'Validation en échec'},cree_le:'2026-11-20T08:00:00Z'},
     {id:'o',famille:'a',type:'correction',message:'En ligne',statut:'traite',etape:'publie',agent:{version:'v870'},cree_le:'2026-11-19T08:00:00Z',traite_le:'2026-11-19T09:00:00Z'}
   ];
   const result=bureau.buildDossiers(rows,[{id:'a',email:'marie@famille.invalid'}]);
   assert.equal(result.valider.map(d=>d.id).join(),'p','prêt → À valider');
-  assert.equal(result.valider[0].files.join(),'app.js');
+  assert.equal(result.valider[0].files.join(),'js/core/app.js');
   assert.equal(result.cours.map(d=>d.stage).join(),'developpeur,echec');
   assert.equal(result.cours[1].reason,'Validation en échec');
   assert.equal(result.termines[0].stage,'publie');
   assert.equal(result.termines[0].published,'v870');
   assert.equal(bureau.stageOf({type:'idee',statut:'nouveau',etape:'autorise'}),'file');
   assert.equal(bureau.stageOf({type:'correction',statut:'nouveau',etape:'valide'}),'publication');
-  const ui=read('bureau-ui.js'),service=read('family-service.js'),sql=read('supabase/07-bureau.sql');
+  const ui=read('js/admin/bureau-ui.js'),service=read('js/family/family-service.js'),sql=read('supabase/07-bureau.sql');
   assert.match(ui,/const DECISIONS=Object\.freeze\(\{authorize:'autorise',relaunch:'autorise',republish:'valide',validate:'valide',refuse:'refuse',delete:'refuse'\}\);/);
   assert.match(service,/const BUREAU_DECISIONS=Object\.freeze\(\['autorise','valide','refuse'\]\);/);
   assert.match(service,/if\(!BUREAU_DECISIONS\.includes\(etape\)\)throw/);
@@ -218,7 +218,7 @@ test('bureau : orchestrateur sans secret pour Claude, garde-fous et une seule ex
 });
 
 test('bureau v869 : onglets sans recharger la scène, Supprimer, réessai de publication, titres colorés',()=>{
-  const ui=read('bureau-ui.js'),css=read('styles.css'),script=read('scripts/bureau_agent.py');
+  const ui=read('js/admin/bureau-ui.js'),css=read('css/styles.css'),script=read('scripts/bureau_agent.py');
   assert.match(ui,/if\(tab\)\{switchTab\(node,tab\.dataset\.tab\);return\}/,'un onglet ne redessine pas tout le Bureau');
   const sw=ui.slice(ui.indexOf('function switchTab('),ui.indexOf('function findDossier('));
   assert.doesNotMatch(sw,/sceneMarkup|innerHTML/,'la scène reste en place');
@@ -237,7 +237,7 @@ test('bureau v869 : onglets sans recharger la scène, Supprimer, réessai de pub
 });
 
 test('bureau v876 : titre court de la fiche et scène gardée sans recréer les images',()=>{
-  const ui=read('bureau-ui.js');
+  const ui=read('js/admin/bureau-ui.js');
   assert.match(ui,/return 'Tâche terminée';/);
   assert.match(ui,/return 'Tâche en cours';/);
   assert.doesNotMatch(ui,/header\(dossier\.title,true\)/,'plus de message tronqué en titre de fiche');
@@ -247,7 +247,7 @@ test('bureau v876 : titre court de la fiche et scène gardée sans recréer les 
   assert.match(ui,/const kept=node\.querySelector\('\.bureau-scene'\);/);
   assert.match(ui,/function preloadScene\(\)/);
   assert.doesNotMatch(ui,/Tâche en attente|Tâche en échec/,'attente et échec sont rangés dans « en cours »');
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/#bureauDialog\[open\]\[data-view="bureau"\]\{display:flex!important;flex-direction:column!important;overflow:hidden!important\}/);
   assert.match(css,/#bureauDialog\[data-view="bureau"\] \.bureau-panel\{flex:1 1 auto;min-height:0;overflow-y:auto/);
   // v884 : la liste passe nettement derrière la barre d'onglets, sans fondu.
@@ -256,12 +256,12 @@ test('bureau v876 : titre court de la fiche et scène gardée sans recréer les 
 });
 
 test('bureau v898 : plein écran, sortie par le bouton retour de l’en-tête',()=>{
-  const ui=read('bureau-ui.js');
+  const ui=read('js/admin/bureau-ui.js');
   assert.match(ui,/node\.innerHTML=header\('Bureau','close'\)\+/);
   assert.match(ui,/backButton\('bureau-close','Retour aux réglages'\)/);
   assert.match(ui,/if\(event\.target\.closest\('\.bureau-close'\)\)\{node\.close\(\);return\}/);
   assert.doesNotMatch(ui,/if\(event\.target===node\)\{node\.close\(\);return\}/,'plus de fermeture au toucher du fond');
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/\.settings-sheet#bureauDialog\{top:0!important;height:100dvh!important;max-height:none!important;[^}]*border-radius:0!important\}/);
   assert.match(css,/\.settings-sheet#bureauDialog::before\{display:none\}/);
   // Aucune bulle ne cache un agent : celle du Développeur part vers les fenêtres.
@@ -271,18 +271,18 @@ test('bureau v898 : plein écran, sortie par le bouton retour de l’en-tête',(
 });
 
 test('bureau v899 : en-tête calé sur celui de Réglages, air autour de la scène',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/\.settings-sheet#bureauDialog\{[^}]*padding-top:calc\(max\(14px,env\(safe-area-inset-top\)\) \+ 28px\)!important;/);
   assert.match(css,/\.settings-sheet#bureauDialog \.bureau-scene\{margin:16px 0 28px;background:transparent\}/);
 });
 
 test('bureau v900 : fiche d’une tâche dans un popup normal par-dessus le Bureau',()=>{
-  const ui=read('bureau-ui.js');
+  const ui=read('js/admin/bureau-ui.js');
   assert.match(ui,/node\.id='bureauDossierDialog';/);
   assert.match(ui,/if\(row\)openDossier\(row\.dataset\.dossier\);/);
   assert.match(ui,/if\(outside\|\|event\.target\.closest\('\.bureau-back'\)\)\{node\.close\(\);return\}/);
   assert.doesNotMatch(ui,/dataset\.view='dossier'/,'le Bureau garde toujours sa vue');
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/\.settings-sheet#bureauDossierDialog \.bureau-timeline\{/);
   assert.doesNotMatch(css,/#bureauDossierDialog\{[^}]*100dvh/,'la fiche garde la hauteur des popups de Réglages');
 });

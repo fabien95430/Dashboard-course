@@ -573,7 +573,7 @@ function bindProductImageFallbacks(root){
 
 function usageSave(){saveJson(STORAGE.usage,state.usage)}
 function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};state.usage[key]={count:Number(old.count||0)+1,lastAt:Date.now()};usageSave()}
-/* « À racheter » (repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
+/* « À racheter » (js/catalog/repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
    prochaine course. Ils remontent en tête de Favoris avec la mention « À racheter ». */
 let repurchaseDue=new Set();
 function dueProducts(){
@@ -593,7 +593,7 @@ function favorites(){
   return [...due,...out];
 }
 // Repère « À racheter » sur les cartes de Favoris (hors recherche). Le texte de la ligne sous le nom
-// (« À racheter » ou la sous-catégorie) est écrit par catalog-quantities.js, propriétaire de cette ligne.
+// (« À racheter » ou la sous-catégorie) est écrit par js/catalog/catalog-quantities.js, propriétaire de cette ligne.
 function syncDueMarks(){
   const active=state.category==='Favoris'&&!String(state.productQuery||'').trim();
   productCardCache.forEach((card,key)=>card.classList.toggle('is-due',active&&repurchaseDue.has(key)));
@@ -815,7 +815,7 @@ function ensureProductGrid(el,quantities){
   productGridReady=true;
 }
 /* Recherche sans résultat : raccourci vers Catalogue des produits › Ajout, nom déjà rempli
-   (missing-products-dishes.js, COURSES_MISSING_ADD.openWith). Partagé avec les plats (dishes-ui.js). */
+   (js/catalog/missing-products-dishes.js, COURSES_MISSING_ADD.openWith). Partagé avec les plats (js/catalog/dishes-ui.js). */
 function renderCatalogRequestEmpty(target,type,query,fallback){
   const name=String(query||'').trim();
   if(!name||!window.COURSES_MISSING_ADD?.openWith){target.textContent=fallback;return}
@@ -2007,7 +2007,7 @@ async function completeLogin(){
     error.textContent=err?.message||'Connexion impossible.';
   }finally{button.disabled=false}
 }
-/* Accès administrateur au service famille, détenu par le coffre (propriétaire : app.js).
+/* Accès administrateur au service famille, détenu par le coffre (propriétaire : js/core/app.js).
    Disponible seulement pour l'administrateur déverrouillé. */
 Object.defineProperty(window,'COURSES_ADMIN_ACCESS',{value:Object.freeze({
   available:()=>!state.family&&!state.locked&&(state.demo||!!vaultRecord()),
@@ -3008,7 +3008,7 @@ function renderMissingProducts(){
   renderMissingCategorySelection();
   const list=UI.missingProductsList;
   const count=state.missingProducts.length;
-  // Le nombre « À intégrer » est tenu par missing-products-dishes.js (onglet Produits ou Plats).
+  // Le nombre « À intégrer » est tenu par js/catalog/missing-products-dishes.js (onglet Produits ou Plats).
   if(!list)return;
   if(!count){
     list.innerHTML='<div class="missing-products-empty">Aucun produit noté pour le moment.</div>';
@@ -3040,7 +3040,7 @@ function setMissingProductCategory(category){
   window.CoursesHaptics?.play('tick');
 }
 function addMissingProduct(){
-  // Mode Plats et préparation du mode Produits : missing-products-dishes.js (s'il est chargé).
+  // Mode Plats et préparation du mode Produits : js/catalog/missing-products-dishes.js (s'il est chargé).
   if(window.COURSES_MISSING_ADD?.handle?.())return;
   const name=String(UI.missingProductName.value||'').trim().replace(/\s+/g,' ').slice(0,80);
   if(!name){

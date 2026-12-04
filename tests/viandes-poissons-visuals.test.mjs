@@ -5,13 +5,13 @@ import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-const catalog=JSON.parse(readFileSync(resolve(root,'catalog.js'),'utf8').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
+const catalog=JSON.parse(readFileSync(resolve(root,'js/catalog/catalog.js'),'utf8').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
 const products=Object.values(catalog).flatMap(sub=>Object.values(sub).flat());
 const filenames={"Blanc de poulet":"blanc-de-poulet","Saucisson":"saucisson","Maquereaux":"maquereaux","Sardines":"sardines","Poisson surgelé":"poisson-surgele","Dinde":"dinde","Escalopes de poulet":"escalopes-de-poulet"};
 
 test('sept visuels Viandes & poissons sont des WebP RGBA de taille maîtrisée sous 15 Ko',()=>{
   for(const [name,slug] of Object.entries(filenames)){
-    assert.ok(products.includes(name),name+' doit rester dans catalog.js');
+    assert.ok(products.includes(name),name+' doit rester dans js/catalog/catalog.js');
     const bytes=readFileSync(resolve(root,'www/Items',slug+'.webp'));
     assert.ok(bytes.length>1000&&bytes.length<=15000,slug+' poids');
     assert.equal(bytes.subarray(0,4).toString('ascii'),'RIFF',slug+' RIFF');

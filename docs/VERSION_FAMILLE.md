@@ -44,12 +44,12 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 
 ## Notifications des familles
 
-- Clé Web Push **réservée aux familles** : la clé publique est dans `family-service.js`, la clé privée uniquement dans les secrets Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). L'administrateur garde sa propre clé (Home Assistant → GitHub).
+- Clé Web Push **réservée aux familles** : la clé publique est dans `js/family/family-service.js`, la clé privée uniquement dans les secrets Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). L'administrateur garde sa propre clé (Home Assistant → GitHub).
 - Fonction Edge `notifier` (`supabase/functions/notifier/index.ts`), « Verify JWT » désactivé : appelée par les déclencheurs de `05-famille.sql`.
 - Article ajouté → les autres téléphones du foyer ; demande intégrée → tous les téléphones du foyer.
 - Chaque téléphone famille active les notifications dans Réglages › Préférences › Notifications.
 
-Seule la clé **publishable** figure dans le code (`family-service.js`). Ne jamais committer la clé secrète / `service_role`.
+Seule la clé **publishable** figure dans le code (`js/family/family-service.js`). Ne jamais committer la clé secrète / `service_role`.
 
 Le workflow `.github/workflows/supabase-keepalive.yml` appelle `ping()` le lundi et le jeudi pour éviter la mise en pause de l’offre gratuite (7 jours sans activité).
 

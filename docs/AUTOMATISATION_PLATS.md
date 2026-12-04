@@ -13,7 +13,7 @@ Ce flux ne modifie pas la liste Home Assistant `Courses`, OAuth, le WebSocket de
    - le dépôt `fabien95430/Dashboard-course`, branche `main`, comme source de vérité ;
    - la lecture de l’implémentation actuelle avant modification ;
    - le changement minimum nécessaire ;
-   - le respect de `catalog.js`, des conventions de visuels, de GitHub Pages, de Home Assistant, de la sécurité et du mobile ;
+   - le respect de `js/catalog/catalog.js`, des conventions de visuels, de GitHub Pages, de Home Assistant, de la sécurité et du mobile ;
    - une seule image finale par plat, jamais d’atlas de plats ;
    - pour un produit, le respect de `docs/IMAGES_ITEMS.md` et d’une image WebP unitaire dans `www/Items/`.
 5. Pour un **produit comme pour un plat**, le même clic arme aussi la notification de fin :
@@ -24,7 +24,7 @@ Ce flux ne modifie pas la liste Home Assistant `Courses`, OAuth, le WebSocket de
    - pour un produit, la PWA ajoute uniquement un préfixe interne au nom relayé afin que le workflow puisse distinguer produit et plat sans ajouter un second secret ou un second relais.
 6. Le workflow `.github/workflows/integrate-dish.yml` conserve uniquement en mémoire de run la souscription Push et attend au maximum 45 minutes :
    - qu’un plat et son image locale apparaissent sur `main` ;
-   - ou qu’un produit apparaisse réellement dans les groupes de `catalog.js`.
+   - ou qu’un produit apparaisse réellement dans les groupes de `js/catalog/catalog.js`.
    Cette veille est temporaire et ne crée aucun polling permanent dans la PWA.
 7. Une fois l’élément détecté, le workflow attend que la version correspondante soit réellement publiée sur GitHub Pages, puis envoie la notification Web Push **Courses**. En cas d’échec ou d’expiration de la veille, une notification d’erreur est envoyée lorsque la souscription Push est disponible.
 8. Après le chargement de la nouvelle version dans l’application :
@@ -56,7 +56,7 @@ Le flux **Intégrer → ChatGPT** reste indépendant de l’authentification Hom
 
 ## Garde-fous
 
-- `catalog.js` reste la source du catalogue produits et des noms d’ingrédients utilisables par les plats.
+- `js/catalog/catalog.js` reste la source du catalogue produits et des noms d’ingrédients utilisables par les plats.
 - La liste Home Assistant `Courses` reste prioritaire pour Ma liste.
 - Aucune synchronisation permanente par polling n’est ajoutée.
 - Les mécanismes OAuth, WebSocket, coffre chiffré, verrouillage et biométrie ne sont pas affaiblis.

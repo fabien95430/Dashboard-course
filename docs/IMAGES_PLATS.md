@@ -107,7 +107,7 @@ Une image n'est validée que si toutes ces conditions sont vraies :
 
 ## Garde-fous d'intégration
 
-Cette documentation concerne uniquement la génération et l'intégration visuelle des plats. Elle ne doit pas entraîner de modification de l'architecture, de Home Assistant, OAuth, WebSocket, du coffre chiffré, du verrouillage, de la biométrie ou des mécanismes de sécurité. `catalog.js` reste la source du catalogue et les conventions actuelles du dépôt doivent être relues au moment d'une intégration réelle.
+Cette documentation concerne uniquement la génération et l'intégration visuelle des plats. Elle ne doit pas entraîner de modification de l'architecture, de Home Assistant, OAuth, WebSocket, du coffre chiffré, du verrouillage, de la biométrie ou des mécanismes de sécurité. `js/catalog/catalog.js` reste la source du catalogue et les conventions actuelles du dépôt doivent être relues au moment d'une intégration réelle.
 
 ## Vignette de carte
 

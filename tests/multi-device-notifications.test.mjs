@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Home Assistant enregistre les appareils sans serveur supplémentaire',()=>{
- const src=read('courses-notifications.js');
+ const src=read('js/core/courses-notifications.js');
  assert.match(src,/todo\.courses_notifications/);
  assert.match(src,/callService\('todo','add_item'/);
  assert.match(src,/Notification\.requestPermission\(\)/);
@@ -31,7 +31,7 @@ test('workflow OpenAI garde le flux original en secours',()=>{
  assert.match(wf,/'PUSH_SUBSCRIPTIONS':'push_subscriptions'/);
 });
 test('popup Notifications : liste des appareils enregistrés et boutons alignés',()=>{
- const src=read('courses-notifications.js'),html=read('index.html'),settings=read('settings-ui.js'),family=read('family-service.js');
+ const src=read('js/core/courses-notifications.js'),html=read('index.html'),settings=read('js/ui/settings-ui.js'),family=read('js/family/family-service.js');
  assert.match(html,/<ul id="notificationsDevicesList" class="notifications-devices"/);
  assert.match(src,/function renderDevices\(list\)/);
  assert.match(src,/refreshDevices,getStatus/);

@@ -1,4 +1,4 @@
-const CACHE='courses-app-v923-r1';
+const CACHE='courses-app-v924-r1';
 const VISUAL_CACHE='courses-visuals-v2';
 const ERROR_INBOX_CACHE='courses-error-inbox-v1';
 // Empreintes du contenu des visuels persistants (www/Items, www/Plats/cartes, www/Plats/fiches).
@@ -12,8 +12,21 @@ const CORE_VISUALS=[
   './www/empty-list-premium-v4.webp?v=305',
   './www/list-header-pomme-poire-v791.webp'
 ];
-const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./styles.css?v=915","./product-item-first-paint.css?v=916","./catalog.js?v=923","./preferences-service.js?v=398","./missing-requests-store.js?v=824","./courses-notifications.js?v=832","./bottom-nav-liquid.js?v=573","./family-service.js?v=909","./vendor/supabase.min.js?v=2119","./app.js?v=916","./settings-tab-badge.js?v=904","./settings-ui.js?v=908","./error-center.js?v=904","./family-admin.js?v=909","./bureau-ui.js?v=904","./dishes.css?v=675","./catalog-liquid.css?v=675","./dish-detail.css?v=675","./catalog-liquid.js?v=635","./dishes-ui.js?v=923","./catalog-quantities.js?v=923","./repurchase-soon.js?v=903","./dish-local-images.js?v=923","./app-ui.js?v=915","./runtime-features.js?v=862","./missing-products-fixes.js?v=827","./missing-products-popup-ui.js?v=826","./product-item-images.js?v=890","./catalog-product-admin.js?v=820","./purchase-intelligence.js?v=903","./missing-products-dishes.js?v=902","./missing-products-modern.js?v=635","./dish-added-marker.js?v=820","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png","./docs/guide-fonctionnement-courses.pdf?v=908"];
+const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./css/styles.css?v=924","./css/product-item-first-paint.css?v=916","./js/catalog/catalog.js?v=924","./js/core/preferences-service.js?v=398","./js/core/missing-requests-store.js?v=824","./js/core/courses-notifications.js?v=832","./js/ui/bottom-nav-liquid.js?v=573","./js/family/family-service.js?v=909","./vendor/supabase.min.js?v=2119","./js/core/app.js?v=916","./js/ui/settings-tab-badge.js?v=904","./js/ui/settings-ui.js?v=924","./js/ui/error-center.js?v=904","./js/admin/family-admin.js?v=909","./js/admin/bureau-ui.js?v=904","./css/dishes.css?v=675","./css/catalog-liquid.css?v=675","./css/dish-detail.css?v=675","./js/catalog/catalog-liquid.js?v=635","./js/catalog/dishes-ui.js?v=923","./js/catalog/catalog-quantities.js?v=924","./js/catalog/repurchase-soon.js?v=903","./js/catalog/dish-local-images.js?v=924","./js/ui/app-ui.js?v=915","./js/core/runtime-features.js?v=924","./js/catalog/missing-products-fixes.js?v=827","./js/catalog/missing-products-popup-ui.js?v=826","./js/catalog/product-item-images.js?v=890","./js/admin/catalog-product-admin.js?v=820","./js/catalog/purchase-intelligence.js?v=903","./js/catalog/missing-products-dishes.js?v=902","./js/catalog/missing-products-modern.js?v=924","./js/catalog/dish-added-marker.js?v=820","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png","./docs/guide-fonctionnement-courses.pdf?v=908"];
 const refreshedVisuals=new Set();
+// Une page v923 déjà ouverte peut encore demander les anciens chemins différés après
+// l'activation du nouveau cache. Résoudre ces seuls chemins vers leur entrée SHELL,
+// sans dupliquer les fichiers, conserver l'ancien cache ni toucher aux données locales.
+const MOVED_SHELL_PATHS=new Map(SHELL.filter(src=>src.startsWith('./js/')||src.startsWith('./css/'))
+  .map(src=>[src.split('/').pop().split('?')[0],src]));
+function movedShellAsset(url){
+  const scope=self.registration?.scope;
+  if(!scope)return '';
+  const name=url.pathname.split('/').pop();
+  if(!MOVED_SHELL_PATHS.has(name)||url.pathname!==new URL(name,scope).pathname)return '';
+  return MOVED_SHELL_PATHS.get(name);
+}
+
 // Fichiers précachés de la version courante (adresses versionnées) : servis depuis le cache, sans attendre le réseau.
 const SHELL_SUFFIXES=SHELL.filter(src=>src!=='./index.html').map(src=>src.slice(1));
 function isPrecachedShellAsset(url){
@@ -89,14 +102,14 @@ async function pruneChangedVisuals(){
 }
 
 function isStartupShellAsset(url){
-  return url.pathname.endsWith('/styles.css')
-    ||url.pathname.endsWith('/catalog.js')
-    ||url.pathname.endsWith('/preferences-service.js')
-    ||url.pathname.endsWith('/missing-requests-store.js')
-    ||url.pathname.endsWith('/app.js')
-    ||url.pathname.endsWith('/settings-tab-badge.js')
-    ||url.pathname.endsWith('/settings-ui.js')
-    ||url.pathname.endsWith('/error-center.js');
+  return url.pathname.endsWith('/css/styles.css')
+    ||url.pathname.endsWith('/js/catalog/catalog.js')
+    ||url.pathname.endsWith('/js/core/preferences-service.js')
+    ||url.pathname.endsWith('/js/core/missing-requests-store.js')
+    ||url.pathname.endsWith('/js/core/app.js')
+    ||url.pathname.endsWith('/js/ui/settings-tab-badge.js')
+    ||url.pathname.endsWith('/js/ui/settings-ui.js')
+    ||url.pathname.endsWith('/js/ui/error-center.js');
 }
 
 async function seedCoreVisuals(){
@@ -217,6 +230,13 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==self.location.origin||event.request.method!=='GET')return;
   // Contrôles de version de l'application : toujours le réseau, jamais conservés dans le cache.
   if(url.searchParams.has('courses-version-check')||url.searchParams.has('courses-shell-refresh'))return;
+
+  const moved=movedShellAsset(url);
+  if(moved){
+    event.respondWith(caches.open(CACHE).then(async cache=>
+      await cache.match(moved)||fetch(new URL(moved,self.registration.scope))));
+    return;
+  }
 
   if(event.request.mode==='navigate'){
     const cachePromise=caches.open(CACHE);

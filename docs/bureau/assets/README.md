@@ -8,7 +8,7 @@ Série cartoon 3D accordée à la DA ivoire, crème, sauge et vert profond de l�
 
 Le fond `01-piece-vide.webp` ne contient **aucun dossier sur le bureau vert**.
 
-Le module bureau-ui.js utilise désormais les tâches réelles non terminées (En cours et À valider). Pour réutiliser ces visuels, fournir la liste des tâches en cours : afficher une instance de `13-dossier-tache.webp` par tâche. Zéro tâche signifie zéro instance. Recalculer les instances à chaque changement de cette liste ; les tâches terminées ne gardent pas de dossier. Le compteur de l’aperçu est une simulation locale, pas un branchement au service de tâches.
+Le module js/admin/bureau-ui.js utilise désormais les tâches réelles non terminées (En cours et À valider). Pour réutiliser ces visuels, fournir la liste des tâches en cours : afficher une instance de `13-dossier-tache.webp` par tâche. Zéro tâche signifie zéro instance. Recalculer les instances à chaque changement de cette liste ; les tâches terminées ne gardent pas de dossier. Le compteur de l’aperçu est une simulation locale, pas un branchement au service de tâches.
 
 [Ouvrir l’aperçu autonome](../apercu.html) après téléchargement du dossier (0, 1, 3 tâches et alternance des poses). GitHub affiche son code HTML ; l’ouvrir dans un navigateur depuis une copie locale.
 

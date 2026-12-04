@@ -30,9 +30,10 @@ test('le précache seul couvre les scripts et styles chargés par la page',async
     visited.add(file);
     const source=readFileSync(new URL(file,root),'utf8');
     for(const match of source.matchAll(/["'](\.\/[^"'\s]+\.(?:js|css)(?:\?[^"'\s]*)?)["']/g)){
-      const next=match[1].replace(/^\.\//,'').split('?')[0];
-      if(next==='sw.js'||match[1].includes('courses_catalog_admin='))continue;
-      requests.add(match[1]);walk(next);
+      const url=file.endsWith('.css')?'./'+new URL(match[1],new URL(file,root)).href.slice(root.href.length):match[1];
+      const next=url.replace(/^\.\//,'').split('?')[0];
+      if(next==='sw.js'||url.includes('courses_catalog_admin='))continue;
+      requests.add(url);walk(next);
     }
   }
   walk('index.html');

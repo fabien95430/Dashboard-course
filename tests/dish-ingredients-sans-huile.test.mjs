@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const dishes = readFileSync(new URL('../dishes-ui.js', import.meta.url), 'utf8');
-const quantities = readFileSync(new URL('../catalog-quantities.js', import.meta.url), 'utf8');
+const dishes = readFileSync(new URL('../js/catalog/dishes-ui.js', import.meta.url), 'utf8');
+const quantities = readFileSync(new URL('../js/catalog/catalog-quantities.js', import.meta.url), 'utf8');
 
 function dishIngredients(name) {
   const line = dishes.split('\n').find(l => l.includes("{name:'" + name + "'"));

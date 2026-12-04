@@ -37,9 +37,9 @@ function load(contributions={}){
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
     console:{warn(){}},requestAnimationFrame:()=>0,queueMicrotask(){}
   };
-  const catalog=read('catalog.js');
+  const catalog=read('js/catalog/catalog.js');
   vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
-  vm.runInNewContext(read('catalog-quantities.js'),context);
+  vm.runInNewContext(read('js/catalog/catalog-quantities.js'),context);
   context.window.COURSES_QUANTITIES.bind();
   const measured=r=>r.copy.children[0]?.textContent||'';
   return {bananes:rows[0],courgettes:rows[1],carottes:rows[2],measured};

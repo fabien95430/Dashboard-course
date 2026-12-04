@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 const start=app.indexOf('const UNLOCK_UPDATE_TIMEOUT_MS=');
 const end=app.indexOf("/* Mise à jour depuis l'en-tête",start);
 assert.ok(start>0&&end>start,'Contrôle de mise à jour au déverrouillage introuvable');
@@ -217,15 +217,15 @@ test('le retour au premier plan ne réinitialise pas un écran de connexion déj
 });
 
 test('l écran de connexion bloque le rebond et autorise le défilement seulement en cas de débordement',()=>{
-  const ui=readFileSync(new URL('../app-ui.js',import.meta.url),'utf8');
-  const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../js/ui/app-ui.js',import.meta.url),'utf8');
+  const styles=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(ui,/getElementById\('securityOverlay'\)\?\.addEventListener\('touchmove',event=>\{[\s\S]*?event\.preventDefault\(\);[\s\S]*?\},\{passive:false\}\)/);
   assert.match(ui,/!shell\?\.classList\.contains\('is-scrollable'\)&&event\.cancelable/);
   assert.match(styles,/\.security-shell\.is-scrollable\{overflow-y:auto;overscroll-behavior:contain/);
 });
 
 test('l écran de connexion s accroche à la hauteur physique de l iPhone (pas de saut au rechargement)',()=>{
-  const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const styles=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   for(const h of [667,812,844,852,874,896,926,932,956])assert.match(styles,new RegExp('\\(device-height:'+h+'px\\)\\{:root\\{--lock-screen-h:'+h+'px;'));
   assert.match(styles,/--security-screen-height:var\(--lock-screen-h,var\(--security-layout-height,100svh\)\)/);
   assert.match(styles,/height:calc\(var\(--security-screen-height\) \+ env\(safe-area-inset-bottom,0px\)\)!important/);

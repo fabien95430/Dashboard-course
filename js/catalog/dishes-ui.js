@@ -120,7 +120,7 @@ const dishPhotoUrl=name=>'./www/Plats/'+dishFileName(name)+'.png';
 const dishSheetPhotoUrl=name=>'./www/Plats/fiches/'+dishFileName(name)+'.webp';
 // Vignette légère des cartes (720 px WebP) : prête à s'afficher sans décodage lourd.
 const dishCardPhotoUrl=name=>'./www/Plats/cartes/'+dishFileName(name)+'.webp';
-// Source unique des adresses de visuels de plats (dish-local-images.js les réutilise).
+// Source unique des adresses de visuels de plats (js/catalog/dish-local-images.js les réutilise).
 window.COURSES_DISH_FILES=Object.freeze({fileName:dishFileName,photo:dishPhotoUrl,sheet:dishSheetPhotoUrl,card:dishCardPhotoUrl});
 
 let mode='products';
@@ -228,7 +228,7 @@ function showToast(message){
   const toast=document.getElementById('toast');
   if(!toast)return;
   window.CoursesHaptics?.forMessage(message);
-  // Minuteur partagé sur l'élément (#toast._t), comme app.js : un message plus ancien ne masque plus le nouveau.
+  // Minuteur partagé sur l'élément (#toast._t), comme js/core/app.js : un message plus ancien ne masque plus le nouveau.
   clearTimeout(toast._t);
   toast.textContent=message;
   toast.classList.add('is-visible');
@@ -795,7 +795,7 @@ function saveRecipeCustomization(){
 function validateDishes(){
   const missing=[];
   DISHES.forEach(dish=>dish.ingredients.forEach(name=>{if(!CATALOG_NAMES.has(name))missing.push(dish.name+': '+name)}));
-  if(missing.length)console.warn('Plats: produits introuvables dans catalog.js',missing);
+  if(missing.length)console.warn('Plats: produits introuvables dans js/catalog/catalog.js',missing);
 }
 function setMode(next,initial=false){
   if(next!=='products'&&next!=='dishes')return;
@@ -948,7 +948,7 @@ function renderDishes(){
   if(!dishes.length){
     const empty=document.createElement('div');
     const query=String(searchInput?.value||'').trim();
-    // Recherche sans résultat : même bloc que les produits (app.js, productEmptyState).
+    // Recherche sans résultat : même bloc que les produits (js/core/app.js, productEmptyState).
     empty.className=query?'empty is-wide catalog-search-empty':'dish-empty';
     if(query&&window.COURSES_CATALOG_REQUEST_EMPTY)window.COURSES_CATALOG_REQUEST_EMPTY(empty,'dishes',query,'Aucun plat trouvé.');
     else empty.textContent=filter==='Favoris'?'Aucun plat favori pour le moment.':'Aucun plat trouvé.';
@@ -1031,7 +1031,7 @@ function toggleDishIngredient(row){
   if(selected)selectedIngredients.add(name);else selectedIngredients.delete(name);
   row.classList.toggle('is-selected',selected);
   row.setAttribute('aria-pressed',selected?'true':'false');
-  // Tant que catalog-quantities.js n'a pas posé sa quantité, la pastille garde la coche d'origine.
+  // Tant que js/catalog/catalog-quantities.js n'a pas posé sa quantité, la pastille garde la coche d'origine.
   const check=row.querySelector('.dish-ingredient-check');
   if(check&&!row.dataset.dishQuantity)check.textContent=selected?'✓':'';
   syncDishSheetSummary();

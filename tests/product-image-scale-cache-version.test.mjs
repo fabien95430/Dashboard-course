@@ -4,7 +4,7 @@ import test from 'node:test';
 
 // Depuis v890, les invalidations version par version (v722 → v785) sont remplacées par une
 // version minimale de cache : un cadrage plus ancien est remesuré, un cadrage récent est gardé.
-const source=readFileSync(new URL('../product-item-images.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/product-item-images.js',import.meta.url),'utf8');
 const cacheReader=source.match(/function loadVisualScaleCache\(\)\{[\s\S]*?\n\}\nfunction saveVisualScaleCacheSoon/);
 const minimum=source.match(/const VISUAL_SCALE_MIN_VERSION=(\d+);/);
 assert.ok(cacheReader,'lecteur de cadrage introuvable');

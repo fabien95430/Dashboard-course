@@ -189,15 +189,15 @@ function buildProductPrompt(item){
     '',
     'Contraintes obligatoires :',
     '- Faire le changement minimum nécessaire, sans refondre ce qui fonctionne.',
-    '- catalog.js reste la source du catalogue.',
+    '- js/catalog/catalog.js reste la source du catalogue.',
     '- Conserver l’architecture HTML/CSS/JS statique, GitHub Pages et Home Assistant.',
     '- Ne jamais réduire la sécurité : OAuth, WebSocket, coffre chiffré, verrouillage et biométrie restent intacts.',
     '- Préserver mobile-first et les safe areas iOS.',
     '- Ne pas ajouter de framework, backend ou dépendance externe.',
-    '- Pour le produit, choisir le sous-groupe cohérent dans catalog.js après lecture du catalogue actuel.',
-    '- Lire et respecter docs/IMAGES_ITEMS.md et product-item-images.js avant de créer le visuel.',
+    '- Pour le produit, choisir le sous-groupe cohérent dans js/catalog/catalog.js après lecture du catalogue actuel.',
+    '- Lire et respecter docs/IMAGES_ITEMS.md et js/catalog/product-item-images.js avant de créer le visuel.',
     '- Générer exactement une image WebP pour ce produit, dans le même style que les items existants de sa catégorie : un seul produit, fond transparent, centré, proportions naturelles, sans décor, sans personne, sans marque ou logo inventé.',
-    '- Stocker le visuel dans www/Items/ avec le nom de fichier attendu par le slugify() actuel de product-item-images.js.',
+    '- Stocker le visuel dans www/Items/ avec le nom de fichier attendu par le slugify() actuel de js/catalog/product-item-images.js.',
     '- Utiliser uniquement l’image WebP unitaire dans www/Items/ ; aucun atlas ou sprite produit ne doit être créé ni réintroduit.',
     '- Versionner le visuel/cache selon les conventions actuelles pour que l’image arrive réellement dans l’application.',
     '- Vérifier les impacts sur Ma liste, Catalogue, mode hors ligne, Home Assistant, sécurité, mode test et mobile.',
@@ -205,7 +205,7 @@ function buildProductPrompt(item){
     'À la fin, vérifie le résultat puis commit directement sur main avec un message conforme aux versions actuelles.'
   ].join('\n');
 }
-// Point d'entrée de l'écran « Familles » (family-admin.js) : même prompt ChatGPT que « À intégrer ».
+// Point d'entrée de l'écran « Familles » (js/admin/family-admin.js) : même prompt ChatGPT que « À intégrer ».
 window.COURSES_CHATGPT_INTEGRATION=Object.freeze({
   start(type,item){
     if((type!=='product'&&type!=='dish')||!item?.name)return false;
@@ -229,8 +229,8 @@ function buildDishPrompt(item){
     '',
     'Contraintes obligatoires :',
     '- Faire le changement minimum nécessaire, sans refondre ce qui fonctionne.',
-    '- catalog.js reste la source des ingrédients : utiliser uniquement des noms de produits qui existent réellement dans catalog.js.',
-    '- Respecter la structure actuelle des plats dans dishes-ui.js et les conventions de dish-local-images.js.',
+    '- js/catalog/catalog.js reste la source des ingrédients : utiliser uniquement des noms de produits qui existent réellement dans js/catalog/catalog.js.',
+    '- Respecter la structure actuelle des plats dans js/catalog/dishes-ui.js et les conventions de js/catalog/dish-local-images.js.',
     '- Choisir les tags adaptés parmi ceux déjà utilisés par l’application.',
     '- Générer une seule image finale pour ce plat, jamais un atlas ni un collage.',
     '- L’image doit être harmonisée avec les autres photos de plats : même cadrage, même ambiance, plat entier ou presque entier, pas de texte, logo, watermark, main ou personne.',
@@ -314,7 +314,7 @@ function initMissingProductsAndDishes(){
   addRow.after(imageHintField);
   const imageHintInput=imageHintField.querySelector('#missingProductImageHint');
 
-  /* Catégories des plats : même grille que celle des produits (#missingCategoryGrid, propriété d'app.js). */
+  /* Catégories des plats : même grille que celle des produits (#missingCategoryGrid, propriété d'js/core/app.js). */
   const dishCategoryGrid=document.createElement('div');
   dishCategoryGrid.className='missing-category-grid missing-dish-category-grid';
   dishCategoryGrid.hidden=true;
@@ -680,7 +680,7 @@ function removeDish(id){
   cancelButton.addEventListener('click',cancelAdd);
   input.addEventListener('input',syncAddButton);
 
-  // Le bouton « Ajouter » et la touche Entrée appartiennent à app.js (addMissingProduct) : il appelle
+  // Le bouton « Ajouter » et la touche Entrée appartiennent à js/core/app.js (addMissingProduct) : il appelle
   // ce point d'entrée avant d'ajouter un produit, au lieu d'être intercepté en phase de capture.
   // Renvoie true quand la demande a été traitée ici (mode Plats).
   window.COURSES_MISSING_ADD=Object.freeze({handle(){

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
 
 test('le nom de produit du catalogue ne coupe pas les jambages (g, p, y)', () => {
   const base = css.match(/\n\.pname\{([^}]*)\}/)[1];

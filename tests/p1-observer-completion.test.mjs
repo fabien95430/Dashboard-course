@@ -5,9 +5,9 @@ const root=new URL('../',import.meta.url);
 const read=file=>readFileSync(new URL(file,root),'utf8');
 
 const formerObserverModules=[
-  'dish-local-images.js','settings-tab-badge.js','app-ui.js','error-center.js','repurchase-soon.js',
-  'missing-products-dishes.js','missing-products-fixes.js','missing-products-modern.js','catalog-product-admin.js','missing-products-popup-ui.js',
-  'product-item-images.js','catalog-quantities.js','dish-added-marker.js','purchase-intelligence.js','settings-ui.js'
+  'js/catalog/dish-local-images.js','js/ui/settings-tab-badge.js','js/ui/app-ui.js','js/ui/error-center.js','js/catalog/repurchase-soon.js',
+  'js/catalog/missing-products-dishes.js','js/catalog/missing-products-fixes.js','js/catalog/missing-products-modern.js','js/admin/catalog-product-admin.js','js/catalog/missing-products-popup-ui.js',
+  'js/catalog/product-item-images.js','js/catalog/catalog-quantities.js','js/catalog/dish-added-marker.js','js/catalog/purchase-intelligence.js','js/ui/settings-ui.js'
 ];
 
 test('P1 ne conserve plus de MutationObserver dans les modules applicatifs concernés',()=>{
@@ -16,17 +16,17 @@ test('P1 ne conserve plus de MutationObserver dans les modules applicatifs conce
 });
 
 test('les propriétaires publient les cycles transverses restants',()=>{
-  const app=read('app.js'),settings=read('settings-ui.js'),missing=read('missing-products-dishes.js');
-  for(const event of ['courses:status-changed','courses:lock-changed','courses:dialog-opened','courses:missing-product-category-changed'])assert.ok(app.includes("new CustomEvent('"+event),event+' absent de app.js');
+  const app=read('js/core/app.js'),settings=read('js/ui/settings-ui.js'),missing=read('js/catalog/missing-products-dishes.js');
+  for(const event of ['courses:status-changed','courses:lock-changed','courses:dialog-opened','courses:missing-product-category-changed'])assert.ok(app.includes("new CustomEvent('"+event),event+' absent de js/core/app.js');
   assert.match(settings,/new CustomEvent\('courses:settings-management-ready'\)/);
   assert.match(missing,/new CustomEvent\('courses:missing-requests-rendered',\{detail:\{mode\}\}\)/);
 });
 
 test('les consommateurs P1 écoutent les événements propriétaires au lieu du DOM',()=>{
-  const images=read('dish-local-images.js'),appUi=read('app-ui.js'),errors=read('error-center.js'),repurchase=read('repurchase-soon.js');
-  const fixes=read('missing-products-fixes.js'),popup=read('missing-products-popup-ui.js'),admin=read('catalog-product-admin.js');
-  // Les adresses et la chaîne de secours des visuels de plats appartiennent à dishes-ui.js ;
-  // dish-local-images.js ne réécrit plus les images après leur rendu.
+  const images=read('js/catalog/dish-local-images.js'),appUi=read('js/ui/app-ui.js'),errors=read('js/ui/error-center.js'),repurchase=read('js/catalog/repurchase-soon.js');
+  const fixes=read('js/catalog/missing-products-fixes.js'),popup=read('js/catalog/missing-products-popup-ui.js'),admin=read('js/admin/catalog-product-admin.js');
+  // Les adresses et la chaîne de secours des visuels de plats appartiennent à js/catalog/dishes-ui.js ;
+  // js/catalog/dish-local-images.js ne réécrit plus les images après leur rendu.
   assert.doesNotMatch(images,/courses:dishes-rendered|courses:dish-sheet-opened/);
   assert.match(images,/window\.COURSES_DISH_FILES/);
   assert.match(appUi,/document\.addEventListener\('courses:list-rendered'/);
@@ -39,7 +39,7 @@ test('les consommateurs P1 écoutent les événements propriétaires au lieu du 
 });
 
 test('Ma liste attend la confirmation Home Assistant avant le panier premium',()=>{
-  const app=read('app.js'),appUi=read('app-ui.js');
+  const app=read('js/core/app.js'),appUi=read('js/ui/app-ui.js');
   assert.match(app,/state\.error\?'Liste indisponible\.':'La liste est vide\.'/);
   assert.match(appUi,/let listEmptyStateConfirmed=false;/);
   assert.match(appUi,/if\(!listEmptyStateConfirmed\)\{/);
@@ -50,14 +50,14 @@ test('Ma liste attend la confirmation Home Assistant avant le panier premium',()
 });
 
 test('Ma liste réutilise le même panier premium entre vrais rendus vides',()=>{
-  const appUi=read('app-ui.js');
+  const appUi=read('js/ui/app-ui.js');
   assert.match(appUi,/let retainedListEmptyState=null;/);
   assert.match(appUi,/if\(nativeEmpty&&retainedListEmptyState\)\{\s*root\.replaceChildren\(retainedListEmptyState\);\s*root\.classList\.add\('is-list-home-empty'\);\s*return;\s*\}/);
   assert.match(appUi,/retainedListEmptyState=empty;/);
 });
 
 test('Ma liste conserve Synchronisation tant que Home Assistant na pas confirmé son contenu',()=>{
-  const app=read('app.js'),appUi=read('app-ui.js');
+  const app=read('js/core/app.js'),appUi=read('js/ui/app-ui.js');
   assert.match(app,/Synchronisation…/);
   assert.doesNotMatch(appUi,/syncingEmpty/);
   assert.doesNotMatch(appUi,/Synchronisation…/);

@@ -4,11 +4,11 @@ import fs from 'node:fs';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const index=read('index.html');
-const styles=read('styles.css');
-const firstPaint=read('product-item-first-paint.css');
-const dishes=read('dishes-ui.js');
-const repurchase=read('repurchase-soon.js');
-const appUi=read('app-ui.js');
+const styles=read('css/styles.css');
+const firstPaint=read('css/product-item-first-paint.css');
+const dishes=read('js/catalog/dishes-ui.js');
+const repurchase=read('js/catalog/repurchase-soon.js');
+const appUi=read('js/ui/app-ui.js');
 
 test('le Catalogue possède sa structure finale dès le HTML initial',()=>{
   assert.doesNotMatch(index,/catalog-mode-first-paint/);
@@ -51,10 +51,10 @@ test('À racheter : le module propriétaire ne crée plus de bouton ni d écran 
   assert.doesNotMatch(repurchase,/button\.id='repurchaseSoonBtn'/);
 });
 
-test('app-ui est branché avant app.js pour enrichir la vraie liste vide sans rendu tardif',()=>{
-  const appUiScript=index.search(/<script src="\.\/app-ui\.js\?v=\d+" data-app-ui="script"><\/script>/);
-  const appScript=index.search(/<script src="\.\/app\.js\?v=\d+"><\/script>/);
-  assert.ok(appUiScript>=0&&appScript>appUiScript,'app-ui doit être chargé avant app.js');
+test('app-ui est branché avant js/core/app.js pour enrichir la vraie liste vide sans rendu tardif',()=>{
+  const appUiScript=index.search(/<script src="\.\/js\/ui\/app-ui\.js\?v=\d+" data-app-ui="script"><\/script>/);
+  const appScript=index.search(/<script src="\.\/js\/core\/app\.js\?v=\d+"><\/script>/);
+  assert.ok(appUiScript>=0&&appScript>appUiScript,'app-ui doit être chargé avant js/core/app.js');
   assert.match(appUi,/if\(!listEmptyStateConfirmed\)\{/);
   assert.match(appUi,/title==='Synchronisé'\|\|title==='Mode test'/);
   assert.match(appUi,/courses:list-rendered/);
@@ -118,7 +118,7 @@ test('sur iPhone les en-têtes restent alignés et Produits / Plats dispose de s
   // Le total des lignes reste constant, et l'espace entre les zones reste à 16px.
   assert.match(mobile,/width:clamp\(220px,60vw,240px\)!important;\s*height:38px!important/);
   assert.match(mobile,/html \.catalog-mode\{font-size:18px!important\}/);
-  // Le trait de Produits a sa géométrie finale (catalog-liquid.js) dès la première image :
+  // Le trait de Produits a sa géométrie finale (js/catalog/catalog-liquid.js) dès la première image :
   // moitié de l'onglet, centrée. Un pourcentage dans translate3d serait relatif au trait lui-même.
   assert.match(mobile,/--catalog-lens-w:calc\(clamp\(220px,60vw,240px\) \/ 4\);\s*--catalog-lens-x:calc\(clamp\(220px,60vw,240px\) \/ 8\)/);
   assert.doesNotMatch(firstPaint,/--catalog-lens-x:calc\([^)]*%/,'aucun pourcentage dans la position du trait');
@@ -154,7 +154,7 @@ test('sur iPhone la recherche de Ma liste commence exactement au même endroit q
 });
 
 test('la progression hachurée de Ma liste reste au-dessus de la recherche sans modifier sa géométrie',()=>{
-  const index=read('index.html'),app=read('app.js');
+  const index=read('index.html'),app=read('js/core/app.js');
   assert.match(index,/<div id="listProgress" class="list-progress" role="progressbar"[^>]*hidden>/);
   assert.match(index,/id="listProgressFill"/);
   assert.match(index,/id="listProgressCount"/);
@@ -174,12 +174,12 @@ test('la progression hachurée de Ma liste reste au-dessus de la recherche sans 
 
 test('la référence visuelle conserve les icônes du menu et la lentille native',()=>{
   const index=read('index.html');
-  const liquid=read('catalog-liquid.css');
+  const liquid=read('css/catalog-liquid.css');
   assert.ok(index.includes('<symbol id="i-nav-list"'));
   assert.ok(index.includes('<symbol id="i-nav-grid"'));
   assert.ok(index.includes('<svg><use href="#i-nav-list"></use></svg><span>Ma liste</span>'));
   assert.ok(index.includes('<svg><use href="#i-nav-grid"></use></svg><span>Catalogue</span>'));
-  assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
+  assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
   assert.ok(styles.includes('font-family:"Baskerville","Iowan Old Style",Georgia,serif'));
   assert.ok(styles.includes('background:rgba(214,226,213,.73)'));
   assert.ok(styles.includes('background:#2c563c;'));
@@ -187,7 +187,7 @@ test('la référence visuelle conserve les icônes du menu et la lentille native
 });
 
 test('le Catalogue occupe la première page avec neuf cartes plus grandes, sans bandeau',()=>{
-  const style=read('styles.css');
+  const style=read('css/styles.css');
   const start=style.indexOf('--catalog-first-page-height:');
   assert.ok(start>=0,'hauteur calculée de la première page absente');
   const rule=style.slice(start,style.indexOf('}',start)+1);
@@ -213,13 +213,13 @@ test('le Catalogue occupe la première page avec neuf cartes plus grandes, sans 
   assert.ok(fourthTop>top+chrome+visible);
   assert.ok(row>132,'les tuiles sont réellement agrandies');
   assert.ok(style.includes('overflow-y:auto;'),'défilement natif conservé');
-  assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=916'));
+  assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
+  assert.ok(index.includes('css/product-item-first-paint.css?v=916'));
 });
 
 test('le rail des catégories défile bord à bord et les cartes Produits restent ivoire clair et les boutons + vert forêt',()=>{
-  const firstPaint=read('product-item-first-paint.css');
-  const styles=read('styles.css');
+  const firstPaint=read('css/product-item-first-paint.css');
+  const styles=read('css/styles.css');
   const index=read('index.html');
   const mobile=firstPaint.slice(firstPaint.indexOf('@media(max-width:520px){'));
   assert.ok(mobile.includes('margin-left:0!important;\n    margin-right:0!important;\n    gap:7px!important'));
@@ -234,13 +234,13 @@ test('le rail des catégories défile bord à bord et les cartes Produits resten
   assert.ok(styles.includes('.cat.is-active{\n  background:#2c563c;'));
   assert.ok(!styles.includes('background:#238d4e;'));
   assert.ok(!styles.includes('background:#168647;'));
-  assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  const liquidRef=read('catalog.js').match(/\.\/catalog-liquid\.js\?v=\d+/)?.[0];
+  assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
+  const liquidRef=read('js/catalog/catalog.js').match(/\.\/js\/catalog\/catalog-liquid\.js\?v=\d+/)?.[0];
   assert.ok(liquidRef&&read('sw.js').includes(liquidRef),'le sélecteur Liquid chargé reste précaché hors ligne');
 });
 
 test('les grilles Produits et Plats défilent sous la barre Liquid Glass sans perdre les dernières cartes',()=>{
-  const styles=read('styles.css'),dishes=read('dishes.css'),catalog=read('catalog.js'),sw=read('sw.js');
+  const styles=read('css/styles.css'),dishes=read('css/dishes.css'),catalog=read('js/catalog/catalog.js'),sw=read('sw.js');
   const start=styles.indexOf('.catalog-view>#products{');
   const productRule=styles.slice(start,styles.indexOf('}',start)+1);
   assert.ok(start>=0);
@@ -251,14 +251,14 @@ test('les grilles Produits et Plats défilent sous la barre Liquid Glass sans pe
   const dishesRule='.dishes-grid{margin-left:0!important;margin-right:0!important;padding:1px 19px calc(84px + env(safe-area-inset-bottom))!important}';
   assert.ok(dishes.split(dishesRule).length-1>=1);
   assert.ok(dishes.includes('.dishes-grid{min-height:0;overflow-y:auto;'));
-  assert.ok(catalog.includes("'./dishes.css?v=675'"));
-  assert.ok(sw.includes('"./dishes.css?v=675"'));
-  assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=916'));
+  assert.ok(catalog.includes("'./css/dishes.css?v=675'"));
+  assert.ok(sw.includes('"./css/dishes.css?v=675"'));
+  assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
+  assert.ok(index.includes('css/product-item-first-paint.css?v=916'));
 });
 
 test('sélection sauge visible et lettres descendantes non rognées sur les trois vues',()=>{
-  const styles=read('styles.css'),dishes=read('dishes.css'),index=read('index.html'),catalog=read('catalog.js'),sw=read('sw.js');
+  const styles=read('css/styles.css'),dishes=read('css/dishes.css'),index=read('index.html'),catalog=read('js/catalog/catalog.js'),sw=read('sw.js');
   assert.ok(styles.includes('.product.is-selected{\n  background:linear-gradient(155deg,#e4ede3,#e9f0e8)'));
   assert.ok(styles.includes('border-color:#648773;\n  border-width:2px;'));
   assert.ok(styles.includes('box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 6px 18px rgba(47,77,55,.14)'));
@@ -267,11 +267,11 @@ test('sélection sauge visible et lettres descendantes non rognées sur les troi
   assert.ok(styles.includes('font-size:34px!important;\n    line-height:35px!important'));
   assert.ok(styles.includes('.page-title-row{\n    height:35px;'));
   assert.ok(dishes.includes('.dish-copy strong{color:#101418;font-size:12.7px;line-height:1.22;'));
-  assert.ok(catalog.includes("'./dishes.css?v=675'"));
-  assert.ok(sw.includes('"./dishes.css?v=675"'));
-  assert.ok(index.includes('bottom-nav-liquid.js?v=573'));
-  assert.ok(index.includes('product-item-first-paint.css?v=916'));
-  const localImages=read('dish-local-images.js');
+  assert.ok(catalog.includes("'./css/dishes.css?v=675'"));
+  assert.ok(sw.includes('"./css/dishes.css?v=675"'));
+  assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
+  assert.ok(index.includes('css/product-item-first-paint.css?v=916'));
+  const localImages=read('js/catalog/dish-local-images.js');
   const version=localImages.match(/const APP_VERSION='(v\d+)'/)?.[1];
   assert.ok(version,'version applicative introuvable');
   assert.deepEqual([...index.matchAll(/class="page-version">(v\d+)<\/span>/g)].map(match=>match[1]),Array(3).fill(version));

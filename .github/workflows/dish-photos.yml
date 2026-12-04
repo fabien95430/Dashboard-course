@@ -70,7 +70,7 @@ jobs:
           git config user.email 'photos@users.noreply.github.com'
           git add -A
           git diff --cached --quiet && { echo 'Rien à publier'; exit 0; }
-          VERSION=$(grep -o "APP_VERSION='v[0-9]*'" dish-local-images.js | grep -o 'v[0-9]*')
+          VERSION=$(grep -o "APP_VERSION='v[0-9]*'" js/catalog/dish-local-images.js | grep -o 'v[0-9]*')
           git commit -q -m "$VERSION — photos de plats remplacées : ${{ steps.photos.outputs.list }}"
           git fetch --depth=20 origin main
           git rebase origin/main

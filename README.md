@@ -13,7 +13,7 @@ Application de liste de courses pensée pour l’iPhone, avec catalogue illustr�
 | **Plats** | Depuis le Catalogue, parcourir les recettes, consulter leurs ingrédients, ajuster les portions et ajouter les quantités nécessaires à la liste. |
 | **Réglages** | Gérer l’affichage, le tri, les préférences, les notifications, les recettes personnalisées et les fonctions propres à chaque compte. |
 
-Les produits utilisent des visuels WebP individuels. Le catalogue de référence est défini dans `catalog.js` ; les fiches et cartes de plats disposent de leurs propres visuels.
+Les produits utilisent des visuels WebP individuels. Le catalogue de référence est défini dans `js/catalog/catalog.js` ; les fiches et cartes de plats disposent de leurs propres visuels.
 
 ## Comptes et listes partagées
 
@@ -39,11 +39,15 @@ Les produits utilisent des visuels WebP individuels. Le catalogue de référence
 
 ## Architecture du projet
 
+Les modules sont regroupés dans `js/core/`, `js/catalog/`, `js/family/`, `js/ui/` et `js/admin/`. Les feuilles de style se trouvent dans `css/`. Les ressources conservent leurs chemins historiques dans `www/` ; les icônes et fonds déjà utilisés par les installations PWA restent à la racine.
+
+Les scripts de maintenance sont dans `scripts/`, les tests dans `tests/` et la documentation dans `docs/`. Le dossier `requests/` conserve les demandes en attente et traitées.
+
 - **Interface** : HTML, CSS et JavaScript statiques, sans framework, publiés sur GitHub Pages.
-- **Catalogue** : `catalog.js` constitue la source de référence des produits.
-- **Liste administrateur** : `app.js` communique avec Home Assistant et se synchronise via WebSocket lors des événements pertinents, sans polling permanent.
-- **Listes familiales** : `family-service.js` assure les échanges avec Supabase et la synchronisation en temps réel entre les appareils d’un foyer.
-- **Recettes et quantités** : `dishes-ui.js` et `catalog-quantities.js`.
+- **Catalogue** : `js/catalog/catalog.js` constitue la source de référence des produits.
+- **Liste administrateur** : `js/core/app.js` communique avec Home Assistant et se synchronise via WebSocket lors des événements pertinents, sans polling permanent.
+- **Listes familiales** : `js/family/family-service.js` assure les échanges avec Supabase et la synchronisation en temps réel entre les appareils d’un foyer.
+- **Recettes et quantités** : `js/catalog/dishes-ui.js` et `js/catalog/catalog-quantities.js`.
 - **Application installable et cache** : `manifest.webmanifest` et `sw.js`.
 - **Interface mobile** : affichage mobile-first et prise en compte des zones réservées d’iOS.
 

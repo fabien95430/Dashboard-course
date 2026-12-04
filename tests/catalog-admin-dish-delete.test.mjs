@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('l administration du catalogue distingue produits et plats',()=>{
-  const source=read('catalog-product-admin.js');
+  const source=read('js/admin/catalog-product-admin.js');
   assert.match(source,/DELETE_PRODUCT_PREFIX='__courses_delete_product__:'/);
   assert.match(source,/DELETE_DISH_PREFIX='__courses_delete_dish__:'/);
   assert.match(source,/const nextMode=detail\?\.mode==='dishes'\?'dishes':'products';/);
@@ -48,10 +48,10 @@ test('la notification distingue la suppression d un plat',()=>{
 });
 
 test('le balayage vers la gauche retire un plat comme un produit',()=>{
-  const admin=read('catalog-product-admin.js');
+  const admin=read('js/admin/catalog-product-admin.js');
   assert.doesNotMatch(admin,/row\.dataset\.itemType==='dish'\)return;/);
   assert.match(admin,/void startRemoval\(row\.dataset\.itemType\|\|'product',row\.dataset\.itemName\|\|''\)/);
-  const popup=read('missing-products-dishes.js');
+  const popup=read('js/catalog/missing-products-dishes.js');
   assert.match(popup,/Retirez un plat du catalogue\./);
   assert.doesNotMatch(popup,/Les plats ne se retirent pas/);
 });

@@ -222,14 +222,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$TEMP_BRANCH"
           if [ "${{ steps.request.outputs.type }}" = "delete_product" ]; then
-            git add catalog.js app.js catalog-quantities.js purchase-intelligence.js index.html dish-local-images.js sw.js
+            git add js/catalog/catalog.js js/core/app.js js/catalog/catalog-quantities.js js/catalog/purchase-intelligence.js index.html js/catalog/dish-local-images.js sw.js
             image="www/Items/${{ steps.result.outputs.filename }}"
             if git ls-files --error-unmatch "$image" >/dev/null 2>&1; then
               git add -A "$image"
             fi
             message="v${{ steps.result.outputs.version }}: supprime le produit ${{ steps.request.outputs.name }} du catalogue"
           elif [ "${{ steps.request.outputs.type }}" = "delete_dish" ]; then
-            git add catalog.js catalog-quantities.js index.html dishes-ui.js dish-local-images.js sw.js
+            git add js/catalog/catalog.js js/catalog/catalog-quantities.js index.html js/catalog/dishes-ui.js js/catalog/dish-local-images.js sw.js
             image="www/Plats/${{ steps.result.outputs.filename }}"
             stem="${{ steps.result.outputs.filename }}"
             stem="${stem%.png}"
@@ -240,12 +240,12 @@ jobs:
             done
             message="v${{ steps.result.outputs.version }}: supprime le plat ${{ steps.request.outputs.name }} du catalogue"
           elif [ "${{ steps.request.outputs.type }}" = "product" ]; then
-            git add catalog.js app.js catalog-quantities.js index.html product-item-images.js dish-local-images.js sw.js "www/Items/${{ steps.result.outputs.filename }}"
+            git add js/catalog/catalog.js js/core/app.js js/catalog/catalog-quantities.js index.html js/catalog/product-item-images.js js/catalog/dish-local-images.js sw.js "www/Items/${{ steps.result.outputs.filename }}"
             message="v${{ steps.result.outputs.version }}: ajoute le produit ${{ steps.request.outputs.name }} via OpenAI"
           else
             stem="${{ steps.result.outputs.filename }}"
             stem="${stem%.png}"
-            git add catalog.js catalog-quantities.js index.html dishes-ui.js dish-local-images.js sw.js "www/Plats/${{ steps.result.outputs.filename }}" "www/Plats/cartes/$stem.webp" "www/Plats/fiches/$stem.webp"
+            git add js/catalog/catalog.js js/catalog/catalog-quantities.js index.html js/catalog/dishes-ui.js js/catalog/dish-local-images.js sw.js "www/Plats/${{ steps.result.outputs.filename }}" "www/Plats/cartes/$stem.webp" "www/Plats/fiches/$stem.webp"
             message="v${{ steps.result.outputs.version }}: ajoute le plat ${{ steps.request.outputs.name }} via OpenAI"
           fi
           git diff --cached --check
@@ -294,7 +294,7 @@ jobs:
               asset="www/Items/${file}"
             fi
             for attempt in $(seq 1 36); do
-              version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
+              version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}js/catalog/dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               asset_status="$(curl -sSIL -o /dev/null -w '%{http_code}' --max-time 12 "${COURSES_BASE_URL}${asset}?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               if printf '%s' "$version_body" | grep -Fq "const APP_VERSION='v${version}'" \
                 && [ "$asset_status" = "404" ]; then
@@ -310,7 +310,7 @@ jobs:
               asset="www/Plats/${file}"
             fi
             for attempt in $(seq 1 36); do
-              version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
+              version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}js/catalog/dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               if printf '%s' "$version_body" | grep -Fq "const APP_VERSION='v${version}'" \
                 && curl -fsSIL --max-time 12 "${COURSES_BASE_URL}${asset}?courses_deploy=${GITHUB_RUN_ID}-${attempt}" >/dev/null; then
                 echo "Déploiement v${version} confirmé."

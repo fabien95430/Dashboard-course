@@ -126,7 +126,7 @@ function publishList(items){
   document.dispatchEvent(new CustomEvent(LIST_EVENT,{detail:{items}}));
 }
 async function pullList(){publishList(await fetchList())}
-/* Appelé par app.js après chaque écriture locale de la liste en mode famille. */
+/* Appelé par js/core/app.js après chaque écriture locale de la liste en mode famille. */
 function listChanged(){
   if(!session)return;
   clearTimeout(pushTimer);

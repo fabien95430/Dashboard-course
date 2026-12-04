@@ -6,9 +6,9 @@ import {dirname,resolve} from 'node:path';
 
 const here=dirname(fileURLToPath(import.meta.url));
 const root=resolve(here,'..');
-const source=readFileSync(resolve(root,'missing-products-dishes.js'),'utf8');
+const source=readFileSync(resolve(root,'js/catalog/missing-products-dishes.js'),'utf8');
 
-test('un produit intégré quitte les demandes dès qu il existe dans catalog.js',()=>{
+test('un produit intégré quitte les demandes dès qu il existe dans js/catalog/catalog.js',()=>{
   const start=source.indexOf('function reconcileProducts()');
   const end=source.indexOf('function dishImageReady',start);
   assert.ok(start>=0&&end>start,'réconciliation produit introuvable');

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('Catalogue entre toujours sur Produits et Plats reste une action explicite',()=>{
-  const dishes=read('dishes-ui.js'),settings=read('settings-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js'),settings=read('js/ui/settings-ui.js');
   assert.match(dishes,/let mode='products';/);
   assert.match(dishes,/setMode\('products',true\)/);
   assert.match(dishes,/courses:view-changed[\s\S]*view==='catalog'&&mode!=='products'[\s\S]*setMode\('products'\)/);
@@ -16,7 +16,7 @@ test('Catalogue entre toujours sur Produits et Plats reste une action explicite'
 });
 
 test('Ma liste garde la priorité et le Catalogue caché nest plus construit',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   // Les visuels produits viennent du cache persistant : chargés tout de suite et décodés avant affichage.
   assert.match(app,/loading="eager" fetchpriority="'\+\(compact\?'high':'auto'\)\+'" decoding="sync"/);
   assert.match(app,/function renderCategories\(\)[\s\S]*catalogView[^\n]*is-active[^\n]*return/);
@@ -27,7 +27,7 @@ test('Ma liste garde la priorité et le Catalogue caché nest plus construit',()
 });
 
 test('les images produits respectent la visibilité et ne possèdent plus ladministration',()=>{
-  const images=read('product-item-images.js');
+  const images=read('js/catalog/product-item-images.js');
   assert.match(images,/function imageLoading\(\)\{\s*return 'eager';/);
   assert.match(images,/image\.loading=imageLoading\(source,eager\)/);
   assert.match(images,/if\(image\.decoding!=='sync'\)image\.decoding='sync';/);
@@ -36,15 +36,15 @@ test('les images produits respectent la visibilité et ne possèdent plus ladmin
   assert.match(images,/catalogView[^\n]*is-active[^\n]*return/);
   assert.match(images,/courses:view-changed/);
   assert.doesNotMatch(images,/decorateAll/);
-  assert.doesNotMatch(images,/catalog-product-admin\.js/);
+  assert.doesNotMatch(images,/js\/admin\/catalog-product-admin\.js/);
 });
 
 test('les propriétaires secondaires sont chargés depuis leur vrai contexte',()=>{
-  const catalog=read('catalog.js'),settings=read('settings-ui.js');
+  const catalog=read('js/catalog/catalog.js'),settings=read('js/ui/settings-ui.js');
   assert.match(catalog,/courses:catalog-view-changed',event=>\{if\(event\.detail\?\.view==='remove'\)loadCatalogProductAdmin\(\)\}/);
   assert.match(catalog,/loadRepurchaseSoon\(\)/);
   assert.match(catalog,/loadDishAddedMarker/);
-  assert.doesNotMatch(settings,/data-dish-added-marker|dish-added-marker\.js/);
+  assert.doesNotMatch(settings,/data-dish-added-marker|js\/catalog\/dish-added-marker\.js/);
   // v891 : le menu Gestion de l'application a disparu, son événement d'ouverture aussi (aucun écouteur).
   assert.doesNotMatch(settings,/courses:settings-management-opened/);
 });

@@ -21,7 +21,7 @@ function runtimeAssets(){
     visited.add(file);
     const source=read(file);
     for(const match of source.matchAll(/["'](\.\/[^"'\s]+\.(?:js|css)(?:\?[^"'\s]*)?)["']/g)){
-      const url=match[1];
+      const url=file.endsWith('.css')?'./'+new URL(match[1],new URL(file,root)).href.slice(root.href.length):match[1];
       const next=assetPath(url).replace(/^\.\//,'');
       if(next==='sw.js'||url.includes('courses_catalog_admin='))continue;
       assets.add(url);
