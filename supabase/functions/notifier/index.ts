@@ -1,7 +1,11 @@
 // Fonction Edge « notifier » (Supabase) — notifications Web Push des familles.
-// Appelée par les déclencheurs de supabase/05-famille.sql :
-//   { type:'article', id }  → article ajouté : les autres téléphones du foyer
-//   { type:'demande', id }  → demande intégrée : tous les téléphones du foyer
+// Appelée par les déclencheurs de supabase/08-notifications.sql (qui remplace ceux de 05) :
+//   { type:'article', id }          → article ajouté : les autres téléphones du foyer
+//   { type:'demande_envoyee', id }  → plat/produit demandé : tous les téléphones du foyer
+//   { type:'demande', id }          → demande intégrée ou refusée : tous les téléphones du foyer
+//   { type:'retour_envoye', id }    → idée/correction envoyée : tous les téléphones du foyer
+//   { type:'retour_traite', id }    → idée/correction publiée ou refusée : tous les téléphones du foyer
+// L'administrateur est prévenu à part (workflow GitHub notify-courses, sa propre clé).
 // Secrets Supabase requis : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (clé réservée aux familles).
 // SUPABASE_URL et la clé secrète sont fournis automatiquement par Supabase.
 import webpush from 'npm:web-push@3.6.7';
@@ -47,6 +51,22 @@ async function send(subs: Sub[], payload: Record<string, string>) {
   return subs.length - gone.length;
 }
 
+// Nom saisi à la 1re connexion du téléphone ; à défaut, prénom du foyer.
+async function senderName(famille: string, appareil: string | null) {
+  if (appareil) {
+    const { data } = await db.from('appareils').select('nom').eq('id', appareil).eq('famille', famille).maybeSingle();
+    const nom = String(data?.nom || '').trim();
+    if (nom) return nom.slice(0, 40);
+  }
+  try {
+    const { data } = await db.auth.admin.getUserById(famille);
+    const local = String(data?.user?.email || '').split('@')[0];
+    if (local) return local.charAt(0).toUpperCase() + local.slice(1);
+  } catch (_) { /* compte introuvable */ }
+  return 'Un téléphone du foyer';
+}
+const recent = (value: string | null | undefined) => Date.now() - Date.parse(value || '') <= RECENT_MS;
+
 async function subscriptionsFor(famille: string) {
   const { data } = await db.from('abonnements').select('id,appareil,endpoint,p256dh,auth').eq('famille', famille);
   return (data || []) as Sub[];
@@ -61,7 +81,7 @@ Deno.serve(async (req) => {
 
   if (body.type === 'article') {
     const { data: row } = await db.from('articles').select('famille,nom,appareil,cree_le').eq('id', id).maybeSingle();
-    if (!row || Date.now() - Date.parse(row.cree_le) > RECENT_MS) return new Response('ignored');
+    if (!row || !recent(row.cree_le)) return new Response('ignored');
     const subs = (await subscriptionsFor(row.famille)).filter((sub) => !row.appareil || sub.appareil !== row.appareil);
     const sent = await send(subs, {
       title: 'Ajouté à la liste',
@@ -72,15 +92,61 @@ Deno.serve(async (req) => {
     return Response.json({ sent });
   }
 
+  if (body.type === 'demande_envoyee') {
+    const { data: row } = await db.from('catalogue_perso').select('famille,nom,type,appareil,cree_le').eq('id', id).maybeSingle();
+    if (!row || !recent(row.cree_le)) return new Response('ignored');
+    const qui = await senderName(row.famille, row.appareil);
+    const sent = await send(await subscriptionsFor(row.famille), {
+      title: 'Demande envoyée',
+      body: (qui + ' a demandé l’ajout d’un ' + (row.type === 'plat' ? 'plat' : 'produit') + ' : ' + String(row.nom || '')).slice(0, 120),
+      tag: 'courses-famille-envoi-' + id,
+      url: APP_URL,
+    });
+    return Response.json({ sent });
+  }
+
   if (body.type === 'demande') {
     const { data: row } = await db.from('catalogue_perso').select('famille,nom,type,statut,traite_le').eq('id', id).maybeSingle();
-    if (!row || row.statut !== 'integre' || Date.now() - Date.parse(row.traite_le || '') > RECENT_MS) {
+    if (!row || !['integre', 'refuse'].includes(row.statut) || !recent(row.traite_le)) {
       return new Response('ignored');
     }
-    const sent = await send(await subscriptionsFor(row.famille), {
-      title: row.type === 'plat' ? 'Plat intégré' : 'Produit intégré',
-      body: String(row.nom || '').slice(0, 60) + ' arrive dans l’application.',
+    const plat = row.type === 'plat', nom = String(row.nom || '').slice(0, 60);
+    const sent = await send(await subscriptionsFor(row.famille), row.statut === 'integre' ? {
+      title: plat ? 'Plat ajouté' : 'Produit ajouté',
+      body: nom + ' arrive bientôt dans l’application.',
       tag: 'courses-famille-demande-' + id,
+      url: APP_URL,
+    } : {
+      title: 'Demande non retenue',
+      body: (plat ? 'Plat : ' : 'Produit : ') + nom,
+      tag: 'courses-famille-demande-' + id,
+      url: APP_URL,
+    });
+    return Response.json({ sent });
+  }
+
+  if (body.type === 'retour_envoye') {
+    const { data: row } = await db.from('retours').select('famille,type,appareil,cree_le').eq('id', id).maybeSingle();
+    if (!row || !recent(row.cree_le)) return new Response('ignored');
+    const correction = row.type === 'correction';
+    const qui = await senderName(row.famille, row.appareil);
+    const sent = await send(await subscriptionsFor(row.famille), {
+      title: correction ? 'Correction envoyée' : 'Idée envoyée',
+      body: ('Envoyée par ' + qui + '. Merci, elle sera ' + (correction ? 'vérifiée.' : 'étudiée.')).slice(0, 120),
+      tag: 'courses-famille-retour-' + id,
+      url: APP_URL,
+    });
+    return Response.json({ sent });
+  }
+
+  if (body.type === 'retour_traite') {
+    const { data: row } = await db.from('retours').select('famille,type,etape,etape_le').eq('id', id).maybeSingle();
+    if (!row || !['publie', 'refuse'].includes(row.etape) || !recent(row.etape_le)) return new Response('ignored');
+    const correction = row.type === 'correction', publie = row.etape === 'publie';
+    const sent = await send(await subscriptionsFor(row.famille), {
+      title: (correction ? 'Correction' : 'Idée') + (publie ? ' en ligne' : ' non retenue'),
+      body: publie ? 'Merci, c’est disponible à la prochaine ouverture.' : 'Merci pour votre proposition.',
+      tag: 'courses-famille-retour-' + id,
       url: APP_URL,
     });
     return Response.json({ sent });

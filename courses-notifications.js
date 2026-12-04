@@ -173,8 +173,9 @@ async function disable(){
     if(!connected())throw new Error('Home Assistant non connecté');
     const own=(await rows()).map(decode).filter(Boolean).find(row=>row.id===ownId());
     if(own)await ha().callService('todo','remove_item',{entity_id:ENTITY,item:own.uid||own.summary});
-    const registration=await navigator.serviceWorker.ready;
-    await (await registration.pushManager.getSubscription())?.unsubscribe();
+    const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();
+    if(subscription)await window.COURSES_FAMILY?.adminForgetSubscription?.(subscription.endpoint);
+    await subscription?.unsubscribe();
     setStatus('Notifications désactivées sur cet iPhone');
     void refreshDevices();
     return true;

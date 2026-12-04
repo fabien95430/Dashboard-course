@@ -288,7 +288,7 @@ async function pushRequests(){
       });
       if(kept.length!==local.length)writeJson(key,kept);
       kept.forEach(item=>{
-        if(item?.id&&item?.name&&!known.has(String(item.id)))inserts.push({type:type==='dish'?'plat':'produit',nom:String(item.name).slice(0,80),categorie:item.category||null,donnees:{localId:String(item.id)}});
+        if(item?.id&&item?.name&&!known.has(String(item.id)))inserts.push({type:type==='dish'?'plat':'produit',nom:String(item.name).slice(0,80),categorie:item.category||null,donnees:{localId:String(item.id)},appareil:device?.id||null});
       });
     });
     if(inserts.length){const {error:insertError}=await db.from('catalogue_perso').insert(inserts);if(insertError)throw insertError}
@@ -305,7 +305,7 @@ async function sendFeedback({type,message,contexte}={}){
   const db=await familyClient();
   const extra={...(contexte&&typeof contexte==='object'?contexte:{})};
   if(device?.nom)extra.appareil=String(device.nom).slice(0,60);
-  const {error}=await db.from('retours').insert({type:kind,message:text,contexte:extra});
+  const {error}=await db.from('retours').insert({type:kind,message:text,contexte:extra,appareil:device?.id||null});
   if(error)throw error;
 }
 async function listFeedback(){
@@ -555,10 +555,42 @@ async function adminWatchRequests(credentials,onChange){
   const db=await admin(credentials);
   if(typeof onChange==='function')adminRequestListeners.add(onChange);
   if(adminRequestsChannel)return;
+  void adminSyncSubscription(db);
   adminRequestsChannel=db.channel('admin-demandes')
     .on('postgres_changes',{event:'*',schema:'public',table:'catalogue_perso'},notifyAdminRequests)
     .on('postgres_changes',{event:'*',schema:'public',table:'retours'},notifyAdminRequests)
     .subscribe();
+}
+/* Notifications admin des nouvelles demandes (supabase/08-notifications.sql) : l'abonnement Web Push
+   de cet iPhone (clé admin, enregistrée dans Home Assistant) est recopié dans abonnements_admin,
+   lisible par le seul serveur ; la clé privée reste dans les secrets GitHub. */
+function base64Url(buffer){
+  if(!buffer)return '';
+  const bytes=new Uint8Array(buffer);let text='';
+  bytes.forEach(byte=>{text+=String.fromCharCode(byte)});
+  return btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function adminSyncSubscription(db){
+  try{
+    const registration=await navigator.serviceWorker?.getRegistration?.();
+    const subscription=await registration?.pushManager?.getSubscription?.();
+    if(!subscription)return false;
+    const keys=subscription.toJSON()?.keys||{};
+    const row={endpoint:String(subscription.endpoint||''),p256dh:String(keys.p256dh||''),auth:String(keys.auth||''),
+      public_key:base64Url(subscription.options?.applicationServerKey)};
+    if(!row.endpoint||!row.p256dh||!row.auth||row.public_key.length<80)return false;
+    const {error}=await db.from('abonnements_admin').upsert(row,{onConflict:'endpoint'});
+    return !error;
+  }catch(_){return false}
+}
+async function adminForgetSubscription(endpoint){
+  try{
+    if(!adminClient||!endpoint)return false;
+    const {data}=await adminClient.auth.getSession();
+    if(!data?.session)return false;
+    const {error}=await adminClient.from('abonnements_admin').delete().eq('endpoint',String(endpoint));
+    return !error;
+  }catch(_){return false}
 }
 async function adminSignOut(){
   try{if(adminRequestsChannel)await adminClient?.removeChannel(adminRequestsChannel)}catch(_){}
@@ -577,7 +609,7 @@ const api=Object.freeze({
   sendFeedback,listFeedback,
   isActive:()=>!!session,
   currentName:()=>displayName(session?.user?.email||''),
-  adminVerify,adminOverview,adminBureau,adminSetRequestStatus,adminSetFeedbackStatus,adminSetFeedbackStage,adminRevokeDevice,adminManageFamily,adminWatchRequests,adminSignOut
+  adminVerify,adminOverview,adminBureau,adminSetRequestStatus,adminSetFeedbackStatus,adminSetFeedbackStage,adminRevokeDevice,adminManageFamily,adminWatchRequests,adminForgetSubscription,adminSignOut
 });
 Object.defineProperty(window,'COURSES_FAMILY',{value:api,configurable:false,enumerable:false,writable:false});
 })();

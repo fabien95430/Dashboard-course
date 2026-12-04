@@ -16,6 +16,8 @@ jobs:
       COURSES_ITEM_NAME: ${{ github.event.client_payload.name }}
       COURSES_ITEM_TYPE: ${{ github.event.client_payload.item_type }}
       REQUEST_ID: ${{ github.event.client_payload.request_id }}
+      COURSES_PUSH_TITLE: ${{ github.event.client_payload.title }}
+      COURSES_PUSH_BODY: ${{ github.event.client_payload.body }}
       COURSES_BASE_URL: https://fabien95430.github.io/Dashboard-course/
     steps:
       - name: Masquer les abonnements avant tout traitement

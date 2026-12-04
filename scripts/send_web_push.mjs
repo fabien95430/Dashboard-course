@@ -138,6 +138,16 @@ if(['request_added','started'].includes(eventKind)&&eventName){
   payload.error='';
   payload.url=baseUrl;
 }
+// Demande, idée ou correction d'une famille (relais Supabase, supabase/08-notifications.sql).
+const familyTitle=String(process.env.COURSES_PUSH_TITLE||'').replace(/\s+/g,' ').trim().slice(0,80);
+const familyBody=String(process.env.COURSES_PUSH_BODY||'').replace(/\s+/g,' ').trim().slice(0,120);
+if(eventKind==='family_request'&&familyTitle){
+  Object.assign(payload,{
+    title:familyTitle,body:familyBody,
+    tag:'courses-famille-admin-'+(requestId||Date.now()),
+    status:'family_request',itemType:'',itemName:'',operation:'family_request',requestId,stage:'',error:'',url:baseUrl
+  });
+}
 async function sendToDevice(subscription){
   webpush.setVapidDetails(
   'mailto:fabien95430@users.noreply.github.com',

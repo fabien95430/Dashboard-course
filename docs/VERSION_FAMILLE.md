@@ -41,12 +41,31 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 3. `supabase/03-famille.sql` — notes de plats et ordre de la liste.
 4. `supabase/04-famille.sql` — fonction `familles()` pour les noms des foyers.
 5. `supabase/05-famille.sql` — notifications des familles (abonnements + déclencheurs), après la fonction Edge ci-dessous. Fait le 18/11/2026, avec les secrets VAPID et les deux fonctions Edge.
+6. `supabase/06-famille.sql` et `supabase/07-bureau.sql` — idées et corrections, Bureau des agents.
+7. `supabase/08-notifications.sql` — notifications des demandes (voir ci-dessous), puis redéployer la fonction Edge `notifier`.
 
 ## Notifications des familles
 
 - Clé Web Push **réservée aux familles** : la clé publique est dans `family-service.js`, la clé privée uniquement dans les secrets Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). L'administrateur garde sa propre clé (Home Assistant → GitHub).
-- Fonction Edge `notifier` (`supabase/functions/notifier/index.ts`), « Verify JWT » désactivé : appelée par les déclencheurs de `05-famille.sql`.
+- Fonction Edge `notifier` (`supabase/functions/notifier/index.ts`), « Verify JWT » désactivé : appelée par les déclencheurs de `08-notifications.sql` (qui remplacent ceux de `05-famille.sql`).
 - Article ajouté → les autres téléphones du foyer ; demande intégrée → tous les téléphones du foyer.
+
+### Notifications des demandes (v924)
+
+Le téléphone qui envoie une demande, une idée ou une correction est noté (`appareil`, contrôlé côté serveur : un téléphone d'un autre foyer est ignoré) ; son nom est celui saisi à la première connexion, à défaut le prénom du foyer.
+
+| Événement | Destinataires | Titre | Texte |
+| --- | --- | --- | --- |
+| Plat/produit demandé | Admin | Nouvelle demande de Famille Marie | Ajout d’un plat : Salade niçoise |
+| Idée / correction envoyée | Admin | Nouvelle idée (correction) de Famille Marie | début du message |
+| Plat/produit demandé | Foyer | Demande envoyée | iPhone Marie a demandé l’ajout d’un plat : Salade niçoise |
+| Idée / correction envoyée | Foyer | Idée (Correction) envoyée | Envoyée par iPhone Marie. Merci, elle sera étudiée (vérifiée). |
+| Demande intégrée | Foyer | Plat (Produit) ajouté | Salade niçoise arrive bientôt dans l’application. |
+| Demande refusée | Foyer | Demande non retenue | Plat : Salade niçoise |
+| Idée / correction publiée | Foyer | Idée (Correction) en ligne | Merci, c’est disponible à la prochaine ouverture. |
+| Idée / correction refusée | Foyer | Idée (Correction) non retenue | Merci pour votre proposition. |
+
+Côté admin, sans contact entre les familles et Home Assistant : en ouvrant Réglages › Familles ou Bureau, l'iPhone admin recopie son abonnement Web Push (clé admin) dans `abonnements_admin`, lisible par lui seul et par le serveur. Une nouvelle demande déclenche `prevenir_admin()`, qui transmet titre, texte et abonnements au workflow GitHub `notify-courses` avec le jeton `github_bureau` du coffre Supabase ; la clé privée admin ne quitte pas les secrets GitHub (`COURSES_VAPID_PRIVATE_KEY`). Délai : environ 30 s à 1 min. « Désactiver » les notifications sur l'iPhone admin retire aussi son abonnement de `abonnements_admin`.
 - Chaque téléphone famille active les notifications dans Réglages › Préférences › Notifications.
 
 Seule la clé **publishable** figure dans le code (`family-service.js`). Ne jamais committer la clé secrète / `service_role`.
