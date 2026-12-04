@@ -12,6 +12,63 @@ Le dépôt, branche `main`, est la source de vérité. Lire les fichiers concern
 - Mobile-first : préserver les safe areas iOS et le comportement au clavier.
 - Signaler toute demande qui entrerait en conflit avec ces règles au lieu de la contourner.
 
+
+## Quantités de courses et origine des ajouts (règles validées)
+
+- Un ajout manuel représente une unité du produit, sans poids affiché. Le compteur d'unités reste indépendant du besoin des plats.
+- Un plat porte un besoin exact par ingrédient, avec son unité (g, ml ou pièce) et le nombre de portions effectif ; ne pas arrondir un ingrédient en vrac.
+- En cas de cumul manuel + recette, convertir les unités manuelles uniquement avec une référence individuelle documentée, puis additionner. Exemple : une carotte de 125 g pour l'apéritif et 300 g pour une recette donnent 425 g.
+- Cumuler les besoins exacts des différents plats avant tout arrondi. Pour un produit emballé, retenir le conditionnement courant documenté et le nombre supérieur de conditionnements ; 200 + 80 g de sauce tomate avec un pot de référence de 400 g donnent 400 g à acheter. Un produit emballé ajouté manuellement seul n'affiche aucun grammage.
+- Ne pas utiliser 100 g comme poids moyen universel. Pour chaque produit alimentaire concerné, documenter sa référence, son unité et sa source vérifiable (poids brut moyen d'une unité, ou conditionnement commercial représentatif en France). Une référence manquante reste inconnue : ne pas inventer de poids. Le catalogue reste la source des noms et catégories.
+- Distinguer les quantités et origines dans les données partagées de la liste Home Assistant, et dans le stockage famille existant. Ne pas dépendre exclusivement du localStorage d'un appareil. Ne pas effacer les courses existantes : reprendre les besoins historiques uniquement lorsqu'ils sont attestés, préserver les articles et notes libres et signaler les quantités indéterminées.
+- Annuler un plat retire sa contribution uniquement ; conserver les ajouts manuels et les autres recettes, puis recalculer le conditionnement total.
+- Seuls les ajouts directs alimentent les favoris intelligents. Les achats réels restent dans l'historique d'achats ; les suggestions « À racheter » dans Favoris doivent également avoir une origine manuelle attestée. Ne pas déduire une origine manuelle des anciens compteurs mixtes.
+- Tests obligatoires : manuel seul, plat seul, mélange dans les deux ordres, deux plats dont le cumul tient dans un seul pot, annulation partielle, reprise des données historiques, changement d'appareil, mode famille, mode test et hors ligne. Ne pas publier une migration incomplète sur main.
+
+Premières références vérifiées le 4 décembre 2026 (à compléter avant mise en production des quantités) :
+- Université Lyon 1, tableau du poids moyen des fruits et légumes : https://alimempreinte.univ-lyon1.fr/img/Tableau%20du%20poids%20moyen%20de%20Fruits%20et%20L%C3%A9gumes%20PDF.pdf — carotte 125 g, courgette moyenne 200 g, aubergine moyenne 400 g, poireau 150 g, poivron 150 g, échalote 25 g, oignon 100 g, pomme de terre moyenne 160 g, pomme 150 g, poire 120 g, banane 150 g, citron jaune 120 g, orange 200 g, concombre 200 g.
+- Réseau Canopé, tableau des masses moyennes, p. 9 : https://www.reseau-canope.fr/fileadmin/user_upload/equilibre_alimentaire_en_classe/activite4-1.pdf — tomate moyenne 130 g, carotte 125 g, pomme de terre moyenne 160 g.
+- Carrefour, exemples de conditionnement commercial : https://www.carrefour.fr/p/sauce-tomates-cuisinees-barilla-8076809570596 et https://www.carrefour.fr/p/sauce-tomates-provencale-panzani-3038359011443 — pot de sauce tomate 400 g ; format de référence retenu, pas une norme imposée à toutes les marques.
+
+Compléments de référence (formats observés, non normes universelles) :
+- https://www.carrefour.fr/p/sauce-tomates-cuisinees-barilla-8076809570596 : sauce tomate 400 g ; https://www.carrefour.fr/s?q=Spaghetti : spaghetti 500 g ; https://www.carrefour.fr/r/cremerie/beurres-cremes/cremes-fluides : crème liquide 20 cl.
+- https://www.carrefour.fr/s?q=Filets+de+poulet : 2 filets de poulet, 300 g ; https://www.carrefour.fr/s?page=1&q=Escalope+poulet+ : 2 escalopes, 240 g ; https://www.carrefour.fr/s?q=Filets+de+saumon : 2 pavés de saumon, 250 g.
+- https://www.carrefour.fr/p/bacon-fume-carrefour-extra-3245412432651?t=54421 : bacon 100 g ; https://www.carrefour.fr/s?q=Saumon+fum%C3%A9 : saumon fumé 150 g ; https://www.carrefour.fr/p/paprika-doux-carrefour-classic-3560070761241 : paprika 40 g.
+- https://www.carrefour.fr/p/cornichons-extra-fins-carrefour-classic-3270190181231 : cornichons 185 g net égoutté ; https://www.carrefour.fr/s?q=pain : baguette 250 g, pain de mie 500 g ; https://www.carrefour.fr/s?q=Blanc+de+poulet et https://www.carrefour.fr/r/charcuterie-traiteur/charcuterie/jambons-blancs-rotis : barquettes de 4 tranches.
+- Le pas historique de 100 g dans la liste est une unité de stockage technique, pas un poids moyen. Les références d'achat existantes restent inchangées hors ajouts sourcés. La couverture exhaustive des poids et formats reste à auditer avant publication ; une référence manquante conserve le besoin de recette et les unités manuelles séparément.
+
+
+### Audit complémentaire des références (4 décembre 2026)
+
+Les formats ci-dessous sont des références de commerce observées, non des normes légales ni des poids moyens universels. Les besoins des recettes restent exprimés dans leur unité d'origine. Les changements de format ne doivent jamais réécrire les occurrences historiques automatiquement.
+
+| Produit | Format retenu | Source |
+| --- | --- | --- |
+| Champignons | 250 g | https://www.carrefour.fr/p/champignons-de-paris-blancs-3276559870228 |
+| Épinards | 300 g | https://www.carrefour.fr/p/epinards-a-cuire-carrefour-le-marche-3560070476923 |
+| Gésiers | 300 g | https://www.carrefour.fr/p/gesiers-de-volaille-cuisines-en-confit-carrefour-extra-3270190265238 |
+| Raclette | 400 g | https://www.carrefour.fr/p/fromage-a-raclette-de-savoie-3276550140382 |
+| Sauce César | 200 ml | https://www.carrefour.fr/p/sauce-cesar-maille-3701035103274 |
+| Curcuma | 40 g | https://www.carrefour.fr/p/curcuma-marcel-senchou-3278584530122 |
+| Chili | 40 g | https://www.carrefour.fr/p/melange-chili-eric-bur-3144550011165 |
+| Chorizo | 200 g | https://www.carrefour.fr/p/chorizo-doux-argal-8411814210806 |
+| Reblochon | 450 g | https://www.carrefour.fr/p/reblochon-au-lait-cru-aop-3489450003200 |
+| Chèvre | 200 g | https://www.carrefour.fr/s?page=1&q=buche+ch%C3%A8vre |
+| Basilic | 20 g | https://www.carrefour.fr/p/basilic-3276555040410 |
+| Ciboulette | 20 g | https://www.carrefour.fr/p/ciboulette-3276556391986 |
+| Persil | 20 g | https://courses.monoprix.fr/products/persil-plat-20g/MPX_2496189 |
+| Romarin frais | 20 g | https://www.carrefour.fr/p/romarin-en-branches-saveurs-des-garrigues-3326258888854 |
+| Jambon cru | 100 g | https://www.carrefour.fr/p/jambon-cru-simpl-3560070936649 |
+| Rosette | 100 g | https://www.carrefour.fr/p/rosette-gourmets-charcutiers-3498940010659 |
+| Gélatine | 9 feuilles | https://www.carrefour.fr/p/gelatine-alimentaire-feuilles-vahine-3179141394051 |
+| Vin blanc | 750 ml | https://www.carrefour.fr/r/boissons/cave-a-vins/vins-blancs |
+
+Poids unitaires bruts ajoutés (Université Lyon 1, tableau déjà référencé et contrôlé visuellement, p. 1 ; Diétédelices, tableau des poids bruts : https://montpellier-dieteticienne.fr/wp-content/uploads/2020/09/Les-poids-des-l%C3%A9gumes-et-des-fruits.pdf). La référence de l'ail est une tête, 80 g, pas une gousse ; raisin = grappe de 250 g. Les valeurs sont des estimations de produits naturels, pas des formats de pots. Ne pas modifier l'unité d'une recette existante pour introduire ces références.
+
+Abricots : 45 g ; Bananes : 150 g ; Citrons : 120 g ; Citron vert : 100 g ; Clémentines : 70 g ; Kiwis : 100 g ; Oranges : 200 g ; Pamplemousse : 400 g ; Pêches : 150 g ; Poires : 120 g ; Pommes : 150 g ; Concombres : 200 g ; Ail : 80 g ; Salade verte : 300 g ; Brocoli : 500 g ; Avocat : 200 g ; Betteraves : 300 g ; Butternut : 2000 g ; Endives : 150 g ; Fenouil : 250 g ; Patates douces : 250 g ; Piments : 25 g ; Potiron : 2000 g ; Radis : 15 g ; Tomate cerise : 15 g ; Choux de Bruxelles : 30 g ; Nectarines : 150 g ; Grenade : 300 g ; Fruit de la passion : 80 g ; Pastèque : 3000 g ; Raisin : 250 g.
+
+Cas à arbitrer avant publication : les légumes vendus à la pièce ou en botte (notamment le poireau, 150 g à l'unité mais vendu également par bottes de 1 kg), la noix vendue au poids ou en sachet de cerneaux, la viande/poisson à la coupe dont une unité manuelle ne désigne pas nécessairement une masse fixe, l'ail tête/gousse et les conserves poids net/égoutté. Ne pas inventer une référence pour ces cas. Compléter l'audit des autres produits alimentaires du catalogue et vérifier l'impact des nouveaux conditionnements sur les occurrences héritées.
+
 ## Structure du code
 
 Pas de couche sur couche : un comportement a un seul module propriétaire, et on modifie ce module. Ne jamais ajouter un fichier, un bloc CSS « correctif » en fin de feuille, un `!important` supplémentaire ou un écouteur global pour corriger après coup le travail d'un autre module.

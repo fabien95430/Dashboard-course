@@ -21,7 +21,7 @@ function extractFunction(signature){
 }
 
 test('un ajout hors ligne apparaît immédiatement et rejoint la file chiffrée',async()=>{
-  const source=extractFunction('async function queueOfflineAdd(name)');
+  const source=extractFunction("async function queueOfflineAdd(name,description='')");
   const state={entity:'todo.courses',offlinePending:[],items:[]};
   const context={
     state,String,Math,Date,
@@ -163,11 +163,21 @@ test('le retrait unitaire annule en priorité le dernier ajout différé',async(
 });
 
 test('addItem bascule vers la file chiffrée sans WebSocket',()=>{
-  const start=app.indexOf('async function addItem(name,{deferRefresh=false}={}){');
+  const start=app.indexOf("async function addItem(name,{deferRefresh=false,source='manual',description=''}={}){");
   const end=app.indexOf('async function completeTodoItem(uid){',start);
   assert.ok(start>=0&&end>start,'bloc addItem introuvable');
   const source=app.slice(start,end);
   assert.match(source,/if\(!socketReady\(\)\)/);
-  assert.match(source,/await queueOfflineAdd\(item\)/);
+  assert.match(source,/await \(description\?queueOfflineAdd\(item,description\):queueOfflineAdd\(item\)\)/);
   assert.match(source,/if\(isTransientHaError\(error\)\)/);
+});
+
+test('une origine recette reste dans la file et le cache hors ligne',async()=>{
+  const source=extractFunction("async function queueOfflineAdd(name,description='')");
+  const state={entity:'todo.courses',offlinePending:[],items:[]};
+  const context={state,secureRandomToken:()=> 'dish-1',productQuantity:()=>0,persistOfflineState:async()=>true,showOfflineStatus(){}};
+  vm.runInNewContext(source+';this.run=queueOfflineAdd;',context);
+  await context.run('Carottes','Ajouté pour : Curry');
+  assert.equal(state.offlinePending[0].description,'Ajouté pour : Curry');
+  assert.equal(state.items[0].description,'Ajouté pour : Curry');
 });

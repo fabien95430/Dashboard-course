@@ -10,6 +10,7 @@ const normalize=window.COURSES_TEXT.key;
 const localEntries=readLocalEntries();
 let entries={...localEntries};
 let sharing=null;
+let accountGeneration=0;
 let trustedListNames=null;
 let trustedListQuantities=null;
 let pending=null;
@@ -30,7 +31,7 @@ function readLocalEntries(){
       const dish=String(name||'').trim().slice(0,100);
       const ingredients=cleanIngredients(value?.ingredients);
       const before=Array.isArray(value?.before)?value.before.map(String).slice(0,500):null;
-      if(dish&&ingredients.length)clean[dish]={ingredients,at:Number(value?.at)||0,...(before?{before}:{})};
+      if(dish&&ingredients.length)clean[dish]={ingredients,at:Number(value?.at)||0,...(before?{before}:{}),...(value?.needs&&typeof value.needs==='object'?{needs:value.needs}:{})};
     });
     return clean;
   }catch(_){
@@ -60,15 +61,20 @@ function shareLocalEntries(){
   if(sharing||typeof tagDish!=='function'||trustedListNames===null)return;
   const dishes=Object.keys(localEntries);
   if(!dishes.length)return;
+  const generation=accountGeneration;
   sharing=(async()=>{
     let changed=false;
     for(const dish of dishes){
+      if(generation!==accountGeneration)return;
       const entry=localEntries[dish];
       if(!entry)continue;
       if(!entry.ingredients.some(item=>trustedListNames?.has(normalize(item)))){
         delete localEntries[dish];changed=true;continue;
       }
-      if(await tagDish(dish,entry.ingredients,{before:entry.before||null})){delete localEntries[dish];changed=true}
+      if(await tagDish(dish,entry.ingredients,entry.needs?{needs:entry.needs}:{before:entry.before||null})){
+        if(generation!==accountGeneration)return;
+        delete localEntries[dish];changed=true;
+      }
     }
     if(changed){saveLocalEntries();scheduleReconcileList()}
   })().finally(()=>{sharing=null});
@@ -252,8 +258,8 @@ function syncDialogGuard(){
     const key=normalize(name);
     const current=Math.max(0,Number(trustedListQuantities.get(key))||0);
     const target=Math.max(1,Number(row.dataset.recipeQuantity)||1);
-    const sufficient=current>=target;
-    const partial=current>0&&current<target;
+    const sufficient=row.dataset.recipeAlreadyPlanned==='true';
+    const partial=!sufficient&&current>0&&current<target;
     const missing=Math.max(0,target-current);
     row.dataset.listQuantity=String(current);
     row.dataset.missingQuantity=String(missing);
@@ -341,11 +347,11 @@ function trackPendingFromButton(button){
   clearTimeout(pendingTimer);
   pendingTimer=setTimeout(clearPending,90000);
 }
-function commitDishEntry(name,ingredients,before=null){
+function commitDishEntry(name,ingredients,before=null,needs=null){
   const dish=String(name||'').trim().slice(0,100);
   const clean=cleanIngredients(ingredients);
   if(!dish||!clean.length)return false;
-  entries[dish]={ingredients:clean,at:Date.now(),...(Array.isArray(before)?{before}:{})};
+  entries[dish]={ingredients:clean,at:Date.now(),...(Array.isArray(before)?{before}:{}),...(needs?{needs}:{})};
   localEntries[dish]=entries[dish];
   saveLocalEntries();
   trustedListNames=null;
@@ -366,7 +372,17 @@ function consumeDishAddSettled(event){
   const ingredients=Array.isArray(detail.ingredients)&&detail.ingredients.length
     ?detail.ingredients
     :(pending?.name===name?pending.ingredients:[]);
-  commitDishEntry(name,ingredients,pending?.name===name?pending.before:null);
+  if(detail.result.needs&&typeof detail.result.needs==='object'){
+    const accepted=Object.keys(detail.result.needs);
+    if(!accepted.length){if(pending?.name===name)clearPending();return}
+    const previous=entries[name]?.ingredients||[];
+    if(detail.result.tagged){
+      if(localEntries[name]){delete localEntries[name];saveLocalEntries()}
+      if(pending?.name===name)clearPending();
+      reconcileList();return;
+    }
+    commitDishEntry(name,[...new Set([...previous,...accepted])],null,detail.result.needs);
+  }else commitDishEntry(name,ingredients,pending?.name===name?pending.before:null);
 }
 function scheduleCards(){
   if(cardFrame)return;
@@ -383,6 +399,10 @@ function scheduleDialogGuard(){
 function bindMarkerEvents(){
   ensureStyle();
   document.addEventListener('courses:dishes-rendered',scheduleCards);
+  document.addEventListener('courses:account-changed',()=>{
+    accountGeneration++;clearPending();Object.keys(localEntries).forEach(key=>delete localEntries[key]);Object.assign(localEntries,readLocalEntries());
+    entries={...localEntries};trustedListNames=null;trustedListQuantities=null;scheduleReconcileList();
+  });
   document.addEventListener('courses:list-rendered',scheduleReconcileList);
   document.addEventListener('courses:list-changed',scheduleReconcileList);
   // catalog-quantities.js publie cet événement depuis son image d'animation, après la reconstruction des lignes :

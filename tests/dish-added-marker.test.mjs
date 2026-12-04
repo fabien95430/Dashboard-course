@@ -31,7 +31,7 @@ test('le vert et le partiel dépendent uniquement de la liste réellement connue
   assert.deepEqual(stateFor({ingredients:['Tagliatelles','Saumon','Crème fraîche','Citron'],listed:['Crème fraîche','Citron']}),{state:'partial',present:2,total:4});
 });
 
-const settleStart=source.indexOf('function commitDishEntry(name,ingredients,before=null){');
+const settleStart=source.indexOf('function commitDishEntry(name,ingredients,before=null,needs=null){');
 const settleEnd=source.indexOf('function scheduleCards(){',settleStart);
 assert.ok(settleStart>=0&&settleEnd>settleStart,'confirmation directe introuvable');
 
@@ -96,4 +96,14 @@ test('l état « Déjà dans Ma liste » est appliqué dans la même image que l
   listeners.get('courses:dish-quantities-updated').forEach(fn=>fn());
   assert.equal(guards,1);
   assert.equal(frames.length,0);
+});
+
+test('un échec partiel ne valide que les ingrédients dont le besoin est confirmé',()=>{
+  const context=settle({name:'Curry',ingredients:['Carottes','Riz'],result:{added:1,failed:1,present:0,needs:{Carottes:[300,'g']}}});
+  assert.deepEqual(plain(context.entries.Curry.ingredients),['Carottes']);
+  assert.deepEqual(plain(context.localEntries.Curry.needs),{Carottes:[300,'g']});
+});
+test('un plat dont tous les besoins échouent ne crée pas de marqueur',()=>{
+  const context=settle({name:'Curry',ingredients:['Carottes'],result:{added:0,failed:1,present:0,needs:{}}});
+  assert.equal(context.entries.Curry,undefined);
 });

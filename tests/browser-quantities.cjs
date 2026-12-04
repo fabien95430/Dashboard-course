@@ -61,10 +61,10 @@ const server=http.createServer((req,res)=>{
         const input=page.locator('.dish-servings-value');
         await input.fill(String(scenario.servings));
         const row=page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(scenario.ingredient)+']');
-        await page.waitForFunction(({ingredient,expected})=>document.querySelector('.dish-ingredient[data-ingredient="'+ingredient+'"]')?.dataset.recipeQuantity===String(expected),scenario);
+        await page.waitForFunction(({ingredient,expected,initial})=>document.querySelector('.dish-ingredient[data-ingredient="'+ingredient+'"]')?.dataset.recipeQuantity===String(expected+(initial||0)),scenario);
         await page.locator('.dish-sheet-head h2').click();
         await page.waitForTimeout(150);
-        assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected),'quantity after blur');
+        assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
         assert.equal(await row.locator('.dish-ingredient-check').textContent(),'×'+scenario.expected);
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
@@ -79,7 +79,7 @@ const server=http.createServer((req,res)=>{
         await page.locator('.dish-sheet-add').evaluate(button=>{button.click();button.click();});
         await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
         const result=await page.evaluate(()=>({items:JSON.parse(localStorage.getItem('courses-external-demo-items-v2')||'[]'),toast:document.getElementById('toast').textContent,appVersion:window.COURSES_APP_VERSION,versions:[...document.querySelectorAll('.page-version')].map(el=>el.textContent)}));
-        assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected,'added quantity after double click');
+        assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected+(scenario.initial||0),'added quantity after double click');
         assert.match(result.appVersion,/^v\d+$/);
         assert.deepEqual(result.versions,Array(3).fill(result.appVersion));
         if(scenario.partial){assert.match(result.toast,/Ajout partiel.*1 erreur/);assert.equal(result.items.filter(item=>item.summary==='Sucre').length,0);}

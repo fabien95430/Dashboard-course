@@ -2,7 +2,8 @@
 'use strict';
 
 // Références techniques utilisées uniquement pour convertir un besoin de recette
-// en nombre d'unités à ajouter. Elles ne sont jamais affichées comme un format fixe.
+// en nombre d'unités à ajouter. Dans Ma liste, le besoin des recettes est arrondi
+// à ce format de référence ; aucun grammage n'est affiché pour un ajout manuel seul.
 const PURCHASE_REFERENCES=Object.freeze({
   'Spaghetti':{amount:500,unit:'g'},
   'Penne':{amount:500,unit:'g'},
@@ -63,6 +64,31 @@ const PURCHASE_REFERENCES=Object.freeze({
   "Lait d'avoine":{amount:1000,unit:'ml'},
   'Chapelure':{amount:250,unit:'g'},
   'Croûtons':{amount:100,unit:'g'},
+  'Bacon':{amount:100,unit:'g'},
+  'Saumon fumé':{amount:150,unit:'g'},
+  'Paprika':{amount:40,unit:'g'},
+  'Cornichon':{amount:185,unit:'g'},
+  'Pain de mie':{amount:500,unit:'g'},
+  'Jambon blanc':{amount:4,unit:'piece'},
+  'Blanc de poulet':{amount:4,unit:'piece'},
+  'Champignons':{amount:250,unit:'g'},
+  'Épinards':{amount:300,unit:'g'},
+  'Gésiers':{amount:300,unit:'g'},
+  'Raclette':{amount:400,unit:'g'},
+  'Sauce César':{amount:200,unit:'ml'},
+  'Curcuma':{amount:40,unit:'g'},
+  'Chili':{amount:40,unit:'g'},
+  'Chorizo':{amount:200,unit:'g'},
+  'Reblochon':{amount:450,unit:'g'},
+  'Chèvre':{amount:200,unit:'g'},
+  'Basilic':{amount:20,unit:'g'},
+  'Ciboulette':{amount:20,unit:'g'},
+  'Persil':{amount:20,unit:'g'},
+  'Romarin frais':{amount:20,unit:'g'},
+  'Jambon cru':{amount:100,unit:'g'},
+  'Rosette':{amount:100,unit:'g'},
+  'Gélatine':{amount:9,unit:'piece'},
+  'Vin blanc':{amount:750,unit:'ml'},
   'Vanille':{amount:1,unit:'piece'}
 });
 
@@ -314,6 +340,24 @@ const TECHNICAL_MODE_BY_PRODUCT=Object.freeze({
 // Une occurrence synchronisée avec Home Assistant représente 100 g (ou 100 ml)
 // pour les produits vendus à quantité variable. Cela conserve le modèle actuel
 // de quantité par doublons tout en permettant aux plats de transporter leur besoin réel.
+// Université Lyon 1 (tableau des masses moyennes, 2 pages), Réseau Canopé,
+// et formats unitaires observés en grande distribution ; références détaillées dans AGENTS.md.
+// Jamais de repli sur 100 g pour une unité manuelle non documentée.
+const MANUAL_UNIT_GRAMS=Object.freeze({
+  'Carottes':125,'Courgettes':200,'Tomates':130,'Pommes de terre':160,
+  'Aubergines':400,'Oignons jaunes':100,'Oignons rouges':100,'Échalotes':25,
+  'Poireaux':150,'Poivrons':150,'Artichauts':300,'Chou-fleur':1500,'Chou rouge':1500,
+  'Navets':200,'Ananas':1800,'Mangue':400,'Baguette':250,
+  'Filets de poulet':150,'Escalopes de poulet':120,'Saumon':125,
+  'Abricots':45,'Bananes':150,'Citrons':120,'Citron vert':100,
+  'Clémentines':70,'Kiwis':100,'Oranges':200,'Pamplemousse':400,
+  'Pêches':150,'Poires':120,'Pommes':150,'Concombres':200,
+  'Ail':80,'Salade verte':300,'Brocoli':500,'Avocat':200,
+  'Betteraves':300,'Butternut':2000,'Endives':150,'Fenouil':250,
+  'Patates douces':250,'Piments':25,'Potiron':2000,'Radis':15,
+  'Tomate cerise':15,'Choux de Bruxelles':30,'Nectarines':150,'Grenade':300,
+  'Fruit de la passion':80,'Pastèque':3000,'Raisin':250
+});
 const VARIABLE_PURCHASE_STEPS=Object.freeze({
   'Poids':{amount:100,unit:'g'},
   'Coupe':{amount:100,unit:'g'},
@@ -451,6 +495,9 @@ let productFrame=0;
 let shoppingListFrame=0;
 let dishFrame=0;
 let eventsBound=false;
+let migrationRunning=false;
+let migrationSignature='';
+let migrationGeneration=0;
 const STORAGE_SERVINGS='courses-dish-servings-v1';
 const STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v2';
 const LEGACY_STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v1';
@@ -569,30 +616,58 @@ function needFor(name,dish=currentDish(),count=servings()){
 function quantityForNeed(name,need,present=true){
   if(!present)return 0;
   const purchaseUnit=purchaseReferenceFor(name)||variablePurchaseStepFor(name);
-  if(!purchaseUnit||!(Number.isFinite(need)&&need>0))return 1;
+  if(!(Number.isFinite(need)&&need>0))return 1;
+  if(!purchaseUnit)return recipeUnitFor(name)==='piece'?Math.max(1,Math.ceil(need)):1;
   return Math.max(1,Math.ceil(need/purchaseUnit.amount));
 }
 function quantityFor(name,dish=currentDish(),count=servings()){
   return quantityForNeed(name,needFor(name,dish,count),true);
 }
+// Les notes de la liste partagée priment. Les quantités historiques sont reprises
+// seulement pour un plat attesté par une note sur cet article encore actif.
+function resolvedContributions(name){
+  const service=window.COURSES_LIST;
+  if(typeof service?.recipeState!=='function'){
+    const values=Object.fromEntries(Object.entries(dishContributions).filter(([,items])=>Object.prototype.hasOwnProperty.call(items,name)).map(([dish,items])=>[dish,items[name]]));
+    return {values,manual:0,unknown:0,unresolved:false,owned:0};
+  }
+  const info=service.recipeState(name);
+  if(!info)return {values:{},manual:0,unknown:0,unresolved:false,owned:0,unavailable:true};
+  const legacy=readDishContributions();
+  const values=Object.create(null);
+  let unresolved=false;
+  info.links.forEach(dish=>{
+    if(Object.prototype.hasOwnProperty.call(info.needs,dish)){
+      const need=info.needs[dish];
+      values[dish]=need&&need[1]===recipeUnitFor(name)?need[0]:null;
+    }else{
+      const amount=legacy[dish]?.[name];
+      values[dish]=Number.isFinite(amount)&&amount>0?amount:null;
+    }
+    if(values[dish]===null)unresolved=true;
+  });
+  return {...info,values,unresolved};
+}
 function aggregateContribution(name,replaceDish='',replaceAmount=undefined){
-  let total=0,present=false;
-  Object.entries(dishContributions).forEach(([dish,values])=>{
+  const info=resolvedContributions(name);
+  let total=0,present=false,unresolved=false;
+  Object.entries(info.values).forEach(([dish,amount])=>{
     if(dish===replaceDish)return;
-    if(!Object.prototype.hasOwnProperty.call(values,name))return;
     present=true;
-    total+=Math.max(0,Number(values[name])||0);
+    if(amount===null||!(amount>0)){unresolved=true;return}
+    total+=amount;
   });
   if(replaceDish&&replaceAmount!==undefined){
     present=true;
-    total+=Math.max(0,Number(replaceAmount)||0);
+    if(!(replaceAmount>0))unresolved=true;
+    else total+=replaceAmount;
   }
-  return {total,present};
+  return {...info,total,present,unresolved};
 }
 function cumulativeQuantityFor(name,dish=currentDish(),count=servings()){
   const need=needFor(name,dish,count);
   const aggregate=aggregateContribution(name,dish,need===null?0:need);
-  return quantityForNeed(name,aggregate.total,aggregate.present);
+  return aggregate.manual+aggregate.unknown+quantityForNeed(name,aggregate.total,aggregate.present);
 }
 function storedCumulativeQuantity(name){
   const aggregate=aggregateContribution(name);
@@ -600,34 +675,81 @@ function storedCumulativeQuantity(name){
 }
 // Plat annulé : ses quantités ne comptent plus dans le calcul des autres plats.
 function forgetDish(dish){
+  dishContributions=readDishContributions();
   const dishName=String(dish||'').trim();
   if(!dishName||!Object.prototype.hasOwnProperty.call(dishContributions,dishName))return false;
   delete dishContributions[dishName];
   persistDishContributions();
+  scheduleShoppingListRefresh();
   return true;
 }
 function reconcileDishContributions(){
   const service=window.COURSES_LIST;
-  // Tant que Ma liste affiche son chargement, Home Assistant n'est pas encore une source fiable.
-  if(!shoppingList||shoppingList.querySelector('.empty .spinner')||typeof service?.getQuantity!=='function')return false;
-  const names=new Set();
-  Object.values(dishContributions).forEach(values=>Object.keys(values||{}).forEach(name=>names.add(name)));
-  if(!names.size)return false;
+  // La disparition d'un article ne doit jamais être déduite d'un chargement ou d'un nombre
+  // technique inférieur au besoin : l'ancien moteur pouvait utiliser une unité manuelle.
+  if(pending||!shoppingList||shoppingList.querySelector('.empty .spinner')||typeof service?.getQuantity!=='function')return false;
+  if(typeof service.recipeState!=='function')return false;
+  dishContributions=readDishContributions();
   let changed=false;
-  names.forEach(name=>{
-    const expected=storedCumulativeQuantity(name);
-    const current=Math.max(0,Number(service.getQuantity(name))||0);
-    if(current>=expected)return;
-    Object.keys(dishContributions).forEach(dish=>{
-      const values=dishContributions[dish];
-      if(!Object.prototype.hasOwnProperty.call(values,name))return;
-      delete values[name];
-      changed=true;
-      if(!Object.keys(values).length)delete dishContributions[dish];
+  Object.entries(dishContributions).forEach(([dish,values])=>{
+    Object.keys(values).forEach(name=>{
+      const info=service.recipeState(name);
+      if(info&&info.count===0){delete values[name];changed=true}
     });
+    if(!Object.keys(values).length)delete dishContributions[dish];
   });
   if(changed)persistDishContributions();
   return changed;
+}
+function migrateLegacyQuantities(){
+  const service=window.COURSES_LIST;
+  if(pending||migrationRunning||typeof service?.recipeState!=='function'||typeof service?.tagDish!=='function'||shoppingList?.querySelector('.empty .spinner'))return;
+  const candidates=[];
+  Object.entries(readDishContributions()).forEach(([dish,values])=>{
+    const needs=Object.create(null),signatures=Object.create(null);
+    Object.entries(values).forEach(([name,amount])=>{
+      const info=service.recipeState(name);
+      if(!info||!(amount>0)||!info.links.includes(dish)||Object.prototype.hasOwnProperty.call(info.needs,dish))return;
+      needs[name]=[amount,recipeUnitFor(name)];signatures[name]=info.signature;
+    });
+    if(Object.keys(needs).length)candidates.push({dish,needs,signatures});
+  });
+  const signature=JSON.stringify(candidates);
+  if(!candidates.length||signature===migrationSignature)return;
+  migrationSignature=signature;
+  migrationRunning=true;
+  const generation=migrationGeneration;
+  let changed=false;
+  void (async()=>{
+    for(const entry of candidates){
+      if(pending||generation!==migrationGeneration)break;
+      const names=Object.keys(entry.needs).filter(name=>service.recipeState(name)?.signature===entry.signatures[name]);
+      if(names.length&&await service.tagDish(entry.dish,names,{needs:entry.needs,restoreOnly:true})){
+        if(generation!==migrationGeneration)break;
+        changed=changed||names.some(name=>service.recipeState(name)?.signature!==entry.signatures[name]);
+      }
+    }
+  })().catch(error=>console.warn('courses: reprise des quantités',error)).finally(()=>{
+    migrationRunning=false;
+    // Le premier plat peut changer la signature d'un produit commun. Le prochain passage
+    // relit les notes actuelles ; si rien n'a changé, migrationSignature évite une boucle.
+    if(changed||generation!==migrationGeneration)scheduleShoppingListRefresh();
+  });
+}
+function shoppingAmount(name){
+  const aggregate=aggregateContribution(name);
+  if(Object.keys(aggregate.pendingOwners||{}).length)return 'Quantité à vérifier';
+  if(!aggregate.present)return '';
+  if(aggregate.unresolved||aggregate.unknown)return 'Quantité à vérifier';
+  if(!(aggregate.total>0))return 'Quantité à vérifier';
+  const unit=recipeUnitFor(name);
+  const pack=purchaseReferenceFor(name);
+  if(pack&&pack.unit===unit){
+    return formatNeed(name,(Math.ceil(aggregate.total/pack.amount)+aggregate.manual)*pack.amount);
+  }
+  const manualWeight=unit==='piece'?1:unit==='g'?MANUAL_UNIT_GRAMS[name]:null;
+  if(aggregate.manual&&!(manualWeight>0))return formatNeed(name,aggregate.total)+' + '+aggregate.manual+' unité'+(aggregate.manual>1?'s':'');
+  return formatNeed(name,aggregate.total+aggregate.manual*(manualWeight||0));
 }
 function setRecipeNeeds(dish,values){
   const dishName=String(dish||'').trim();
@@ -756,29 +878,26 @@ function decorateShoppingList(){
   reconcileDishContributions();
   shoppingList.querySelectorAll('.list-row[data-name]').forEach(row=>{
     const name=String(row.dataset.name||'');
-    // Le poids (100 g par occurrence) n'a de sens que pour une quantité venue d'un plat :
-    // un produit ajouté seul depuis le catalogue garde son compteur (« 1 », « 2 »…).
-    const step=aggregateContribution(name).present?variablePurchaseStepFor(name):null;
+    const text=shoppingAmount(name);
     const countBadge=row.querySelector('.list-qty');
     let measured=row.querySelector('.list-measured-quantity');
-    if(!step){
+    if(!text){
       countBadge?.classList.remove('is-measured-count');
       measured?.remove();
       return;
     }
-    const match=String(countBadge?.textContent||'').match(/(\d+)/);
-    const count=match?Math.max(1,Number(match[1])||1):1;
-    const text=measuredQuantity(name,count);
     const copy=row.querySelector('.list-copy');
-    if(!copy||!text)return;
+    if(!copy)return;
     if(!measured){
       measured=document.createElement('small');
       measured.className='list-measured-quantity';
       copy.appendChild(measured);
     }
     if(measured.textContent!==text)measured.textContent=text;
-    countBadge?.classList.add('is-measured-count');
+    if(text==='Quantité à vérifier')countBadge?.classList.remove('is-measured-count');
+    else countBadge?.classList.add('is-measured-count');
   });
+  migrateLegacyQuantities();
 }
 function decorateDishRows(){
   if(!dialog?.open||!list)return;
@@ -789,12 +908,14 @@ function decorateDishRows(){
     const variableStep=variablePurchaseStepFor(name);
     const need=needFor(name);
     const quantity=quantityFor(name);
+    const recorded=resolvedContributions(name).values[currentDish()];
+    row.dataset.recipeAlreadyPlanned=String(recorded!==undefined&&(recorded===null||Math.abs(recorded-need)<0.001));
     row.dataset.recipeQuantity=String(cumulativeQuantityFor(name));
     row.dataset.dishQuantity=String(quantity);
     const label=row.querySelector('.dish-ingredient-name');
     if(label){
       let reference=label.querySelector('.dish-ingredient-pack');
-      const text=purchaseReference?purchaseLabel(name):(need!==null?'Besoin : '+formatNeed(name,need):'');
+      const text=need!==null?'Besoin : '+formatNeed(name,need):purchaseReference?purchaseLabel(name):'';
       if(text){
         if(!reference){
           reference=document.createElement('small');
@@ -812,12 +933,12 @@ function decorateDishRows(){
         badge.textContent='×'+quantity;
         badge.setAttribute('aria-label',quantity+' '+purchaseLabel(name)+(quantity>1?'s':'')+' à acheter pour ce plat');
       }else if(variableStep&&need!==null){
-        const purchaseAmount=measuredQuantity(name,quantity);
+        const purchaseAmount=formatNeed(name,need);
         badge.textContent='×'+quantity;
         badge.setAttribute('aria-label',purchaseAmount+' à acheter pour un besoin de '+formatNeed(name,need));
       }else{
-        badge.textContent='1';
-        badge.setAttribute('aria-label','1 article à ajouter');
+        badge.textContent=quantity>1?'×'+quantity:'1';
+        badge.setAttribute('aria-label',quantity+' article'+(quantity>1?'s':'')+' à ajouter');
       }
     }
   });
@@ -848,6 +969,10 @@ function bindUiEvents(){
     scheduleDishRefresh();
   });
   document.addEventListener('courses:dish-ingredients-rendered',scheduleDishRefresh);
+  document.addEventListener('courses:account-changed',()=>{
+    migrationGeneration++;recipeNeedOverrides=readRecipeNeedOverrides();dishContributions=readDishContributions();migrationSignature='';
+    scheduleShoppingListRefresh();scheduleDishRefresh();
+  });
 }
 function setServings(value){
   const input=dialog?.querySelector('.dish-servings-value');
@@ -888,7 +1013,6 @@ async function addSelectedQuantities(){
   const count=servings();
   if(!dishName)throw new Error('Plat indisponible');
   const rows=[...list.querySelectorAll('.dish-ingredient.is-selected[data-ingredient]')];
-  const previous=dishContributions[dishName]||{};
   const proposed={};
   rows.forEach(row=>{
     const name=String(row.dataset.ingredient||'');
@@ -896,28 +1020,37 @@ async function addSelectedQuantities(){
     const need=needFor(name,dishName,count);
     proposed[name]=need===null?0:Math.round(need*100)/100;
   });
-  const result={added:0,failed:0,present:0};
+  const result={added:0,failed:0,present:0,needs:{}};
   const accepted={};
   pending=true;
   try{
     for(const [name,amount] of Object.entries(proposed)){
-      const target=quantityForNeed(name,aggregateContribution(name,dishName,amount).total,true);
+      const aggregate=aggregateContribution(name,dishName,amount);
+      // Une unité déjà ajoutée manuellement reste réservée à l'achat manuel.
+      // Les autres plats peuvent partager un même conditionnement.
+      if(aggregate.unavailable||aggregate.unresolved||aggregate.unknown||Object.keys(aggregate.pendingOwners||{}).some(owner=>owner!==dishName)||!(amount>0)){result.failed++;continue}
+      const target=aggregate.manual+quantityForNeed(name,aggregate.total,true);
       const current=Math.max(0,Number(window.COURSES_LIST.getQuantity?.(name))||0);
+      const need=[amount,recipeUnitFor(name)];
       let item;
       if(current>=target)item={added:0,failed:0,present:1};
-      else item=await window.COURSES_LIST.ensureQuantity(name,target);
+      else item=await window.COURSES_LIST.ensureQuantity(name,target,{dish:dishName,total:rows.length,need});
       result.added+=Number(item?.added)||0;
       result.failed+=Number(item?.failed)||0;
       result.present+=Number(item?.present)||0;
-      if(Number(item?.failed||0)===0)accepted[name]=amount;
-      else if(Object.prototype.hasOwnProperty.call(previous,name))accepted[name]=previous[name];
+      if(Number(item?.failed||0)===0){accepted[name]=amount;result.needs[name]=need}
     }
-    if(Object.keys(accepted).length)dishContributions[dishName]=accepted;
-    else delete dishContributions[dishName];
+    dishContributions=readDishContributions();
+    if(Object.keys(accepted).length)dishContributions[dishName]={...(dishContributions[dishName]||{}),...accepted};
     persistDishContributions();
+    if(Object.keys(result.needs).length&&typeof window.COURSES_LIST.tagDish==='function'){
+      const names=Object.keys(result.needs);
+      const previouslyLinked=[...PRODUCT_META.keys()].filter(name=>window.COURSES_LIST.recipeState?.(name)?.links.includes(dishName));
+      result.tagged=await window.COURSES_LIST.tagDish(dishName,[...new Set([...previouslyLinked,...names])],{needs:result.needs});
+    }
     decorateDishRows();
     return result;
-  }finally{pending=false}
+  }finally{pending=false;scheduleShoppingListRefresh()}
 }
 window.COURSES_QUANTITIES=Object.freeze({
   getQuantity:(dish,name,count)=>quantityFor(name,dish,count),
@@ -925,6 +1058,8 @@ window.COURSES_QUANTITIES=Object.freeze({
   getNeed:(dish,name,count)=>needFor(name,dish,count),
   getBaseNeed:(dish,name,count)=>baseNeedFor(name,dish,count),
   getRecipeUnit:recipeUnitFor,
+  getPurchaseQuantity:(name,amount)=>quantityForNeed(name,amount,amount>0),
+  getShoppingAmount:shoppingAmount,
   formatNeed,
   hasRecipeNeeds,
   setRecipeNeeds,
