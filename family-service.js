@@ -366,7 +366,7 @@ async function revoked(){
 
 /* ---------- Session ---------- */
 function clearFamilyLocalData(){
-  [KEYS.list,KEYS.customizations,...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
+  [KEYS.list,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
   session=current;

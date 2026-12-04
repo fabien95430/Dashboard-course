@@ -115,3 +115,10 @@ test('notifications famille : clé publique propre, abonnements dans le service 
   assert.match(sql,/after insert on public\.articles/);
   assert.match(sql,/new\.statut = 'integre'/);
 });
+
+test('la synchronisation famille préserve les quantités et l origine dans les descriptions',()=>{
+  const family=loadService();
+  const description='Plat : Curry (3)\nAjouté pour : Curry\nBesoins recettes v1 : [["Curry",300,"g"]]';
+  const item={uid:'8f1c2d3e-4b5a-4c6d-8e7f-001122334455',summary:'Carottes',status:'needs_action',description};
+  assert.deepEqual({...family.rowToItem(family.itemToRow(item,0))},item);
+});
