@@ -92,6 +92,7 @@ const DISHES=Object.freeze([
   {name:'Rougail saucisse',photoId:'',tags:['Viandes'],ingredients:['Saucisses','Tomates pelées','Oignons jaunes','Ail','Piments','Riz long','Gingembre','Curcuma']},
   {name:'Steak tartare',photoId:'',tags:['Viandes','Rapides'],ingredients:['Bœuf','Cornichon','Échalotes','Moutarde','Œufs','Persil']},
   {name:'Salade gésiers',photoId:'',tags:['Viandes','Rapides','Salades'],ingredients:['Salade verte','Gésiers','Bacon','Croûtons','Noix']},
+  {name:'Terrine de saumon',photoId:'',tags:['Poissons'],ingredients:['Saumon','Œufs','Crème fraîche','Ciboulette','Citrons']},
 ]);
 window.COURSES_DISH_NAMES=Object.freeze(DISHES.map(dish=>dish.name));
 // Ingrédients de base de chaque plat : référence pour les modifications des familles (écran « Familles »).
