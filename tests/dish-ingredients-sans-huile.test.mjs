@@ -44,3 +44,26 @@ test('catégorie Salades : filtre présent et toutes les salades y sont rangées
 test('Favoris : plats triés par ordre alphabétique', () => {
   assert.match(dishes, /filter==='Favoris'\)dishes\.sort\(\(a,b\)=>a\.name\.localeCompare\(b\.name,'fr'/);
 });
+
+test('intégration automatique : huile, vinaigre, sel et poivre ne sont ni proposés ni gardés', async () => {
+  const {execFileSync} = await import('node:child_process');
+  const out = execFileSync('python3', ['-c', String.raw`
+import json,sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / 'scripts'))
+import integrate_dish as dish
+seen={}
+def stub(url,payload,key,timeout=180):
+    seen['prompt']=payload['input']
+    return {'output_text':json.dumps({'tags':['Poissons'],'ingredients':['Saumon','Œufs','Sel','Poivre','Huile d\'olive'],'description':'Terrine','needs':{'Saumon':250,'Œufs':2,'Sel':2,'Poivre':1,'Huile d\'olive':10}})}
+dish.api_json=stub
+dish.response_text=lambda payload: payload['output_text']
+meta=dish.infer_metadata('Terrine de saumon','Poissons',['Saumon','Œufs','Sel','Poivre','Poivrons','Huile d\'olive','Vinaigre balsamique'],'k')
+allowed=json.loads(seen['prompt'].split('Produits autorisés:')[1])
+print(json.dumps({'ingredients':meta['ingredients'],'needs':sorted(meta['needs']),'allowed':allowed},ensure_ascii=False))
+`], {cwd: new URL('..', import.meta.url), encoding: 'utf8'});
+  const result = JSON.parse(out);
+  assert.deepEqual(result.ingredients, ['Saumon', 'Œufs']);
+  assert.deepEqual(result.needs, ['Saumon', 'Œufs']);
+  assert.deepEqual(result.allowed, ['Saumon', 'Œufs', 'Poivrons']);
+});

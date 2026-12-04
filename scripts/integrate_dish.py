@@ -161,6 +161,9 @@ def infer_metadata(name: str, selected_category: str, catalog_names: list[str], 
         if selected_category
         else "Choisis les tags les plus pertinents."
     )
+    # Assaisonnements de base (huiles, vinaigres, sel, poivre) : jamais ajoutés par un plat
+    # (tests/dish-ingredients-sans-huile.test.mjs), donc ni proposés ni conservés.
+    catalog_names = [item for item in catalog_names if not is_basic_seasoning(item)]
     prompt = f"""
 Tu complètes le catalogue de plats d'une application de courses française.
 Plat demandé: {name}
@@ -172,7 +175,7 @@ Réponds UNIQUEMENT par un objet JSON avec exactement ces clés:
 - "description": une phrase courte décrivant visuellement le plat et ses ingrédients pour guider une photo culinaire réaliste
 - "needs": objet JSON associant CHAQUE ingrédient à sa quantité numérique pour 2 personnes (g pour les produits au poids, ml pour les liquides, nombre pour les pièces ; exemples "Bœuf": 300 et "Œufs": 2)
 
-N'invente jamais un ingrédient absent de la liste. Choisis une recette simple et cohérente avec le nom du plat.
+N'ajoute jamais d'huile, de vinaigre, de sel ni de poivre. N'invente jamais un ingrédient absent de la liste. Choisis une recette simple et cohérente avec le nom du plat.
 Produits autorisés:
 {json.dumps(catalog_names, ensure_ascii=False)}
 """.strip()
@@ -198,13 +201,17 @@ Produits autorisés:
     catalog_set = set(catalog_names)
     if not isinstance(ingredients, list) or not (2 <= len(ingredients) <= 8):
         raise RuntimeError("Liste d'ingrédients générée invalide")
-    ingredients = list(dict.fromkeys(str(item) for item in ingredients))
+    ingredients = [item for item in dict.fromkeys(str(item) for item in ingredients) if not is_basic_seasoning(item)]
+    if len(ingredients) < 2:
+        raise RuntimeError("Liste d'ingrédients générée invalide")
     invalid = [item for item in ingredients if item not in catalog_set]
     if invalid:
         raise RuntimeError("Ingrédients hors catalog.js: " + ", ".join(invalid))
     if not description:
         description = f"{name} préparé avec " + ", ".join(ingredients)
     raw_needs = metadata.get("needs")
+    if isinstance(raw_needs, dict):
+        raw_needs = {item: value for item, value in raw_needs.items() if not is_basic_seasoning(str(item))}
     if not isinstance(raw_needs, dict) or set(raw_needs) != set(ingredients):
         raise RuntimeError("Quantités de recette générées invalides ou incomplètes")
     needs = {}
@@ -214,6 +221,14 @@ Produits autorisés:
             raise RuntimeError("Quantité de recette invalide pour " + item)
         needs[item] = round(float(value), 2)
     return {"tags": tags, "ingredients": ingredients, "description": description[:500], "needs": needs}
+
+
+BASIC_SEASONING = re.compile(r"^(?:Huile.*|Vinaigre.*|Sel|Poivre)$")
+
+
+def is_basic_seasoning(name: str) -> bool:
+    """Huiles, vinaigres, sel et poivre : jamais dans les ingrédients d'un plat."""
+    return bool(BASIC_SEASONING.match(name.strip()))
 
 
 def image_prompt(name: str, metadata: dict, child: bool) -> str:
