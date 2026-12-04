@@ -349,6 +349,7 @@ const RECIPE_UNITS=Object.freeze({
 });
 
 const DISH_NEEDS_FOR_TWO=Object.freeze({
+  'Terrine saumon':{'Saumon':250,'Œufs':2,'Crème fraîche':100,'Ciboulette':5,'Citrons':1},
   'Salade gésiers':{'Salade verte':0.5,'Gésiers':200,'Bacon':100,'Croûtons':40,'Noix':25},
   'Steak tartare':{'Bœuf':300,'Cornichon':40,'Échalotes':50,'Moutarde':15,'Œufs':2,'Persil':8},
   'Spaghetti carbonara':{'Spaghetti':200,'Lardons':100,'Œufs':2,'Parmesan':80},
