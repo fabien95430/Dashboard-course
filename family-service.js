@@ -22,6 +22,7 @@ const KEYS=Object.freeze({
   adminAuth:'courses-family-admin-auth-v1',
   device:'courses-family-device-v1',
   list:'courses-external-demo-items-v2',
+  listSync:'courses-family-list-sync-v1',
   customizations:'courses-dish-customizations-v1',
   needs:'courses-dish-need-overrides-v2'
 });
@@ -46,6 +47,7 @@ const LOCAL_SYNC_DELAY_MS=15000;
 let libraryPromise=null,client=null,adminClient=null;
 let session=null,device=null,listChannel=null,deviceChannel=null;
 let serverRows=new Map(),pushTimer=0,pushing=null,pushAgain=false,localTimer=0;
+let listRevision=0,listGeneration=0;
 let preferenceSnapshot='',customizationSnapshot='';
 
 function readJson(key,fallback=null){try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??fallback}catch(_){return fallback}}
@@ -118,26 +120,49 @@ async function fetchList(){
   const db=await familyClient();
   const {data,error}=await db.from('articles').select('id,nom,coche,description,ordre,cree_le').order('ordre',{ascending:true,nullsFirst:false}).order('cree_le',{ascending:true});
   if(error)throw error;
-  serverRows=new Map((data||[]).map(row=>[row.id,row]));
-  return (data||[]).map(rowToItem);
+  return data||[];
 }
 function publishList(items){
   writeJson(KEYS.list,items);
   document.dispatchEvent(new CustomEvent(LIST_EVENT,{detail:{items}}));
 }
-async function pullList(){publishList(await fetchList())}
+function saveListBaseline(){
+  if(session)writeJson(KEYS.listSync,{userId:session.user.id,rows:[...serverRows.values()]});
+}
+function hasLocalListChanges(){
+  const rows=(readJson(KEYS.list,[])||[]).map(itemToRow);
+  return rows.length!==serverRows.size||rows.some(row=>!sameRow(row,serverRows.get(row.id)));
+}
+async function pullList(){
+  const generation=listGeneration;
+  // Ne jamais remplacer une modification locale non confirmée par une ancienne copie distante.
+  if(pushing)await pushing;
+  if(generation!==listGeneration)return false;
+  if(hasLocalListChanges()&&!await pushList())return false;
+  if(generation!==listGeneration||hasLocalListChanges())return false;
+  const revision=listRevision;
+  const rows=await fetchList();
+  if(generation!==listGeneration||revision!==listRevision||hasLocalListChanges())return false;
+  serverRows=new Map(rows.map(row=>[row.id,row]));
+  saveListBaseline();
+  publishList(rows.map(rowToItem));
+  return true;
+}
 /* Appelé par app.js après chaque écriture locale de la liste en mode famille. */
 function listChanged(){
   if(!session)return;
+  listRevision++;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(()=>{void pushList()},250);
 }
 async function pushList(){
-  if(!session)return;
+  if(!session)return false;
   if(pushing){pushAgain=true;return pushing}
+  const generation=listGeneration;
   pushing=(async()=>{
     try{
       const db=await familyClient();
+      if(generation!==listGeneration)return false;
       const local=ensureUuids(readJson(KEYS.list,[])||[]);
       if(local.changed)publishList(local.items);
       const rows=local.items.map(itemToRow);
@@ -149,17 +174,24 @@ async function pushList(){
         const payload=changed.map(row=>serverRows.has(row.id)||!device?.id?row:{...row,appareil:device.id});
         const {error}=await db.from('articles').upsert(payload,{onConflict:'id'});
         if(error)throw error;
+        if(generation!==listGeneration)return false;
         changed.forEach(row=>serverRows.set(row.id,{...serverRows.get(row.id),...row}));
+        saveListBaseline();
       }
       if(removed.length){
         const {error}=await db.from('articles').delete().in('id',removed);
         if(error)throw error;
+        if(generation!==listGeneration)return false;
         removed.forEach(id=>serverRows.delete(id));
+        saveListBaseline();
       }
-    }catch(error){console.warn('courses-family: synchronisation liste',error)}
+      return true;
+    }catch(error){console.warn('courses-family: synchronisation liste',error);return false}
     finally{
-      pushing=null;
-      if(pushAgain){pushAgain=false;void pushList()}
+      if(generation===listGeneration){
+        pushing=null;
+        if(pushAgain){pushAgain=false;void pushList()}
+      }
     }
   })();
   return pushing;
@@ -366,10 +398,15 @@ async function revoked(){
 
 /* ---------- Session ---------- */
 function clearFamilyLocalData(){
-  [KEYS.list,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
+  [KEYS.list,KEYS.listSync,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
+  listGeneration++;listRevision=0;pushing=null;pushAgain=false;
   session=current;
+  const saved=readJson(KEYS.listSync);
+  // Une ancienne installation n'a pas encore de point de synchronisation attesté.
+  // Sa copie locale n'est pas réinterprétée comme une série de nouveaux ajouts.
+  serverRows=new Map((saved?.userId===current.user.id&&Array.isArray(saved.rows)?saved.rows:(readJson(KEYS.list,[])||[]).map(itemToRow)).map(row=>[row.id,row]));
   device=storedDevice();
   await Promise.all([pullPreferences(),pullList()]);
   subscribeList();
@@ -426,6 +463,7 @@ async function countSubscriptions(){
   return error?0:(data||[]).length;
 }
 async function signOut(){
+  listGeneration++;pushing=null;pushAgain=false;
   clearTimeout(localTimer);clearTimeout(pushTimer);
   try{
     const registration=await navigator.serviceWorker?.getRegistration?.();
@@ -603,7 +641,7 @@ const api=Object.freeze({
   config:CONFIG,
   events:Object.freeze({list:LIST_EVENT,revoked:REVOKED_EVENT}),
   emailFor,displayName,ensureUuids,rowToItem,itemToRow,customizationPayload,splitCustomizations,
-  signIn,resume,signOut,listChanged,pushList,
+  signIn,resume,signOut,listChanged,pushList,refreshList:pullList,
   registerDevice,listDevices,touchDevice,
   saveSubscription,removeSubscription,countSubscriptions,listSubscriptions,
   sendFeedback,listFeedback,

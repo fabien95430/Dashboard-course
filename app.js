@@ -2621,6 +2621,35 @@ function listRecipeState(name){
 function listItemUids(){
   return state.items.filter(isPendingItem).map(itemUid).filter(Boolean);
 }
+// Recalcul explicite après l'enregistrement d'un besoin : ne retirer que des occurrences
+// de recette dont toutes les origines et quantités sont attestées. Les unités manuelles,
+// notes historiques ambiguës et écritures encore partielles restent intactes.
+function recipeExcessUids(keys){
+  const api=typeof window!=='undefined'?window.COURSES_QUANTITIES:null;
+  if(!api?.getPurchaseQuantity)return new Set();
+  const excess=new Set();
+  for(const key of keys){
+    const items=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+    if(!items.length)continue;
+    const name=itemSummary(items[0]),info=listRecipeState(name);
+    if(!info||info.unknown||!info.links.length||Object.keys(info.pendingOwners).length)continue;
+    if(info.links.some(dish=>!info.needs[dish]||info.needs[dish][1]!==api.getRecipeUnit(name)))continue;
+    const owned=items.filter(item=>dishNoteOwner(item.description));
+    if(owned.some(item=>!info.links.includes(dishNoteOwner(item.description))))continue;
+    const total=info.links.reduce((amount,dish)=>amount+info.needs[dish][0],0);
+    const target=api.getPurchaseQuantity(name,total);
+    // Ordre stable partagé : deux appareils choisissent les mêmes occurrences excédentaires.
+    owned.sort((a,b)=>String(itemUid(a)).localeCompare(String(itemUid(b))));
+    const candidates=owned.slice(target).filter(item=>!String(item.description||'').replace(DISH_NOTE_LINE,'').replace(DISH_OWNER_LINE,'').replace(DISH_NEEDS_LINE,'').trim());
+    const candidateUids=new Set(candidates.map(itemUid));
+    const kept=items.filter(item=>!candidateUids.has(itemUid(item)));
+    // Chaque contribution doit rester attestée sur au moins un article conservé.
+    // Deux recettes concurrentes portées par des articles distincts ne sont pas des doublons.
+    if(info.links.some(dish=>!kept.some(item=>parseDishNote(item.description).some(note=>note.name===dish)&&parseDishNeeds(item.description).some(row=>row[0]===dish&&row[1]===info.needs[dish][0]&&row[2]===info.needs[dish][1]))))continue;
+    candidates.forEach(item=>{const uid=itemUid(item);if(uid)excess.add(uid)});
+  }
+  return excess;
+}
 // Ajoute la note du plat à toutes les unités des ingrédients présents dans la liste.
 // before : identifiants présents avant l'ajout du plat ; les autres unités sont « Ajouté pour » ce plat.
 // Renvoie false si la note n'a pas pu être écrite (hors ligne, liste verrouillée, erreur HA).
@@ -2645,11 +2674,49 @@ async function tagDishItems(dish,ingredients,{before=null,needs=null,restoreOnly
   };
   if(state.demo){
     try{
-      const items=(loadJson(DEMO_KEY,[])||[]).map(item=>concerned(item)?{...item,description:noteFor(item)}:item);
-      if(!items.some((item,index)=>item.description!==state.items[index]?.description))return true;
+      let items=(loadJson(DEMO_KEY,[])||[]).map(item=>concerned(item)?{...item,description:noteFor(item)}:item);
+      const previousItems=state.items;
+      state.items=items;
+      const excess=restoreOnly?new Set():recipeExcessUids(keys);
+      if(excess.size)items=items.filter(item=>!excess.has(itemUid(item)));
+      if(!excess.size&&!items.some((item,index)=>item.description!==previousItems[index]?.description))return true;
       saveLocalItems(items);
       state.items=items;
       renderSelectionAndList();
+      if(state.family&&!restoreOnly){
+        // Attendre la confirmation et la vue commune avant de traiter les doublons
+        // créés simultanément sur deux appareils du même foyer.
+        const family=window.COURSES_FAMILY;
+        if(!await family?.pushList?.()||!await family?.refreshList?.())return false;
+        // Deux ajouts concurrents peuvent porter chacun une contribution unique.
+        // Les réunir et confirmer leur sauvegarde avant toute déduplication.
+        let consolidated=false;
+        for(const key of keys){
+          const shared=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+          if(!shared.length)continue;
+          const info=listRecipeState(itemSummary(shared[0]));
+          if(!info||info.unknown||Object.keys(info.pendingOwners).length||info.links.some(dish=>!info.needs[dish]))continue;
+          const totals=new Map(shared.flatMap(item=>parseDishNote(item.description)).map(note=>[note.name,note.total]));
+          state.items=state.items.map(item=>{
+            if(!shared.includes(item))return item;
+            let description=String(item.description||'');
+            for(const dish of info.links)description=withDishNote(description,dish,totals.get(dish),{need:info.needs[dish]});
+            if(description===String(item.description||''))return item;
+            consolidated=true;return {...item,description};
+          });
+        }
+        if(consolidated){
+          saveLocalItems(state.items);renderSelectionAndList();
+          if(!await family.pushList()||!await family.refreshList())return false;
+        }
+        const sharedExcess=recipeExcessUids(keys);
+        if(sharedExcess.size){
+          state.items=state.items.filter(item=>!sharedExcess.has(itemUid(item)));
+          saveLocalItems(state.items);
+          renderSelectionAndList();
+          if(!await family.pushList())return false;
+        }
+      }
       return true;
     }catch(error){console.warn('courses-app: note du plat',error);return false}
   }
@@ -2659,12 +2726,42 @@ async function tagDishItems(dish,ingredients,{before=null,needs=null,restoreOnly
   try{
     for(const item of state.items.filter(concerned)){
       if(state.locked||state.entity!==entity||state.demo)return false;
+      // Une autre session doit pouvoir terminer sa propre contribution avant
+      // que nous réécrivions la description complète de son article.
+      if(!restoreOnly&&dishNoteOwner(item.description)&&dishNoteOwner(item.description)!==name&&!parseDishNote(item.description).length)continue;
       const uid=itemUid(item);
       if(!uid)continue;
       const description=noteFor(item);
       if(description===String(item.description||''))continue;
       await todoService('update_item',{item:uid,description});
       changed=true;
+    }
+    if(!restoreOnly){
+      await refreshItems();
+      if(state.locked||state.entity!==entity||state.demo)return false;
+      // Réunir les contributions attestées avant de retirer un conditionnement
+      // excédentaire. Ne jamais consolider une écriture encore partielle ou ambiguë.
+      for(const key of keys){
+        const items=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+        if(!items.length)continue;
+        const info=listRecipeState(itemSummary(items[0]));
+        if(!info||info.unknown||Object.keys(info.pendingOwners).length||info.links.some(dish=>!info.needs[dish]))continue;
+        const totals=new Map(items.flatMap(item=>parseDishNote(item.description)).map(note=>[note.name,note.total]));
+        for(const item of items){
+          let description=String(item.description||'');
+          for(const dish of info.links)description=withDishNote(description,dish,totals.get(dish),{need:info.needs[dish]});
+          if(description===String(item.description||''))continue;
+          if(state.locked||state.entity!==entity||state.demo)return false;
+          await todoService('update_item',{item:itemUid(item),description});
+          changed=true;
+        }
+      }
+      await refreshItems();
+      if(state.locked||state.entity!==entity||state.demo)return false;
+      for(const uid of recipeExcessUids(keys)){
+        await completeTodoItem(uid);
+        changed=true;
+      }
     }
     return true;
   }catch(error){

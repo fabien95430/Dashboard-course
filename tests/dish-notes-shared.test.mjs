@@ -13,7 +13,7 @@ const end=app.indexOf('// Ajoute la note du plat',start);
 assert.ok(start>=0&&end>start,'notes de plats introuvables dans app.js');
 function notes(items){
   const context={state:{items},norm,itemUid:item=>String(item?.uid||''),isPendingItem:item=>String(item?.status||'needs_action')!=='completed',itemSummary:item=>String(item?.summary||'').trim(),result:null,input:null};
-  vm.runInNewContext(app.slice(start,end)+'\nthis.parseDishNote=parseDishNote;this.withDishNote=withDishNote;this.withoutDishNote=withoutDishNote;this.dishNoteOwner=dishNoteOwner;this.listDishNotes=listDishNotes;this.listRecipeState=listRecipeState;',context);
+  vm.runInNewContext(app.slice(start,end)+'\nthis.parseDishNote=parseDishNote;this.withDishNote=withDishNote;this.withoutDishNote=withoutDishNote;this.dishNoteOwner=dishNoteOwner;this.listDishNotes=listDishNotes;this.listRecipeState=listRecipeState;this.recipeExcessUids=recipeExcessUids;',context);
   return context;
 }
 
@@ -160,4 +160,34 @@ test('une unité de recette non confirmée n est pas une recette validée',()=>{
   assert.equal(info.owned,1);
   assert.deepEqual(plain(info.pendingOwners),{Curry:1});
   assert.deepEqual(plain(listDishNotes()),[]);
+});
+
+test('réduire les portions retire les seules unités de recette excédentaires, dans un ordre stable',()=>{
+  const {withDishNote}=notes([]);
+  const description=withDishNote('','A',1,{owner:true,need:[200,'g']});
+  const items=[{uid:'z',summary:'Sauce tomate',description},{uid:'a',summary:'Sauce tomate',description},
+    {uid:'manuel',summary:'Sauce tomate',description:'Note libre'},
+    {uid:'acheté',summary:'Sauce tomate',status:'completed',description}];
+  for(const order of [items,[...items].reverse()]){
+    const c=notes(order);c.window={COURSES_QUANTITIES:{getPurchaseQuantity:(name,need)=>Math.ceil(need/400),getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],['z']);
+  }
+});
+
+test('le recalcul ne retire rien en présence de besoins contradictoires ou d une écriture partielle',()=>{
+  const {withDishNote}=notes([]);
+  for(const description of [withDishNote('','A',1,{owner:true,need:[500,'g']}),'Ajouté pour : B','Plat : Héritage (1)']){
+    const c=notes([{uid:'a',summary:'Sauce tomate',description:withDishNote('','A',1,{owner:true,need:[200,'g']})},{uid:'b',summary:'Sauce tomate',description}]);
+    c.window={COURSES_QUANTITIES:{getPurchaseQuantity:()=>1,getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],[]);
+  }
+});
+
+test('le recalcul conserve une contribution unique et les notes libres des occurrences excédentaires',()=>{
+  const {withDishNote}=notes([]);
+  for(const description of [withDishNote('','B',1,{owner:true,need:[80,'g']}),withDishNote('Note à préserver','A',1,{owner:true,need:[200,'g']})]){
+    const c=notes([{uid:'a',summary:'Sauce tomate',description:withDishNote('','A',1,{owner:true,need:[200,'g']})},{uid:'z',summary:'Sauce tomate',description}]);
+    c.window={COURSES_QUANTITIES:{getPurchaseQuantity:()=>1,getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],[]);
+  }
 });

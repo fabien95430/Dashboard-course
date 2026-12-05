@@ -720,17 +720,21 @@ function migrateLegacyQuantities(){
   migrationRunning=true;
   const generation=migrationGeneration;
   let changed=false;
+  let failed=false;
   void (async()=>{
     for(const entry of candidates){
       if(pending||generation!==migrationGeneration)break;
       const names=Object.keys(entry.needs).filter(name=>service.recipeState(name)?.signature===entry.signatures[name]);
-      if(names.length&&await service.tagDish(entry.dish,names,{needs:entry.needs,restoreOnly:true})){
+      if(!names.length)continue;
+      if(await service.tagDish(entry.dish,names,{needs:entry.needs,restoreOnly:true})){
         if(generation!==migrationGeneration)break;
         changed=changed||names.some(name=>service.recipeState(name)?.signature!==entry.signatures[name]);
-      }
+      }else failed=true;
     }
-  })().catch(error=>console.warn('courses: reprise des quantités',error)).finally(()=>{
+  })().catch(error=>{failed=true;console.warn('courses: reprise des quantités',error)}).finally(()=>{
     migrationRunning=false;
+    // Réessayer au prochain événement de liste, sans boucle hors ligne.
+    if(failed&&generation===migrationGeneration)migrationSignature='';
     // Le premier plat peut changer la signature d'un produit commun. Le prochain passage
     // relit les notes actuelles ; si rien n'a changé, migrationSignature évite une boucle.
     if(changed||generation!==migrationGeneration)scheduleShoppingListRefresh();

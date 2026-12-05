@@ -81,3 +81,24 @@ test('reprise des deux plats qui partagent un produit, sans boucle ni écriture 
   assert.deepEqual(calls,['A','B']);assert.equal(refreshes,2);
   assert.deepEqual(JSON.parse(JSON.stringify(needs)),{A:[300,'g'],B:[150,'g']});
 });
+
+test('la reprise réessaie après un échec temporaire sans boucle de tentatives',async()=>{
+  const source=read('catalog-quantities.js');
+  const start=source.indexOf('function migrateLegacyQuantities(){');
+  const end=source.indexOf('function shoppingAmount(',start);
+  let attempts=0,refreshes=0;
+  const needs={};
+  const context={pending:false,migrationRunning:false,migrationSignature:'',migrationGeneration:0,
+    shoppingList:{querySelector:()=>null},readDishContributions:()=>({A:{Carottes:300}}),
+    recipeUnitFor:()=> 'g',console,scheduleShoppingListRefresh(){refreshes++},
+    window:{COURSES_LIST:{recipeState:()=>({links:['A'],needs:{...needs},signature:JSON.stringify(needs)}),
+      async tagDish(){attempts++;if(attempts===1)return false;needs.A=[300,'g'];return true}}}};
+  vm.runInNewContext(source.slice(start,end)+';this.migrate=migrateLegacyQuantities;',context);
+  context.migrate();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,1);assert.equal(refreshes,0,'aucune boucle automatique sur erreur');
+  context.migrate();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,2,'un nouvel événement liste permet la reprise');
+  assert.deepEqual(needs,{A:[300,'g']});
+  context.migrate();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,2,'reprise idempotente après succès');
+});
