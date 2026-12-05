@@ -10,6 +10,7 @@ const root=path.resolve(__dirname,'..');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/qa.html'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Qualification locale</title>');return;}
   const name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname).slice(1);
   const file=path.resolve(root,name);
   if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
@@ -37,21 +38,34 @@ const server=http.createServer((req,res)=>{
       {dish:'Spaghetti carbonara',ingredient:'Œufs',servings:4,expected:1},
       {dish:'Spaghetti carbonara',ingredient:'Spaghetti',servings:4,expected:1},
       {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3,initial:1,hideAdded:true},
-      {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3,partial:true}
+      {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3,partial:true},
+      {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,workflow:true},
+      {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,initial:1,workflow:true,tablet:true}
     ];
-    for(const scenario of cases){
-      const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+    for(const scenario of cases.filter(scenario=>!process.env.QA_WORKFLOW_ONLY||scenario.workflow)){
+      const context=await browser.newContext({viewport:scenario.tablet?{width:820,height:1180}:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       try{
         await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
-        await context.addInitScript(({ingredient,initial,hideAdded})=>{
+        const page=await context.newPage();page.setDefaultTimeout(15000);
+        await page.goto(origin+'/qa.html');
+        await page.evaluate(async({ingredient,initial,hideAdded})=>{
+          const utf8=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+          const material=await crypto.subtle.importKey('raw',utf8.encode('Local-QA-only-123'),'PBKDF2',false,['deriveKey']);
+          const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt']);
+          const payload={refresh_token:'',ha_url:'',created_at:Date.now()};
+          const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8.encode('courses-secure-vault-v1|'+location.origin)},key,utf8.encode(JSON.stringify(payload)));
+          const b64=value=>btoa(String.fromCharCode(...new Uint8Array(value)));
+          localStorage.setItem('courses-secure-vault-v1',JSON.stringify({version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:b64(salt),iv:b64(iv),ciphertext:b64(ciphertext)}));
+          localStorage.setItem('courses-account-v1',JSON.stringify({id:'admin',kind:'admin'}));
           localStorage.setItem('courses-preferences-v1',JSON.stringify({hideAdded:Boolean(hideAdded)}));
           localStorage.setItem('courses-purchase-intelligence-enabled-v1','0');
           localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(Array.from({length:initial||0},(_,i)=>({uid:'seed-'+i,summary:ingredient,status:'needs_action'}))));
         },scenario);
-        const page=await context.newPage();page.setDefaultTimeout(12000);
         const errors=[];page.on('pageerror',error=>errors.push(error.message));
         await page.goto(origin);
-        await page.locator('#demoBtn').click();
+        await page.locator('#securityPassword').fill('Local-QA-only-123');
+        await page.locator('#securitySubmit').click();
+        await page.waitForFunction(()=>!document.querySelector('#securityOverlay').classList.contains('is-visible'));
         await page.locator('.tab[data-view="catalog"]').click();
         // Le serveur de test est en HTTP/1.1 (6 connexions) : les 414 visuels produits chargés
         // d'emblée retardent les modules du Catalogue ; on attend que le sélecteur Plats soit branché.
@@ -61,10 +75,10 @@ const server=http.createServer((req,res)=>{
         const input=page.locator('.dish-servings-value');
         await input.fill(String(scenario.servings));
         const row=page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(scenario.ingredient)+']');
-        await page.waitForFunction(({ingredient,expected})=>document.querySelector('.dish-ingredient[data-ingredient="'+ingredient+'"]')?.dataset.recipeQuantity===String(expected),scenario);
+        await page.waitForFunction(({ingredient,expected,initial})=>document.querySelector('.dish-ingredient[data-ingredient="'+ingredient+'"]')?.dataset.recipeQuantity===String(expected+(initial||0)),scenario);
         await page.locator('.dish-sheet-head h2').click();
         await page.waitForTimeout(150);
-        assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected),'quantity after blur');
+        assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
         assert.equal(await row.locator('.dish-ingredient-check').textContent(),'×'+scenario.expected);
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
@@ -79,13 +93,81 @@ const server=http.createServer((req,res)=>{
         await page.locator('.dish-sheet-add').evaluate(button=>{button.click();button.click();});
         await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
         const result=await page.evaluate(()=>({items:JSON.parse(localStorage.getItem('courses-external-demo-items-v2')||'[]'),toast:document.getElementById('toast').textContent,appVersion:window.COURSES_APP_VERSION,versions:[...document.querySelectorAll('.page-version')].map(el=>el.textContent)}));
-        assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected,'added quantity after double click');
+        assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected+(scenario.initial||0),'added quantity after double click');
         assert.match(result.appVersion,/^v\d+$/);
         assert.deepEqual(result.versions,Array(3).fill(result.appVersion));
         if(scenario.partial){assert.match(result.toast,/Ajout partiel.*1 erreur/);assert.equal(result.items.filter(item=>item.summary==='Sucre').length,0);}
         else assert.match(result.toast,/unité/);
+        if(scenario.workflow){
+          const ingredient=scenario.ingredient,second='Pâtes tomate mozzarella';
+          const inspect=()=>page.evaluate(name=>({info:COURSES_LIST.recipeState(name),amount:COURSES_QUANTITIES.getShoppingAmount(name),usage:JSON.parse(localStorage.getItem('courses-external-usage-v1')||'{}')}),ingredient);
+          let state=await inspect();
+          assert.equal(state.amount,scenario.initial?'800 g':'400 g');
+          assert.equal(state.usage['sauce tomate']?.manualCount||0,0,'recette exclue des favoris intelligents');
+          for(const [servings,pots] of [[6,2],[2,1]]){
+            await page.locator('.dish-card[data-dish='+JSON.stringify(scenario.dish)+'] .dish-copy').click();
+            await page.locator('.dish-servings-value').fill(String(servings));
+            await page.locator('.dish-sheet-head h2').click();
+            await page.waitForFunction(()=>document.querySelector('.dish-ingredient[data-ingredient="Sauce tomate"]').getAttribute('aria-disabled')==='false');
+            const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
+            for(const name of selected)if(name!==ingredient)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
+            await page.locator('.dish-sheet-add').click();
+            await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+            assert.equal((await inspect()).info.count,pots+(scenario.initial||0),'changement de portions : '+servings);
+          }
+          await page.evaluate(dish=>COURSES_QUANTITIES.setRecipeNeeds(dish,{'Sauce tomate':80}),second);
+          await page.locator('.dish-card[data-dish='+JSON.stringify(second)+']').click();
+          const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
+          for(const name of selected)if(name!==ingredient)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
+          await page.locator('.dish-sheet-add').click();
+          await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+          state=await inspect();
+          assert.equal(state.info.count,1+(scenario.initial||0),'200 + 80 g partagent un pot');
+          assert.deepEqual(state.info.needs[second],[80,'g'],'quantité personnalisée partagée');
+          await page.locator('.catalog-mode[data-mode="products"]').click();
+          await page.locator('#productSearch').fill(ingredient);
+          await context.setOffline(true);
+          await page.locator('.product[data-name="Sauce tomate"] .badge').click();
+          await page.waitForFunction(initial=>COURSES_LIST.recipeState('Sauce tomate').manual===1+initial,scenario.initial||0);
+          state=await inspect();
+          assert.equal(state.info.manual,1+(scenario.initial||0),'ajout manuel après les deux recettes, hors ligne');
+          assert.equal(state.usage['sauce tomate'].manualCount,1,'seul le clic manuel nourrit les favoris');
+          assert.equal(state.amount,scenario.initial?'1,2 kg':'800 g');
+          await context.setOffline(false);
+          await page.reload();
+          await page.locator('#securityPassword').fill('Local-QA-only-123');
+          await page.locator('#securitySubmit').click();
+          await page.waitForFunction(()=>!document.querySelector('#securityOverlay').classList.contains('is-visible'));
+          await page.locator('.tab[data-view="catalog"]').click();
+          await page.waitForFunction(()=>window.COURSES_QUANTITIES&&window.COURSES_DISH_NAMES&&document.querySelector('.dish-filters'));
+          await page.evaluate(()=>new Promise(resolve=>window.COURSES_BOTTOM_NAV.afterSettle(resolve)));
+          await page.locator('.catalog-mode[data-mode="dishes"]').tap();
+          await page.waitForFunction(()=>document.querySelector('.catalog-mode[data-mode="dishes"]').getAttribute('aria-selected')==='true');
+          state=await inspect();
+          assert.deepEqual(state.info.needs[second],[80,'g'],'besoin conservé au rechargement');
+          for(const dish of [scenario.dish,second]){
+            await page.locator('#productSearch').fill(dish);
+            await page.locator('.dish-card[data-dish='+JSON.stringify(dish)+'] .dish-add').click();
+            await page.locator('[data-dish-cancel="confirm"]').click();
+            await page.waitForFunction(dish=>!COURSES_LIST.recipeState('Sauce tomate').links.includes(dish),dish);
+            state=await inspect();
+            assert.equal(state.info.manual,1+(scenario.initial||0),'annulation préserve tous les ajouts manuels');
+            if(dish===scenario.dish)assert.equal(state.info.count,2+(scenario.initial||0),'un pot reste pour le second plat');
+          }
+          assert.equal(state.info.count,1+(scenario.initial||0),'dernier plat annulé : seules les unités manuelles restent');
+          assert.equal(state.amount,'','manuel seul sans grammage');
+        }
         assert.deepEqual(errors,[],'browser errors');
         console.log('PASS '+JSON.stringify(scenario));
+      }catch(error){
+        const page=context.pages()[0];
+        if(page&&process.env.QA_ARTIFACT_DIR){
+          fs.mkdirSync(process.env.QA_ARTIFACT_DIR,{recursive:true});
+          await page.screenshot({path:path.join(process.env.QA_ARTIFACT_DIR,'failure.png'),fullPage:true});
+          fs.writeFileSync(path.join(process.env.QA_ARTIFACT_DIR,'failure.html'),await page.content());
+          console.error(await page.evaluate(()=>({mode:document.querySelector('.catalog-mode.is-active')?.outerHTML,search:document.querySelector('#productSearch')?.value,card:[...document.querySelectorAll('.dish-card')].filter(el=>el.dataset.dish==='Spaghetti bolognaise').map(el=>({html:el.outerHTML,display:getComputedStyle(el).display,parent:el.parentElement.outerHTML.slice(0,200)}))})));
+        }
+        throw error;
       }finally{await context.close();}
     }
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

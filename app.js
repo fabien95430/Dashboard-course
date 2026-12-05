@@ -572,13 +572,15 @@ function bindProductImageFallbacks(root){
 }
 
 function usageSave(){saveJson(STORAGE.usage,state.usage)}
-function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};state.usage[key]={count:Number(old.count||0)+1,lastAt:Date.now()};usageSave()}
+function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};const now=Date.now();state.usage[key]={...old,count:Number(old.count||0)+1,lastAt:now,manualCount:Number(old.manualCount||0)+1,manualLastAt:now};usageSave()}
+// L'ancien compteur mélangeait les plats et les ajouts directs : ne pas le convertir en fréquence manuelle.
+function hasManualUsage(name){return Number(state.usage[norm(name)]?.manualCount||0)>0}
 /* « À racheter » (repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
    prochaine course. Ils remontent en tête de Favoris avec la mention « À racheter ». */
 let repurchaseDue=new Set();
 function dueProducts(){
   const items=window.COURSES_REPURCHASE_SOON?.suggestions?.()||[];
-  const products=unique(items.map(item=>BY_NAME.get(norm(item.name))).filter(Boolean));
+  const products=unique(items.filter(item=>hasManualUsage(item.name)).map(item=>BY_NAME.get(norm(item.name))).filter(Boolean));
   repurchaseDue=new Set(products.map(product=>norm(product.name)));
   return products;
 }
@@ -586,7 +588,7 @@ function favorites(){
   const due=dueProducts();
   const curated=FAVORITES.map(n=>BY_NAME.get(norm(n))).filter(Boolean);
   const ranked=state.preferences.smartFavorites
-    ?Object.entries(state.usage).filter(([key])=>BY_NAME.has(key)).sort((a,b)=>Number(b[1]?.count||0)-Number(a[1]?.count||0)||Number(b[1]?.lastAt||0)-Number(a[1]?.lastAt||0)).map(([key])=>BY_NAME.get(key))
+    ?Object.entries(state.usage).filter(([key])=>BY_NAME.has(key)&&hasManualUsage(key)).sort((a,b)=>Number(b[1]?.manualCount||0)-Number(a[1]?.manualCount||0)||Number(b[1]?.manualLastAt||0)-Number(a[1]?.manualLastAt||0)).map(([key])=>BY_NAME.get(key))
     :[];
   const out=[],seen=new Set(repurchaseDue);
   [...ranked,...curated].forEach(p=>{const k=norm(p?.name);if(!p||!k||seen.has(k)||out.length>=12)return;seen.add(k);out.push(p)});
@@ -1021,7 +1023,7 @@ async function flushCatalogQuantityQueue(key,task){
 }
 let listChangeSignature=null;
 function emitListChangedIfNeeded(groups=activeGroups()){
-  const signature=groups.map(group=>norm(group.summary)+'\u0000'+group.count).sort().join('\u0001');
+  const signature=groups.map(group=>norm(group.summary)+'\u0000'+group.count).sort().join('\u0001')+'\u0002'+JSON.stringify(state.items.filter(isPendingItem).map(item=>[itemUid(item),String(item.description||'')]).sort());
   if(signature===listChangeSignature)return;
   listChangeSignature=signature;
   document.dispatchEvent(new CustomEvent('courses:list-changed',{detail:{count:groups.length}}));
@@ -2026,6 +2028,7 @@ Object.defineProperty(window,'COURSES_ADMIN_ACCESS',{value:Object.freeze({
 /* Compte famille : liste partagée via le service famille, aucun coffre ni verrouillage. */
 function enterFamilyMode(info){
   state.family=true;
+  state.usage=loadJson(STORAGE.usage,{})||{};
   enterLocalMode();
   status('','Synchronisé','Liste famille');
   setAccountKind('family');
@@ -2033,7 +2036,7 @@ function enterFamilyMode(info){
   void prepareFamilyUpdate();
 }
 function leaveFamilyMode(){
-  state.family=false;state.demo=false;state.items=[];
+  state.family=false;state.demo=false;state.items=[];state.usage={};
   setAccountKind('');
 }
 /* Variante d'interface du compte (famille ou administrateur) : les modules propriétaires
@@ -2482,7 +2485,7 @@ async function refreshItems(){
 function productQuantity(name){
   return activeGroups().find(group=>norm(group.summary)===norm(name))?.count||0;
 }
-async function ensureProductQuantity(name,target){
+async function ensureProductQuantity(name,target,recipe=null){
   const product=BY_NAME.get(norm(name));
   const goal=Number(target);
   const failed=(added=0)=>({added,failed:1,present:0});
@@ -2495,7 +2498,8 @@ async function ensureProductQuantity(name,target){
   try{
     while(quantity<goal){
       if(state.locked||state.demo!==demo||state.entity!==entity)return failed(added);
-      if(!await addItem(item))return failed(added);
+      const description=recipe?.dish?writeDishNote('',[],recipe.dish):'';
+      if(!await addItem(item,{source:'dish',description}))return failed(added);
       added+=1;
       const next=productQuantity(item);
       // Stop after an unconfirmed refresh rather than retrying an accepted write.
@@ -2517,6 +2521,24 @@ async function ensureProductQuantity(name,target){
 // La liste reste la seule source : un article acheté emporte sa note.
 const DISH_NOTE_LINE=/^Plats? : (.*)$/m;
 const DISH_OWNER_LINE=/^Ajouté pour : (.*)$/m;
+const DISH_NEEDS_LINE=/^Besoins recettes v1 : (.*)$/m;
+const MANUAL_ORIGIN_LINE=/^Origine : manuelle$/m;
+function parseDishNeeds(description){
+  const match=String(description||'').match(DISH_NEEDS_LINE);
+  if(!match)return [];
+  try{
+    const rows=JSON.parse(match[1]);
+    return Array.isArray(rows)?rows.filter(row=>Array.isArray(row)&&row.length===3&&typeof row[0]==='string'&&row[0].length<=100&&Number.isFinite(row[1])&&row[1]>0&&row[1]<=100000&&['g','ml','piece'].includes(row[2])):[];
+  }catch(_){return []}
+}
+function withDishNeed(description,dish,need){
+  if(!Array.isArray(need)||!Number.isFinite(need[0])||need[0]<=0||need[0]>100000||!['g','ml','piece'].includes(need[1]))return String(description||'');
+  const rows=parseDishNeeds(description).filter(row=>row[0]!==dish);
+  rows.push([dish,need[0],need[1]]);
+  const next=setNoteLine(String(description||''),DISH_NEEDS_LINE,'Besoins recettes v1 : '+JSON.stringify(rows));
+  if(next.length>2000)throw new Error('Description de recette trop longue');
+  return next;
+}
 function parseDishNote(description){
   const match=String(description||'').match(DISH_NOTE_LINE);
   if(!match)return [];
@@ -2540,15 +2562,19 @@ function writeDishNote(description,dishes,owner){
   text=setNoteLine(text,DISH_OWNER_LINE,owner?'Ajouté pour : '+owner:'');
   return text;
 }
-function withDishNote(description,name,total,{owner=false}={}){
+function withDishNote(description,name,total,{owner=false,need=null,manual=false}={}){
   const dishes=parseDishNote(description).filter(entry=>entry.name!==name);
   dishes.push({name,total});
-  return writeDishNote(description,dishes,dishNoteOwner(description)||(owner?name:''));
+  let text=writeDishNote(description,dishes,dishNoteOwner(description)||(owner?name:''));
+  if(manual&&!dishNoteOwner(text))text=setNoteLine(text,MANUAL_ORIGIN_LINE,'Origine : manuelle');
+  return withDishNeed(text,name,need);
 }
 function withoutDishNote(description,name){
   const dishes=parseDishNote(description).filter(entry=>entry.name!==name);
   const owner=dishNoteOwner(description);
-  return writeDishNote(description,dishes,owner===name?(dishes[0]?.name||''):owner);
+  const text=writeDishNote(description,dishes,owner===name?(dishes[0]?.name||''):owner);
+  const rows=parseDishNeeds(text).filter(row=>row[0]!==name);
+  return setNoteLine(text,DISH_NEEDS_LINE,rows.length?'Besoins recettes v1 : '+JSON.stringify(rows):'');
 }
 function listDishNotes(){
   const dishes=new Map();
@@ -2563,37 +2589,179 @@ function listDishNotes(){
   });
   return [...dishes.values()].map(entry=>({name:entry.name,total:entry.total,ingredients:[...entry.ingredients]}));
 }
+// Lecture des articles actifs uniquement. Une quantité répétée sur plusieurs unités est
+// comptée une seule fois ; un désaccord entre appareils reste indéterminé.
+function listRecipeState(name){
+  if(state.locked||state.loading||state.error)return null;
+  const items=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===norm(name));
+  const links=new Set(),ownedLinks=new Set(),amounts=new Map();
+  items.forEach(item=>{
+    const notes=parseDishNote(item.description);
+    const names=new Set(notes.map(note=>note.name));
+    names.forEach(dish=>{links.add(dish);if(dishNoteOwner(item.description))ownedLinks.add(dish)});
+    parseDishNeeds(item.description).forEach(([dish,amount,unit])=>{
+      if(!names.has(dish))return;
+      const previous=amounts.get(dish);
+      if(!amounts.has(dish))amounts.set(dish,[amount,unit]);
+      else if(!previous||previous[0]!==amount||previous[1]!==unit)amounts.set(dish,null);
+    });
+  });
+  let manual=0,owned=0,unknown=0;
+  const pendingOwners=new Map();
+  items.forEach(item=>{
+    const notes=parseDishNote(item.description);
+    const owner=dishNoteOwner(item.description);
+    if(owner){owned++;if(!notes.length)pendingOwners.set(owner,(pendingOwners.get(owner)||0)+1);return}
+    if(MANUAL_ORIGIN_LINE.test(String(item.description||''))||!notes.length||notes.some(note=>ownedLinks.has(note.name)))manual++;
+    else unknown++;
+  });
+  return {count:items.length,manual,owned,unknown,links:[...links],needs:Object.fromEntries(amounts),pendingOwners:Object.fromEntries(pendingOwners),
+    signature:JSON.stringify(items.map(item=>[itemUid(item),String(item.description||'')]).sort())};
+}
 function listItemUids(){
   return state.items.filter(isPendingItem).map(itemUid).filter(Boolean);
+}
+// Recalcul explicite après l'enregistrement d'un besoin : ne retirer que des occurrences
+// de recette dont toutes les origines et quantités sont attestées. Les unités manuelles,
+// notes historiques ambiguës et écritures encore partielles restent intactes.
+function recipeExcessUids(keys){
+  const api=typeof window!=='undefined'?window.COURSES_QUANTITIES:null;
+  if(!api?.getPurchaseQuantity)return new Set();
+  const excess=new Set();
+  for(const key of keys){
+    const items=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+    if(!items.length)continue;
+    const name=itemSummary(items[0]),info=listRecipeState(name);
+    if(!info||info.unknown||!info.links.length||Object.keys(info.pendingOwners).length)continue;
+    if(info.links.some(dish=>!info.needs[dish]||info.needs[dish][1]!==api.getRecipeUnit(name)))continue;
+    const owned=items.filter(item=>dishNoteOwner(item.description));
+    if(owned.some(item=>!info.links.includes(dishNoteOwner(item.description))))continue;
+    const total=info.links.reduce((amount,dish)=>amount+info.needs[dish][0],0);
+    const target=api.getPurchaseQuantity(name,total);
+    // Ordre stable partagé : deux appareils choisissent les mêmes occurrences excédentaires.
+    owned.sort((a,b)=>String(itemUid(a)).localeCompare(String(itemUid(b))));
+    const candidates=owned.slice(target).filter(item=>!String(item.description||'').replace(DISH_NOTE_LINE,'').replace(DISH_OWNER_LINE,'').replace(DISH_NEEDS_LINE,'').trim());
+    const candidateUids=new Set(candidates.map(itemUid));
+    const kept=items.filter(item=>!candidateUids.has(itemUid(item)));
+    // Chaque contribution doit rester attestée sur au moins un article conservé.
+    // Deux recettes concurrentes portées par des articles distincts ne sont pas des doublons.
+    if(info.links.some(dish=>!kept.some(item=>parseDishNote(item.description).some(note=>note.name===dish)&&parseDishNeeds(item.description).some(row=>row[0]===dish&&row[1]===info.needs[dish][0]&&row[2]===info.needs[dish][1]))))continue;
+    candidates.forEach(item=>{const uid=itemUid(item);if(uid)excess.add(uid)});
+  }
+  return excess;
 }
 // Ajoute la note du plat à toutes les unités des ingrédients présents dans la liste.
 // before : identifiants présents avant l'ajout du plat ; les autres unités sont « Ajouté pour » ce plat.
 // Renvoie false si la note n'a pas pu être écrite (hors ligne, liste verrouillée, erreur HA).
-async function tagDishItems(dish,ingredients,{before=null}={}){
+async function tagDishItems(dish,ingredients,{before=null,needs=null,restoreOnly=false}={}){
   const name=String(dish||'').trim().slice(0,100);
   const keys=new Set((Array.isArray(ingredients)?ingredients:[]).map(value=>norm(value)).filter(Boolean));
   if(!name||!keys.size||state.locked)return false;
   const total=keys.size;
   const previous=Array.isArray(before)?new Set(before.map(String)):null;
-  const concerned=item=>isPendingItem(item)&&keys.has(norm(itemSummary(item)));
-  const noteFor=item=>withDishNote(item.description,name,total,{owner:Boolean(previous&&itemUid(item)&&!previous.has(itemUid(item)))});
+  const concerned=item=>isPendingItem(item)&&keys.has(norm(itemSummary(item)))&&(!restoreOnly||parseDishNote(item.description).some(note=>note.name===name));
+  const noteFor=item=>{
+    const need=needs?.[itemSummary(item)]||null;
+    if(restoreOnly){
+      // La reprise ne modifie ni le nombre d'articles, ni l'origine, ni les notes existantes.
+      const current=listRecipeState(itemSummary(item));
+      if(!current||Object.prototype.hasOwnProperty.call(current.needs,name))return String(item.description||'');
+      return withDishNeed(item.description,name,need);
+    }
+    const owner=Boolean(previous&&itemUid(item)&&!previous.has(itemUid(item))&&!MANUAL_ORIGIN_LINE.test(String(item.description||'')));
+    const manual=Boolean(needs&&!owner&&!dishNoteOwner(item.description)&&!parseDishNote(item.description).length);
+    return withDishNote(item.description,name,total,{owner,need,manual});
+  };
   if(state.demo){
-    const items=(loadJson(DEMO_KEY,[])||[]).map(item=>concerned(item)?{...item,description:noteFor(item)}:item);
-    saveLocalItems(items);
-    state.items=items;
-    renderSelectionAndList();
-    return true;
+    try{
+      let items=(loadJson(DEMO_KEY,[])||[]).map(item=>concerned(item)?{...item,description:noteFor(item)}:item);
+      const previousItems=state.items;
+      state.items=items;
+      const excess=restoreOnly?new Set():recipeExcessUids(keys);
+      if(excess.size)items=items.filter(item=>!excess.has(itemUid(item)));
+      if(!excess.size&&!items.some((item,index)=>item.description!==previousItems[index]?.description))return true;
+      saveLocalItems(items);
+      state.items=items;
+      renderSelectionAndList();
+      if(state.family&&!restoreOnly){
+        // Attendre la confirmation et la vue commune avant de traiter les doublons
+        // créés simultanément sur deux appareils du même foyer.
+        const family=window.COURSES_FAMILY;
+        if(!await family?.pushList?.()||!await family?.refreshList?.())return false;
+        // Deux ajouts concurrents peuvent porter chacun une contribution unique.
+        // Les réunir et confirmer leur sauvegarde avant toute déduplication.
+        let consolidated=false;
+        for(const key of keys){
+          const shared=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+          if(!shared.length)continue;
+          const info=listRecipeState(itemSummary(shared[0]));
+          if(!info||info.unknown||Object.keys(info.pendingOwners).length||info.links.some(dish=>!info.needs[dish]))continue;
+          const totals=new Map(shared.flatMap(item=>parseDishNote(item.description)).map(note=>[note.name,note.total]));
+          state.items=state.items.map(item=>{
+            if(!shared.includes(item))return item;
+            let description=String(item.description||'');
+            for(const dish of info.links)description=withDishNote(description,dish,totals.get(dish),{need:info.needs[dish]});
+            if(description===String(item.description||''))return item;
+            consolidated=true;return {...item,description};
+          });
+        }
+        if(consolidated){
+          saveLocalItems(state.items);renderSelectionAndList();
+          if(!await family.pushList()||!await family.refreshList())return false;
+        }
+        const sharedExcess=recipeExcessUids(keys);
+        if(sharedExcess.size){
+          state.items=state.items.filter(item=>!sharedExcess.has(itemUid(item)));
+          saveLocalItems(state.items);
+          renderSelectionAndList();
+          if(!await family.pushList())return false;
+        }
+      }
+      return true;
+    }catch(error){console.warn('courses-app: note du plat',error);return false}
   }
-  if(!state.entity||!socketReady())return false;
+  if(!state.entity||!socketReady()||state.loading||state.error)return false;
+  const entity=state.entity;
   let changed=false;
   try{
     for(const item of state.items.filter(concerned)){
+      if(state.locked||state.entity!==entity||state.demo)return false;
+      // Une autre session doit pouvoir terminer sa propre contribution avant
+      // que nous réécrivions la description complète de son article.
+      if(!restoreOnly&&dishNoteOwner(item.description)&&dishNoteOwner(item.description)!==name&&!parseDishNote(item.description).length)continue;
       const uid=itemUid(item);
       if(!uid)continue;
       const description=noteFor(item);
       if(description===String(item.description||''))continue;
       await todoService('update_item',{item:uid,description});
       changed=true;
+    }
+    if(!restoreOnly){
+      await refreshItems();
+      if(state.locked||state.entity!==entity||state.demo)return false;
+      // Réunir les contributions attestées avant de retirer un conditionnement
+      // excédentaire. Ne jamais consolider une écriture encore partielle ou ambiguë.
+      for(const key of keys){
+        const items=state.items.filter(item=>isPendingItem(item)&&norm(itemSummary(item))===key);
+        if(!items.length)continue;
+        const info=listRecipeState(itemSummary(items[0]));
+        if(!info||info.unknown||Object.keys(info.pendingOwners).length||info.links.some(dish=>!info.needs[dish]))continue;
+        const totals=new Map(items.flatMap(item=>parseDishNote(item.description)).map(note=>[note.name,note.total]));
+        for(const item of items){
+          let description=String(item.description||'');
+          for(const dish of info.links)description=withDishNote(description,dish,totals.get(dish),{need:info.needs[dish]});
+          if(description===String(item.description||''))continue;
+          if(state.locked||state.entity!==entity||state.demo)return false;
+          await todoService('update_item',{item:itemUid(item),description});
+          changed=true;
+        }
+      }
+      await refreshItems();
+      if(state.locked||state.entity!==entity||state.demo)return false;
+      for(const uid of recipeExcessUids(keys)){
+        await completeTodoItem(uid);
+        changed=true;
+      }
     }
     return true;
   }catch(error){
@@ -2610,7 +2778,29 @@ async function cancelDishItems(dish){
   const result={removed:0,kept:0,failed:0};
   if(!name||state.locked)return {...result,failed:1};
   const concerned=item=>isPendingItem(item)&&parseDishNote(item?.description).some(entry=>entry.name===name);
-  const removable=item=>dishNoteOwner(item.description)===name&&parseDishNote(item.description).every(entry=>entry.name===name);
+  const excess=new Set();
+  const api=typeof window!=='undefined'?window.COURSES_QUANTITIES:null;
+  if(api?.getPurchaseQuantity&&typeof norm==='function'){
+    const groups=new Map();
+    state.items.filter(concerned).forEach(item=>{
+      const key=norm(itemSummary(item));
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    });
+    groups.forEach(items=>{
+      const info=listRecipeState(itemSummary(items[0]));
+      if(!info||info.unknown)return;
+      const remaining=info.links.filter(dish=>dish!==name);
+      if(!remaining.length||remaining.some(dish=>!info.needs[dish]||info.needs[dish][1]!==api.getRecipeUnit(itemSummary(items[0]))))return;
+      const need=remaining.reduce((total,dish)=>total+info.needs[dish][0],0);
+      const target=api.getPurchaseQuantity(itemSummary(items[0]),need);
+      const candidates=items.filter(item=>dishNoteOwner(item.description));
+      const extra=Math.max(0,info.owned-target);
+      candidates.sort((a,b)=>Number(dishNoteOwner(b.description)===name)-Number(dishNoteOwner(a.description)===name));
+      candidates.slice(0,extra).forEach(item=>excess.add(itemUid(item)));
+    });
+  }
+  const removable=item=>excess.has(itemUid(item))||(dishNoteOwner(item.description)===name&&parseDishNote(item.description).every(entry=>entry.name===name));
   if(state.demo){
     const items=[];
     (loadJson(DEMO_KEY,[])||[]).forEach(item=>{
@@ -2647,7 +2837,7 @@ async function cancelDishItems(dish){
   }
   return result;
 }
-window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems});
+window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState});
 async function incrementProduct(name,{deferRefresh=false}={}){
   const item=String(name||'').trim();
   if(!item)return;
@@ -2682,20 +2872,20 @@ async function decrementProduct(name,{deferRefresh=false}={}){
   }
 }
 
-async function addItem(name,{deferRefresh=false}={}){
+async function addItem(name,{deferRefresh=false,source='manual',description=''}={}){
   const item=String(name||'').trim();
   if(!item)return;
   window.CoursesHaptics?.play('add');
   if(state.demo){
     const items=loadJson(DEMO_KEY,[])||[];
-    items.push({uid:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2),summary:item,status:'needs_action'});
-    saveLocalItems(items);state.items=items;recordUsage(item);
+    items.push({uid:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2),summary:item,status:'needs_action',...(description?{description}:{})});
+    saveLocalItems(items);state.items=items;if(source==='manual')recordUsage(item);
     toast(item+' ajouté');renderSelectionAndList();return true;
   }
   if(!state.entity)return;
   const queueLocal=async()=>{
-    await queueOfflineAdd(item);
-    recordUsage(item);toast(item+' ajouté');
+    await (description?queueOfflineAdd(item,description):queueOfflineAdd(item));
+    if(source==='manual')recordUsage(item);toast(item+' ajouté');
     if(deferRefresh)syncProductSelection();
     else renderSelectionAndList();
     return true;
@@ -2709,10 +2899,10 @@ async function addItem(name,{deferRefresh=false}={}){
     }
   }
   try{
-    await todoService('add_item',{item});
-    recordUsage(item);toast(item+' ajouté');
+    await todoService('add_item',description?{item,description}:{item});
+    if(source==='manual')recordUsage(item);toast(item+' ajouté');
     if(deferRefresh){
-      state.items=[...state.items,{uid:'',summary:item,status:'needs_action'}];
+      state.items=[...state.items,description?{uid:'',summary:item,status:'needs_action',description}:{uid:'',summary:item,status:'needs_action'}];
       await persistOfflineState();
       return true;
     }
@@ -2744,8 +2934,9 @@ async function removeOneItem(name,groupHint=null,{deferRefresh=false}={}){
       let removeIndex=-1;
       for(let i=items.length-1;i>=0;i--){
         const entry=items[i];
-        if(!isPendingItem(entry))continue;
-        if(norm(itemSummary(entry))===key){removeIndex=i;break}
+        if(!isPendingItem(entry)||norm(itemSummary(entry))!==key)continue;
+        if(removeIndex<0)removeIndex=i;
+        if(!dishNoteOwner(entry.description)){removeIndex=i;break}
       }
       if(removeIndex<0)return;
       items.splice(removeIndex,1);
@@ -2763,7 +2954,8 @@ async function removeOneItem(name,groupHint=null,{deferRefresh=false}={}){
       group=activeGroups().find(entry=>norm(entry.summary)===key);
       if(!group||group.count<1)return;
     }
-    const uid=group.uids.filter(Boolean).at(-1);
+    const manual=state.items.filter(entry=>isPendingItem(entry)&&norm(itemSummary(entry))===key&&!dishNoteOwner(entry.description)).map(itemUid).filter(Boolean).at(-1);
+    const uid=manual||group.uids.filter(Boolean).at(-1);
     await completeTodoItem(uid);
     toast(item+' -1');
     if(deferRefresh){
@@ -3218,6 +3410,7 @@ function sanitizeOfflinePending(actions){
         entity,
         name,
         target:Math.max(1,Math.min(100,Number(action.target)||1)),
+        ...(typeof action.description==='string'&&action.description.length<=2000?{description:action.description}:{}),
         createdAt:Number(action.createdAt)||Date.now()
       };
     }
@@ -3281,7 +3474,7 @@ function isTransientHaError(error){
   const message=String(error?.message||'').toLowerCase();
   return navigator.onLine===false||!socketReady()||/connexion|websocket|ne répond pas|momentanément|inaccessible|interrompue|distante impossible/.test(message);
 }
-async function queueOfflineAdd(name){
+async function queueOfflineAdd(name,description=''){
   const item=String(name||'').trim();
   if(!item||!state.entity)throw new Error('Liste Home Assistant indisponible');
   const action={
@@ -3290,9 +3483,10 @@ async function queueOfflineAdd(name){
     entity:state.entity,
     name:item.slice(0,80),
     target:Math.max(1,Math.min(100,productQuantity(item)+1)),
+    ...(description?{description:String(description).slice(0,2000)}:{}),
     createdAt:Date.now()
   };
-  const placeholder={uid:'',summary:item,status:'needs_action',offlineActionId:action.id};
+  const placeholder={uid:'',summary:item,status:'needs_action',offlineActionId:action.id,...(action.description?{description:action.description}:{})};
   state.offlinePending.push(action);
   state.items=[...state.items,placeholder];
   const saved=await persistOfflineState();
@@ -3378,7 +3572,7 @@ async function syncOfflinePending(){
       if(action.type==='add'){
         const key=norm(action.name),current=remoteCounts.get(key)||0;
         if(current<action.target){
-          await todoService('add_item',{item:action.name});
+          await todoService('add_item',action.description?{item:action.name,description:action.description}:{item:action.name});
           remoteCounts.set(key,current+1);
         }
         state.items=state.items.filter(entry=>entry.offlineActionId!==action.id);

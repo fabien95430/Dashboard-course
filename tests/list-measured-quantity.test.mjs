@@ -3,8 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-// Ma liste : le poids (100 g par occurrence) ne s'affiche que pour une quantité venue d'un plat,
-// et jamais pour un fruit compté à la pièce (Bananes, Pommes…).
+// Ma liste : les quantités de recette sont exactes, indépendamment du nombre d'occurrences.
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 function el(extra={}){
@@ -52,13 +51,13 @@ test('un produit au poids ajouté sans plat garde son compteur, sans « 100 g »
 });
 
 test('une banane ajoutée seule ne devient jamais « 100 pièces »',()=>{
-  const {bananes,measured}=load({'Salade de fruits':{Bananes:1}});
+  const {bananes,measured}=load();
   assert.equal(measured(bananes),'');
   assert.equal(bananes.qty.classes.has('is-measured-count'),false);
 });
 
 test('une quantité venue d’un plat garde son poids',()=>{
   const {carottes,measured}=load({'Velouté carottes':{Carottes:250}});
-  assert.equal(measured(carottes),'300 g');
+  assert.equal(measured(carottes),'250 g');
   assert.equal(carottes.qty.classes.has('is-measured-count'),true);
 });

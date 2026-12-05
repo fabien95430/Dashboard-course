@@ -12,8 +12,8 @@ const start=app.indexOf('const DISH_NOTE_LINE=');
 const end=app.indexOf('// Ajoute la note du plat',start);
 assert.ok(start>=0&&end>start,'notes de plats introuvables dans app.js');
 function notes(items){
-  const context={state:{items},isPendingItem:item=>String(item?.status||'needs_action')!=='completed',itemSummary:item=>String(item?.summary||'').trim(),result:null,input:null};
-  vm.runInNewContext(app.slice(start,end)+'\nthis.parseDishNote=parseDishNote;this.withDishNote=withDishNote;this.withoutDishNote=withoutDishNote;this.dishNoteOwner=dishNoteOwner;this.listDishNotes=listDishNotes;',context);
+  const context={state:{items},norm,itemUid:item=>String(item?.uid||''),isPendingItem:item=>String(item?.status||'needs_action')!=='completed',itemSummary:item=>String(item?.summary||'').trim(),result:null,input:null};
+  vm.runInNewContext(app.slice(start,end)+'\nthis.parseDishNote=parseDishNote;this.withDishNote=withDishNote;this.withoutDishNote=withoutDishNote;this.dishNoteOwner=dishNoteOwner;this.listDishNotes=listDishNotes;this.listRecipeState=listRecipeState;this.recipeExcessUids=recipeExcessUids;',context);
   return context;
 }
 
@@ -50,10 +50,10 @@ test('le marqueur lit la liste partagée : un ingrédient acheté rend le plat p
 });
 
 test('app.js écrit la note dans Home Assistant et le marqueur ne garde plus les plats seulement en local',()=>{
-  assert.match(app,/window\.COURSES_LIST=Object\.freeze\(\{getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems\}\)/);
+  assert.match(app,/window\.COURSES_LIST=Object\.freeze\(\{getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState\}\)/);
   assert.match(app,/await todoService\('update_item',\{item:uid,description\}\)/);
   assert.match(marker,/window\.COURSES_LIST\?\.dishNotes\?\.\(\)/);
-  assert.match(marker,/await tagDish\(dish,entry\.ingredients,\{before:entry\.before\|\|null\}\)/);
+  assert.match(marker,/await tagDish\(dish,entry\.ingredients,entry\.needs\?\{needs:entry\.needs\}:\{before:entry\.before\|\|null\}\)/);
   assert.match(marker,/function reconcileList\(\)\{\s*rebuildEntries\(\);/);
 });
 
@@ -100,4 +100,94 @@ test('le ✓ d un plat ajouté demande une annulation confirmée',()=>{
   assert.match(marker,/document\.addEventListener\('courses:dish-cancel-requested',requestCancelDish\)/);
   assert.match(index,/<dialog id="dishCancelDialog"/);
   assert.match(marker,/window\.COURSES_LIST\.cancelDish\(dish\)/);
+});
+
+test('les besoins partagés conservent les notes libres, dédupliquent les occurrences et distinguent les achats manuels',()=>{
+  const {withDishNote}=notes([]);
+  const dish=withDishNote('Bio','Curry',2,{owner:true,need:[300,'g']});
+  const manual=withDishNote('','Curry',2,{manual:true,need:[300,'g']});
+  assert.match(dish,/Bio/);
+  const {listRecipeState,withoutDishNote}=notes([
+    {uid:'1',summary:'Carottes',description:dish},
+    {uid:'2',summary:'Carottes',description:dish},
+    {uid:'3',summary:'Carottes',description:manual},
+    {uid:'4',summary:'Carottes',status:'completed',description:dish}
+  ]);
+  const info=plain(listRecipeState('Carottes'));
+  assert.equal(info.manual,1);assert.equal(info.owned,2);
+  assert.deepEqual(info.needs,{Curry:[300,'g']});
+  assert.doesNotMatch(withoutDishNote(dish,'Curry'),/Besoins recettes/);
+});
+test('une divergence entre appareils ou une ancienne origine non attestée ne fabrique pas un poids',()=>{
+  const {withDishNote}=notes([]);
+  const {listRecipeState}=notes([
+    {uid:'1',summary:'Carottes',description:withDishNote('','Curry',2,{owner:true,need:[300,'g']})},
+    {uid:'2',summary:'Carottes',description:withDishNote('','Curry',2,{owner:true,need:[400,'g']})},
+    {uid:'3',summary:'Poires',description:'Plat : Salade (2)'}
+  ]);
+  assert.equal(listRecipeState('Carottes').needs.Curry,null);
+  assert.equal(listRecipeState('Poires').unknown,1);
+});
+
+test('la reprise historique conserve tous les identifiants, les notes et les articles manuels et est idempotente',async()=>{
+  const begin=app.indexOf('async function tagDishItems(');
+  const end=app.indexOf('// Annule un plat',begin);
+  const items=[
+    {uid:'1',summary:'Carottes',status:'needs_action',description:'Bio\nPlat : Curry (3)\nAjouté pour : Curry'},
+    {uid:'2',summary:'Carottes',status:'needs_action',description:'Plat : Curry (3)'},
+    {uid:'3',summary:'Pain',status:'needs_action',description:'Note libre'}
+  ];
+  let saved=items,writes=0;
+  const context={state:{items,demo:true,locked:false,loading:false,error:''},norm,DEMO_KEY:'demo',
+    loadJson:()=>saved,saveLocalItems:value=>{writes++;saved=value},renderSelectionAndList(){},
+    isPendingItem:item=>item.status!=='completed',itemSummary:item=>item.summary,itemUid:item=>item.uid,console};
+  vm.runInNewContext(app.slice(start,end)+';this.tag=tagDishItems;this.recipeState=listRecipeState;',context);
+  assert.equal(await context.tag('Curry',['Carottes'],{needs:{Carottes:[300,'g']},restoreOnly:true}),true);
+  assert.deepEqual(Array.from(saved,item=>item.uid),['1','2','3']);
+  assert.match(saved[0].description,/Bio/);
+  assert.match(saved[0].description,/Plat : Curry \(3\)/);
+  assert.equal(saved[2].description,'Note libre');
+  assert.deepEqual(plain(context.recipeState('Carottes').needs),{Curry:[300,'g']});
+  assert.equal(context.recipeState('Carottes').manual,1);
+  assert.equal(await context.tag('Curry',['Carottes'],{needs:{Carottes:[500,'g']},restoreOnly:true}),true);
+  assert.equal(writes,1);
+  assert.deepEqual(plain(context.recipeState('Carottes').needs),{Curry:[300,'g']});
+});
+
+test('une unité de recette non confirmée n est pas une recette validée',()=>{
+  const {listRecipeState,listDishNotes}=notes([{uid:'1',summary:'Carottes',description:'Ajouté pour : Curry'}]);
+  const info=listRecipeState('Carottes');
+  assert.equal(info.owned,1);
+  assert.deepEqual(plain(info.pendingOwners),{Curry:1});
+  assert.deepEqual(plain(listDishNotes()),[]);
+});
+
+test('réduire les portions retire les seules unités de recette excédentaires, dans un ordre stable',()=>{
+  const {withDishNote}=notes([]);
+  const description=withDishNote('','A',1,{owner:true,need:[200,'g']});
+  const items=[{uid:'z',summary:'Sauce tomate',description},{uid:'a',summary:'Sauce tomate',description},
+    {uid:'manuel',summary:'Sauce tomate',description:'Note libre'},
+    {uid:'acheté',summary:'Sauce tomate',status:'completed',description}];
+  for(const order of [items,[...items].reverse()]){
+    const c=notes(order);c.window={COURSES_QUANTITIES:{getPurchaseQuantity:(name,need)=>Math.ceil(need/400),getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],['z']);
+  }
+});
+
+test('le recalcul ne retire rien en présence de besoins contradictoires ou d une écriture partielle',()=>{
+  const {withDishNote}=notes([]);
+  for(const description of [withDishNote('','A',1,{owner:true,need:[500,'g']}),'Ajouté pour : B','Plat : Héritage (1)']){
+    const c=notes([{uid:'a',summary:'Sauce tomate',description:withDishNote('','A',1,{owner:true,need:[200,'g']})},{uid:'b',summary:'Sauce tomate',description}]);
+    c.window={COURSES_QUANTITIES:{getPurchaseQuantity:()=>1,getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],[]);
+  }
+});
+
+test('le recalcul conserve une contribution unique et les notes libres des occurrences excédentaires',()=>{
+  const {withDishNote}=notes([]);
+  for(const description of [withDishNote('','B',1,{owner:true,need:[80,'g']}),withDishNote('Note à préserver','A',1,{owner:true,need:[200,'g']})]){
+    const c=notes([{uid:'a',summary:'Sauce tomate',description:withDishNote('','A',1,{owner:true,need:[200,'g']})},{uid:'z',summary:'Sauce tomate',description}]);
+    c.window={COURSES_QUANTITIES:{getPurchaseQuantity:()=>1,getRecipeUnit:()=> 'g'}};
+    assert.deepEqual([...c.recipeExcessUids(new Set([norm('Sauce tomate')]))],[]);
+  }
 });

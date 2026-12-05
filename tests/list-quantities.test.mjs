@@ -124,8 +124,8 @@ test('les rafales multi-produits diffèrent les refresh intermédiaires et garde
   assert.match(queue,/decrementProduct\(task\.name,\{deferRefresh:true\}\)/);
   assert.match(queue,/if\(!catalogQuantityQueue\.size&&!state\.locked\)scheduleListRefresh\(\)/);
   assert.match(schedule,/if\(catalogQuantityQueue\.size\)/);
-  assert.match(ops,/async function addItem\(name,\{deferRefresh=false\}=\{\}\)/);
-  assert.match(ops,/state\.items=\[\.\.\.state\.items,\{uid:'',summary:item,status:'needs_action'\}\]/);
+  assert.match(ops,/async function addItem\(name,\{deferRefresh=false,source='manual',description=''\}=\{\}\)/);
+  assert.match(ops,/state\.items=\[\.\.\.state\.items,description\?\{uid:'',summary:item,status:'needs_action',description\}:\{uid:'',summary:item,status:'needs_action'\}\]/);
   assert.match(ops,/if\(deferRefresh&&group\.uids\.filter\(Boolean\)\.length<group\.count\)/);
 });
 
