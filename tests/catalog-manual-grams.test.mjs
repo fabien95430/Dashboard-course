@@ -201,8 +201,19 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/function keepProductEditorAboveKeyboard\(\)/);
   assert.match(app,/viewport\.offsetTop\+viewport\.height/);
   // Seule la grille défile : focus sans glissement iOS de toute la page, glissement éventuel annulé.
-  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);/);
-  assert.match(app,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const viewport=window\.visualViewport;/);
+  // Un seul toucher ouvre le clavier : focus sans défilement, toucher natif conservé (pas de preventDefault).
+  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',\(\)=>\{\s*if\(document\.activeElement!==input\)input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:true\}\);/);
+  assert.match(app,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
+  assert.match(app,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const overflow=/);
+  // Carte toujours remontée : seconde mesure clavier ouvert, place ajoutée aux dernières rangées, repli si la zone ne rétrécit pas.
+  assert.match(app,/session\.settleTimer=setTimeout\(\(\)=>alignProductEditorAboveKeyboard\(session,true\),480\);/);
+  assert.match(app,/scroller\.style\.setProperty\('padding-bottom',/);
+  assert.match(app,/session\.paddedScroller\?\.style\.removeProperty\('padding-bottom'\);/);
+  assert.match(app,/height\*PRODUCT_EDITOR_KEYBOARD_RATIO/);
+  // ✓ du clavier iOS : la sortie du champ valide, sauf juste après un toucher dans le sélecteur.
+  assert.match(app,/input\.addEventListener\('blur',\(\)=>setTimeout\(\(\)=>\{[\s\S]*?PRODUCT_EDITOR_BLUR_GRACE_MS[\s\S]*?closeProductQuantityEditor\(\{commit:true\}\);/);
+  // Validation : le sélecteur s'efface en douceur, sauf si le téléphone réduit les animations.
+  assert.match(app,/session\.editor\.classList\.add\('is-closing'\);[\s\S]*?setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
   // Badge C : poids sur deux lignes dans le rond.
   assert.match(app,/<span class="badge-amount">/);
   const css=read('css/styles.css');
@@ -215,5 +226,12 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // Effet 5B, coupé si le téléphone réduit les animations.
   assert.match(css,/@keyframes productEditorSpark/);
   assert.match(css,/@keyframes productEditorPop/);
+  // Fermeture : effet 5B à l'envers.
+  assert.match(css,/\.product-quantity-editor\.is-closing\{[^}]*animation:productEditorOut /);
+  assert.match(css,/@keyframes productEditorPopOut/);
+  // Option A : le contenu de la carte revient avec le rebond de l'ouverture.
+  assert.match(css,/\.product\.is-returning>\.badge\{animation:productEditorPop/);
+  assert.match(app,/session\.card\.classList\.add\('is-returning'\);/);
+  assert.match(css,/\.is-closing \.product-quantity-sparks\{display:none\}/);
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\s*\.product-quantity-editor,/);
 });
