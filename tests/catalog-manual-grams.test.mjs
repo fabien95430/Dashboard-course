@@ -202,7 +202,10 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/viewport\.offsetTop\+viewport\.height/);
   // Seule la grille défile : focus sans glissement iOS de toute la page, glissement éventuel annulé.
   // Un seul toucher ouvre le clavier : focus sans défilement, toucher natif conservé (pas de preventDefault).
-  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',\(\)=>\{\s*if\(document\.activeElement!==input\)input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:true\}\);/);
+  // Sans glissement de page (v935, retenu en v943) : toucher natif annulé, focus sans défilement.
+  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:false\}\);/);
+  // Un seul toucher : aucune sélection iOS laissée par l'appui long.
+  assert.match(app,/window\.getSelection\?\.\(\)\?\.removeAllRanges\(\)/);
   assert.match(app,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
   // Ouverture fluide : la page est maintenue à l'origine image par image pendant l'animation du clavier.
   assert.match(app,/function holdProductPageDuringKeyboard\(session\)/);
@@ -222,6 +225,8 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/<span class="badge-amount">/);
   const css=read('css/styles.css');
   assert.match(css,/\.product-quantity-editor\{/);
+  assert.match(css,/\.product,\s*\.product \.badge\{[^}]*-webkit-user-select:none;/);
+  assert.match(css,/\.product-quantity-editor input\{-webkit-user-select:text;user-select:text\}/);
   // Un seul contour : la bordure de la carte, pas de second trait intérieur dans le sélecteur.
   assert.match(css,/\.product\.is-editing-quantity\{[^}]*border:2px solid #2c563c;/);
   assert.doesNotMatch(css,/\.product-quantity-editor\{[^}]*inset 0 0 0/);

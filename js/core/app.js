@@ -1023,6 +1023,9 @@ function productEditorSparks(){
 function openProductQuantityEditor(card,name){
   if(state.locked||!card.isConnected||manualEntryUnit(name)!=='g')return;
   closeProductQuantityEditor({commit:true});
+  // L'appui long a pu laisser une sélection de texte iOS : le premier toucher du chiffre ne servait
+  // alors qu'à l'effacer et il fallait toucher deux fois pour ouvrir le clavier.
+  try{window.getSelection?.()?.removeAllRanges()}catch{}
   const grams=manualGramsState(name).grams;
   const count=catalogQuantityForDisplay(name);
   const reference=manualStartGrams(name);
@@ -1061,12 +1064,14 @@ function openProductQuantityEditor(card,name){
     session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
     render();
   });
-  // Toucher du chiffre : focus sans défilement automatique, avant le toucher natif. Le toucher natif
-  // n'est pas annulé : il ouvre le clavier dès le premier toucher (l'annuler demandait un second toucher).
-  // Si iOS fait malgré tout glisser la page, alignProductEditorAboveKeyboard la remet en place.
-  editor.querySelector('.product-quantity-value').addEventListener('touchend',()=>{
-    if(document.activeElement!==input)input.focus({preventScroll:true});
-  },{passive:true});
+  // Toucher du chiffre : focus sans défilement automatique (méthode validée en v935, comme l'écran de
+  // connexion). Le toucher natif est annulé : iOS ne fait plus glisser la page à l'ouverture du clavier
+  // (à-coup visible en v942), seule la grille défile ensuite.
+  editor.querySelector('.product-quantity-value').addEventListener('touchend',event=>{
+    if(document.activeElement===input||!event.cancelable)return;
+    event.preventDefault();
+    input.focus({preventScroll:true});
+  },{passive:false});
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
