@@ -882,6 +882,8 @@ html #products .product.is-deferred{display:none!important}
   -webkit-backdrop-filter:blur(18px) saturate(1.05);backdrop-filter:blur(18px) saturate(1.05);
 }
 .whats-new-dialog[open]{display:grid}
+/* Contrôle de version en cours : le flou seul, la carte attend. */
+.whats-new-dialog.is-waiting .whats-new-card{display:none}
 .whats-new-dialog::backdrop{background:transparent}
 .whats-new-card{
   position:relative;width:min(100%,318px);box-sizing:border-box;padding:30px 26px 16px;border-radius:32px;text-align:center;

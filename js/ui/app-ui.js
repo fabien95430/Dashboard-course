@@ -370,7 +370,10 @@ function syncListConfirmation(event){
      jamais par-dessus le verrouillage ni par-dessus une autre fenêtre ouverte.
    - « C'est noté » mémorise la version sur cet appareil ; un verrouillage pendant l'affichage la ferme
      sans la valider, elle revient à l'ouverture suivante.
-   - Installation neuve : rien n'est affiché, la version courante est considérée comme vue. */
+   - Installation neuve : rien n'est affiché, la version courante est considérée comme vue.
+   - Une seule carte regroupe toutes les versions non vues : si une version plus récente est déjà
+     installée ou en cours d'installation (COURSES_APP_UPDATE), cette page ne présente rien et la
+     suivante montrera tout d'un coup. */
 const WHATS_NEW=Object.freeze({
   931:Object.freeze([
     'Appui long sur + pour choisir le poids exact',
@@ -408,6 +411,17 @@ function pendingWhatsNew(seen,current,notes=WHATS_NEW){
 }
 let whatsNewQueued=0;
 let whatsNewWaiting=null;
+let whatsNewSession=0;
+// Attente maximale du contrôle de version encore en cours. Au-delà, une installation est sans doute
+// en cours : la carte est remise à l'ouverture suivante plutôt que présentée deux fois.
+const WHATS_NEW_UPDATE_WAIT_MS=1500;
+function newerVersionReady(){
+  const api=window.COURSES_APP_UPDATE;
+  if(!api?.newerVersionReady)return Promise.resolve(false);
+  let timer=0;
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(true),WHATS_NEW_UPDATE_WAIT_MS)});
+  return Promise.race([Promise.resolve(api.newerVersionReady()).catch(()=>false),timeout]).finally(()=>clearTimeout(timer));
+}
 function whatsNewDialog(){return document.getElementById('whatsNewDialog')}
 function appUnlocked(){
   return !document.getElementById('app')?.classList.contains('is-locked')
@@ -442,8 +456,17 @@ function showWhatsNew(){
   document.getElementById('whatsNewVersion').textContent=shortVersionLabel(APP_VERSION);
   dialog.dataset.version=String(current);
   dialog.classList.remove('is-closing');
+  // Le flou couvre Ma liste tout de suite ; la carte n'apparaît qu'une fois sûr qu'aucune version
+  // plus récente n'attend (sinon deux cartes se suivraient). Sans contrôle en cours : même image.
+  dialog.classList.add('is-waiting');
+  const session=++whatsNewSession;
   dialog.showModal();
   document.getElementById('whatsNewOk')?.blur();
+  newerVersionReady().then(newer=>{
+    if(session!==whatsNewSession||!dialog.open)return;
+    if(newer){dismissWhatsNew();return}
+    dialog.classList.remove('is-waiting');
+  });
 }
 // Ouverture dans la même image que la fermeture de l'écran de connexion : la carte apparaît avant
 // Ma liste. La micro-tâche laisse d'abord s'ouvrir une fenêtre demandée dans le même geste
@@ -456,10 +479,21 @@ function scheduleWhatsNew(){
 function closeWhatsNew(validated){
   const dialog=whatsNewDialog();
   if(!dialog?.open)return;
-  if(!validated){dialog.classList.remove('is-closing');dialog.close();return}
+  whatsNewSession++;
+  if(!validated){dialog.classList.remove('is-closing','is-waiting');dialog.close();return}
   rememberWhatsNewSeen(Number(dialog.dataset.version)||appVersionNumber());
   window.CoursesHaptics?.play('success');
-  if(reducedMotion()){dialog.close();return}
+  fadeOutWhatsNew(dialog);
+}
+// Version plus récente déjà prête : le flou se dissipe sans rien valider ; la prochaine page regroupera tout.
+function dismissWhatsNew(){
+  const dialog=whatsNewDialog();
+  if(!dialog?.open)return;
+  whatsNewSession++;
+  fadeOutWhatsNew(dialog);
+}
+function fadeOutWhatsNew(dialog){
+  if(reducedMotion()){dialog.classList.remove('is-waiting');dialog.close();return}
   // Sortie : la carte se pose en s'effaçant pendant que le flou se dissipe ; fermeture à la fin du voile.
   dialog.classList.add('is-closing');
   let fallback=0;
@@ -468,7 +502,7 @@ function closeWhatsNew(validated){
     dialog.removeEventListener('animationend',finish);
     clearTimeout(fallback);
     if(!dialog.classList.contains('is-closing'))return;
-    dialog.classList.remove('is-closing');
+    dialog.classList.remove('is-closing','is-waiting');
     if(dialog.open)dialog.close();
   };
   dialog.addEventListener('animationend',finish);

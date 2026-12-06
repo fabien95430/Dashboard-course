@@ -3313,6 +3313,12 @@ async function cancelDishItems(dish){
   return result;
 }
 window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState,setManualGrams});
+/* État des mises à jour pour la carte Nouveautés (js/ui/app-ui.js) : true si une version plus
+   récente est installée ou en passe de l'être, pour ne présenter qu'une seule carte regroupée. */
+Object.defineProperty(window,'COURSES_APP_UPDATE',{value:Object.freeze({
+  newerVersionReady:()=>appUpdateCheck||Promise.resolve(appUpdateReady)
+}),configurable:false,enumerable:false,writable:false});
+
 async function incrementProduct(name,{deferRefresh=false}={}){
   const item=String(name||'').trim();
   if(!item)return;
@@ -4363,6 +4369,7 @@ async function checkForUpdateBeforeUnlock(){
       return false;
     }
   })();
+  trackAppUpdate(install);
   const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),UNLOCK_UPDATE_TIMEOUT_MS)});
   const check=Promise.race([install,timeout]).then(ready=>{
     clearTimeout(timer);
@@ -4384,11 +4391,23 @@ async function checkForUpdateBeforeUnlock(){
    retour sur l'appli, puis l'appli redémarre dessus au retour suivant, seulement si rien n'est en
    cours (popup ouverte, saisie). Un seul rechargement par version : jamais de boucle. */
 const FAMILY_UPDATE_RELOAD_KEY='courses-family-update-reloaded-from';
+// Contrôle de version encore en cours (déverrouillage au-delà du délai, ou compte famille) : la carte
+// Nouveautés l'attend pour ne pas présenter une version sur le point d'être remplacée.
+let appUpdateCheck=null,appUpdateReady=false;
+function trackAppUpdate(promise){
+  const tracked=Promise.resolve(promise)
+    .then(ready=>{if(ready)appUpdateReady=true;return !!ready},()=>false)
+    .finally(()=>{if(appUpdateCheck===tracked)appUpdateCheck=null});
+  appUpdateCheck=tracked;
+  return tracked;
+}
 let familyUpdateReady=false,familyUpdateCheck=null;
 function prepareFamilyUpdate(){
   if(!state.family||familyUpdateReady||familyUpdateCheck)return familyUpdateCheck;
-  familyUpdateCheck=latestAppVersionStatus()
-    .then(status=>{familyUpdateReady=status==='ready'})
+  const status=latestAppVersionStatus();
+  trackAppUpdate(status.then(value=>value==='ready'));
+  familyUpdateCheck=status
+    .then(value=>{familyUpdateReady=value==='ready'})
     .catch(error=>console.warn('courses-app: mise à jour famille',error))
     .finally(()=>{familyUpdateCheck=null});
   return familyUpdateCheck;

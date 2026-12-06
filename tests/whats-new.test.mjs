@@ -90,3 +90,41 @@ test('la sortie est un seul mouvement : carte posée et effacée pendant que le 
   assert.match(styles,/\.whats-new-dialog\.is-closing\{animation:whatsNewVeilOut \.5s[^}]*\}/);
   assert.match(styles,/@keyframes whatsNewCardOut\{from\{opacity:1;transform:none;filter:blur\(0\)\}to\{opacity:0;transform:scale\(\.94\);filter:blur\(3px\)\}\}/);
 });
+
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
+
+test('une seule carte : rien n’est présenté si une version plus récente est prête ou en cours d’installation',async()=>{
+  const show=extract('showWhatsNew');
+  assert.match(show,/dialog\.classList\.add\('is-waiting'\);[\s\S]*?dialog\.showModal\(\);[\s\S]*?newerVersionReady\(\)\.then\(newer=>\{\s*if\(session!==whatsNewSession\|\|!dialog\.open\)return;\s*if\(newer\)\{dismissWhatsNew\(\);return\}\s*dialog\.classList\.remove\('is-waiting'\);/);
+  assert.doesNotMatch(extract('dismissWhatsNew'),/rememberWhatsNewSeen/,'une carte écartée ne marque rien comme vu');
+  assert.match(styles,/\.whats-new-dialog\.is-waiting \.whats-new-card\{display:none\}/);
+  // Délai dépassé : installation sans doute en cours, la carte attend l'ouverture suivante.
+  const wait=extract('newerVersionReady');
+  assert.match(wait,/setTimeout\(\(\)=>resolve\(true\),WHATS_NEW_UPDATE_WAIT_MS\)/);
+  const cases=[[undefined,false,false],[{newerVersionReady:()=>Promise.resolve(true)},true,false],[{newerVersionReady:()=>Promise.resolve(false)},false,false],[{newerVersionReady:()=>new Promise(()=>{})},true,true]];
+  for(const [api,expected,expire] of cases){
+    const timers=[];
+    const fn=vm.runInNewContext('const WHATS_NEW_UPDATE_WAIT_MS=1500;'+wait+';newerVersionReady',{window:{COURSES_APP_UPDATE:api},Promise,setTimeout:f=>{timers.push(f);return 1},clearTimeout:()=>{}});
+    const result=fn();
+    if(expire)timers.forEach(f=>f());
+    assert.equal(await result,expected);
+  }
+});
+
+test('app.js suit les contrôles de version du déverrouillage et des comptes famille',async()=>{
+  assert.match(app,/const install=\(async\(\)=>\{[\s\S]*?\}\)\(\);\s*trackAppUpdate\(install\);/);
+  assert.match(app,/const status=latestAppVersionStatus\(\);\s*trackAppUpdate\(status\.then\(value=>value==='ready'\)\);/);
+  assert.match(app,/Object\.defineProperty\(window,'COURSES_APP_UPDATE',\{value:Object\.freeze\(\{\s*newerVersionReady:\(\)=>appUpdateCheck\|\|Promise\.resolve\(appUpdateReady\)/);
+  const start=app.indexOf('let appUpdateCheck=null');
+  const end=app.indexOf('\n}\n',app.indexOf('function trackAppUpdate('))+2;
+  const ctx={Promise};
+  vm.runInNewContext(app.slice(start,end)+';this.track=trackAppUpdate;this.state=()=>({appUpdateCheck,appUpdateReady})',ctx);
+  const pending=ctx.track(Promise.resolve(false));
+  assert.equal(ctx.state().appUpdateCheck,pending);
+  assert.equal(await pending,false);
+  assert.equal(ctx.state().appUpdateCheck,null);
+  assert.equal(ctx.state().appUpdateReady,false);
+  assert.equal(await ctx.track(Promise.resolve(true)),true);
+  assert.equal(ctx.state().appUpdateReady,true);
+  assert.equal(await ctx.track(Promise.reject(new Error('réseau'))),false);
+});
