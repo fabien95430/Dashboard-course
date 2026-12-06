@@ -16,6 +16,7 @@ Le dépôt, branche `main`, est la source de vérité. Lire les fichiers concern
 ## Quantités de courses et origine des ajouts (règles validées)
 
 - Un ajout manuel représente une unité du produit, sans poids affiché. Le compteur d'unités reste indépendant du besoin des plats.
+- Exception validée : pour un produit affiché « Poids » et compté en grammes (et seulement pour lui), l'appui long sur + du Catalogue ouvre, dans la carte, un sélecteur − / + par 50 g qui accepte aussi un poids libre tapé au clavier (1 à 10 000 g). Ce poids est un seul article portant la ligne « Quantité manuelle v1 : 1250 g » dans sa note (liste Home Assistant ou stockage famille). Il remplace les unités manuelles de ce produit, s'affiche tel quel dans Ma liste et dans le badge rond sur deux lignes (« 1,25 » / « kg »), et s'additionne aux besoins des plats. Le tap court garde le compteur pour tous les produits ; les autres produits n'ont pas de sélecteur. Départ du sélecteur : poids déjà saisi, sinon unités ajoutées × poids de référence, sinon poids de référence (`getManualStartGrams` : poids unitaire ci-dessous, format de référence en grammes, ou format moyen sourcé ci-dessous). Le clavier s'ouvre au toucher du chiffre ; la carte remonte alors juste au-dessus du clavier si elle est en bas de l'écran. Ouverture : effet 5B (étincelles dorées depuis le +, contenu en rebond, aucune animation si le téléphone réduit les animations).
 - Un plat porte un besoin exact par ingrédient, avec son unité (g, ml ou pièce) et le nombre de portions effectif ; ne pas arrondir un ingrédient en vrac.
 - En cas de cumul manuel + recette, convertir les unités manuelles uniquement avec une référence individuelle documentée, puis additionner. Exemple : une carotte de 125 g pour l'apéritif et 300 g pour une recette donnent 425 g.
 - Cumuler les besoins exacts des différents plats avant tout arrondi. Pour un produit emballé, retenir le conditionnement courant documenté et le nombre supérieur de conditionnements ; 200 + 80 g de sauce tomate avec un pot de référence de 400 g donnent 400 g à acheter. Un produit emballé ajouté manuellement seul n'affiche aucun grammage.
@@ -66,6 +67,31 @@ Les formats ci-dessous sont des références de commerce observées, non des nor
 Poids unitaires bruts ajoutés (Université Lyon 1, tableau déjà référencé et contrôlé visuellement, p. 1 ; Diétédelices, tableau des poids bruts : https://montpellier-dieteticienne.fr/wp-content/uploads/2020/09/Les-poids-des-l%C3%A9gumes-et-des-fruits.pdf). La référence de l'ail est une tête, 80 g, pas une gousse ; raisin = grappe de 250 g. Les valeurs sont des estimations de produits naturels, pas des formats de pots. Ne pas modifier l'unité d'une recette existante pour introduire ces références.
 
 Abricots : 45 g ; Bananes : 150 g ; Citrons : 120 g ; Citron vert : 100 g ; Clémentines : 70 g ; Kiwis : 100 g ; Oranges : 200 g ; Pamplemousse : 400 g ; Pêches : 150 g ; Poires : 120 g ; Pommes : 150 g ; Concombres : 200 g ; Ail : 80 g ; Salade verte : 300 g ; Brocoli : 500 g ; Avocat : 200 g ; Betteraves : 300 g ; Butternut : 2000 g ; Endives : 150 g ; Fenouil : 250 g ; Patates douces : 250 g ; Piments : 25 g ; Potiron : 2000 g ; Radis : 15 g ; Tomate cerise : 15 g ; Choux de Bruxelles : 30 g ; Nectarines : 150 g ; Grenade : 300 g ; Fruit de la passion : 80 g ; Pastèque : 3000 g ; Raisin : 250 g.
+
+Formats moyens de départ du sélecteur de poids (`MANUAL_FORMAT_GRAMS`, formats observés en grande surface) : servent uniquement à préremplir le sélecteur du Catalogue, jamais à convertir une unité manuelle dans Ma liste.
+
+| Produit | Format | Source |
+|---|---:|---|
+| Viande hachée | 500 g | https://world.openfoodfacts.org/product/3245413750785/viande-hachee-pur-boeuf-5-mg-carrefour |
+| Poulet | 1,3 kg (poulet entier) | https://www.e.leclerc/avis/3450970163576 |
+| Bœuf | 340 g (2 pavés) | https://www.auchan.fr/paves-tournedos-de-boeuf-x2-340g/pr-790679 |
+| Veau | 260 g (2 escalopes) | https://www.auchan.fr/escalopes-de-veau-x2-260g/pr-245235 |
+| Dinde | 240 g (2 escalopes) | https://www.e.leclerc/fp/escalopes-de-dinde-sans-ogm-x-2-240-g-volandrie-3564700677520 |
+| Porc | 200 g (2 escalopes) | https://www.auchan.fr/escalope-de-porc-jambon-x2-200g/pr-24097 |
+| Agneau | 185 g (tranche de gigot) | https://www.auchan.fr/tranche-de-gigot-d-agneau-sans-os-185g/pr-219219 |
+| Crevettes | 200 g | https://world.openfoodfacts.org/product/5400101012219/crevettes-grises-decortiquees-carrefour-discount |
+| Moules | 1 kg | https://world.openfoodfacts.org/product/5400101057159/moules-de-cordes-carrefour |
+| Brie | 200 g | https://world.openfoodfacts.org/product/3560070954339/brie-31-mg-carrefour-discount |
+| Comté | 250 g | https://world.openfoodfacts.org/product/3560070930036/comte-carrefour |
+| Emmental | 250 g | https://world.openfoodfacts.org/product/3270190218869/emmental-francais-carrefour |
+| Gouda | 300 g | https://world.openfoodfacts.org/product/3560070799428/gouda-holland-carrefour |
+| Roquefort | 100 g | https://world.openfoodfacts.org/product/3560070117185/roquefort-carrefour |
+| Cerises | 500 g | https://www.auchan.fr/cerises/pr-C1350627 |
+| Haricots verts | 500 g | https://www.auchan.fr/cultivons-le-bon-haricots-verts-entiers/pr-C1814819 |
+| Petits pois | 1 kg (surgelés) | https://www.auchan.fr/auchan-petits-pois-extra-fins/pr-C1178354 |
+| Gingembre | 150 g | https://www.auchan.fr/gingembre-bio/pr-C1348893 |
+| Noix | 125 g (cerneaux) | https://world.openfoodfacts.org/product/3245390154347/cerneaux-de-noix-du-dauphine-reflets-de-france |
+| Noisettes | 125 g | https://world.openfoodfacts.org/product/3560070820238/noisette-carrefour |
 
 Cas à arbitrer avant publication : les légumes vendus à la pièce ou en botte (notamment le poireau, 150 g à l'unité mais vendu également par bottes de 1 kg), la noix vendue au poids ou en sachet de cerneaux, la viande/poisson à la coupe dont une unité manuelle ne désigne pas nécessairement une masse fixe, l'ail tête/gousse et les conserves poids net/égoutté. Ne pas inventer une référence pour ces cas. Compléter l'audit des autres produits alimentaires du catalogue et vérifier l'impact des nouveaux conditionnements sur les occurrences héritées.
 
