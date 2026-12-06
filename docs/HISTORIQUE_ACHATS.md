@@ -1,6 +1,6 @@
 # Historique intelligent des achats
 
-Ce document décrit le fonctionnement de l’historique intelligent implémenté dans `purchase-intelligence.js`.
+Ce document décrit le fonctionnement de l’historique intelligent implémenté dans `js/catalog/purchase-intelligence.js`.
 
 Le moteur ne cherche pas à maintenir un stock comptable exact. Il construit un **stock probabiliste partagé** afin d’éviter de recommander inutilement un produit récemment acheté, tout en tenant compte de sa durée probable de disponibilité, des quantités, de la taille du foyer, des habitudes observées et des plats déjà planifiés.
 
@@ -23,7 +23,7 @@ L’objectif principal est d’éviter qu’un même achat soit utilisé virtuel
 
 Le moteur n’a pas son propre catalogue.
 
-Il construit ses métadonnées depuis `window.COURSES_CATALOG`, donc depuis `catalog.js`, qui reste la source de vérité du catalogue.
+Il construit ses métadonnées depuis `window.COURSES_CATALOG`, donc depuis `js/catalog/catalog.js`, qui reste la source de vérité du catalogue.
 
 Une règle peut être définie à trois niveaux :
 
@@ -83,7 +83,7 @@ Les données sont conservées localement pour le fonctionnement hors ligne et mu
 
 Un simple clic sur la coche d’achat ne suffit pas.
 
-`app.js`, propriétaire du flux **Ma liste**, publie l’événement métier `courses:purchase-settled` uniquement lorsque l’action d’achat a dépassé la fenêtre d’annulation et qu’elle est acceptée par le flux courant. L’événement fournit directement le nom, la quantité du groupe acheté et indique si l’action a été placée dans la file hors ligne chiffrée.
+`js/core/app.js`, propriétaire du flux **Ma liste**, publie l’événement métier `courses:purchase-settled` uniquement lorsque l’action d’achat a dépassé la fenêtre d’annulation et qu’elle est acceptée par le flux courant. L’événement fournit directement le nom, la quantité du groupe acheté et indique si l’action a été placée dans la file hors ligne chiffrée.
 
 Le moteur n’interprète donc plus le texte d’un toast pour reconnaître un achat.
 
@@ -329,7 +329,7 @@ Le feedback manuel et les achats suivants servent de mécanismes de correction.
 
 Toute évolution de ce moteur doit conserver les invariants suivants :
 
-- `catalog.js` reste la source du catalogue ;
+- `js/catalog/catalog.js` reste la source du catalogue ;
 - la liste Home Assistant `Courses` reste prioritaire pour **Ma liste** ;
 - aucune synchronisation permanente par polling ;
 - aucun backend ou service externe supplémentaire pour cet historique ;
@@ -345,14 +345,14 @@ Toute évolution de ce moteur doit conserver les invariants suivants :
 
 La logique principale se trouve dans :
 
-- `purchase-intelligence.js`.
+- `js/catalog/purchase-intelligence.js`.
 
 Elle dépend du comportement existant de :
 
-- `catalog.js` pour les produits et catégories ;
-- `catalog-liquid.js` pour les quantités d’achat nécessaires aux plats ;
-- `dishes-ui.js` pour le dialogue de plat ;
-- `dish-added-marker.js` pour le comportement de protection des produits déjà dans **Ma liste** ;
-- `app.js` et Home Assistant pour le flux normal de **Ma liste**.
+- `js/catalog/catalog.js` pour les produits et catégories ;
+- `js/catalog/catalog-liquid.js` pour les quantités d’achat nécessaires aux plats ;
+- `js/catalog/dishes-ui.js` pour le dialogue de plat ;
+- `js/catalog/dish-added-marker.js` pour le comportement de protection des produits déjà dans **Ma liste** ;
+- `js/core/app.js` et Home Assistant pour le flux normal de **Ma liste**.
 
-La version et le cache de `purchase-intelligence.js` sont pilotés par les mécanismes existants de l’application.
+La version et le cache de `js/catalog/purchase-intelligence.js` sont pilotés par les mécanismes existants de l’application.

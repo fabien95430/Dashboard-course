@@ -6,22 +6,22 @@ import vm from 'node:vm';
 const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 test('le retour haptique a une seule source et remplace les appels directs à navigator.vibrate',()=>{
-  const appUi=read('app-ui.js');
+  const appUi=read('js/ui/app-ui.js');
   assert.match(appUi,/window\.CoursesHaptics\s*=\s*\{/);
-  for(const file of fs.readdirSync(new URL('../',import.meta.url)).filter(name=>name.endsWith('.js')&&name!=='app-ui.js'&&name!=='sw.js')){
+  for(const file of fs.readdirSync(new URL('../',import.meta.url)).filter(name=>name.endsWith('.js')&&name!=='js/ui/app-ui.js'&&name!=='sw.js')){
     assert.doesNotMatch(read(file),/navigator\.vibrate/,file+' ne doit plus appeler navigator.vibrate directement');
   }
 });
 
 test('les confirmations de produit, plat et réglage déclenchent le retour haptique',()=>{
-  assert.match(read('app.js'),/function toast\(message\)\{window\.CoursesHaptics\?\.forMessage\(message\)/);
-  assert.match(read('app.js'),/function setDialogFeedback\([^)]*\)\{[\s\S]*?CoursesHaptics\?\.forMessage/);
-  assert.match(read('dishes-ui.js'),/function showToast\(message\)\{[\s\S]*?CoursesHaptics\?\.forMessage\(message\)/);
-  assert.match(read('catalog-product-admin.js'),/function feedback\(message,type=''\)\{[\s\S]*?CoursesHaptics\?\.play/);
+  assert.match(read('js/core/app.js'),/function toast\(message\)\{window\.CoursesHaptics\?\.forMessage\(message\)/);
+  assert.match(read('js/core/app.js'),/function setDialogFeedback\([^)]*\)\{[\s\S]*?CoursesHaptics\?\.forMessage/);
+  assert.match(read('js/catalog/dishes-ui.js'),/function showToast\(message\)\{[\s\S]*?CoursesHaptics\?\.forMessage\(message\)/);
+  assert.match(read('js/admin/catalog-product-admin.js'),/function feedback\(message,type=''\)\{[\s\S]*?CoursesHaptics\?\.play/);
 });
 
 test('le type de retour suit le message : erreur, retrait ou succès',()=>{
-  const source=read('app-ui.js');
+  const source=read('js/ui/app-ui.js');
   const start=source.indexOf('// v634 — retour haptique unique');
   assert.ok(start>=0,'bloc haptique introuvable');
   const calls=[];
@@ -42,7 +42,7 @@ test('le type de retour suit le message : erreur, retrait ou succès',()=>{
 });
 
 test('la tuile de connexion vibre en cas d erreur et à la connexion réussie',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/async function submitSecurity\(\)\{[\s\S]*?await completeSecurityAction\(\)[\s\S]*?if\(securitySubmitting&&UI\.securityError\.textContent\)window\.CoursesHaptics\?\.play\('error'\)/);
   assert.match(app,/function hideSecurity\(\)\{[\s\S]*?if\(securitySubmitting\)\{securitySubmitting=false;window\.CoursesHaptics\?\.play\('success'\)\}/);
   assert.match(app,/UI\.securitySubmit\.onclick=submitSecurity;/);

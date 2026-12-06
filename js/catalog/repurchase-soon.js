@@ -1,5 +1,5 @@
-/* repurchase-soon.js — propriétaire des suggestions « À racheter » (fusionnées dans Favoris du Catalogue).
-   Moteur seul : app.js affiche les produits en tête de Favoris avec la mention « À racheter » et la
+/* js/catalog/repurchase-soon.js — propriétaire des suggestions « À racheter » (fusionnées dans Favoris du Catalogue).
+   Moteur seul : js/core/app.js affiche les produits en tête de Favoris avec la mention « À racheter » et la
    pastille du chip Favoris. Aucun ajout automatique à Ma liste. */
 (() => {
 'use strict';
@@ -68,7 +68,7 @@ function suggestions(now=Date.now()){
     a.dueIn-b.dueIn||b.evidence-a.evidence||a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
 }
 
-// Prévient app.js (Favoris et sa pastille) seulement quand la liste des suggestions change.
+// Prévient js/core/app.js (Favoris et sa pastille) seulement quand la liste des suggestions change.
 function refresh(){
   if(refreshFrame)return;
   refreshFrame=requestAnimationFrame(()=>{

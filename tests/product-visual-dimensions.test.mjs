@@ -4,9 +4,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {COURSES_TEXT} from './courses-text.mjs';
 
-const source=readFileSync(new URL('../product-item-images.js',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const catalog=readFileSync(new URL('../catalog.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/product-item-images.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
+const catalog=readFileSync(new URL('../js/catalog/catalog.js',import.meta.url),'utf8');
 const asset=slug=>'./www/Items/'+slug+'.webp';
 const slugify=name=>name.toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const profiles=source.slice(source.indexOf('const PRODUCT_VISUAL_FACTORS='),source.indexOf('let visualScaleSaveTimer='));

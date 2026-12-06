@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const ui=readFileSync(new URL('../app-ui.js',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../js/ui/app-ui.js',import.meta.url),'utf8');
 function viewport({height=874,width=402,installed=false,physicalHeight=height}={}){
   const classes=new Set();
   const properties={};
@@ -70,7 +70,7 @@ test('une erreur longue ou un petit écran reste accessible sans déplacer ni r�
 });
 
 test('l œil conserve la saisie, la sélection et le focus, puis masque à nouveau le mot de passe',()=>{
-  const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
   const code=source.slice(source.indexOf('function setSecurityPasswordVisible('),source.indexOf('function showSecurity('));
   const attributes={};let options;
   const input={type:'password',value:'exemple',selectionStart:2,selectionEnd:5,focus:value=>options=value,setSelectionRange:(a,b)=>{input.selectionStart=a;input.selectionEnd=b}};
@@ -86,19 +86,19 @@ test('l œil conserve la saisie, la sélection et le focus, puis masque à nouve
 });
 
 test('connexion iOS : focus sans défilement automatique, formulaire assez haut pour le clavier',()=>{
-  const ui=readFileSync(new URL('../app-ui.js',import.meta.url),'utf8');
-  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../js/ui/app-ui.js',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(ui,/document\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*field\.focus\(\{preventScroll:true\}\);/);
   assert.match(css,/clamp\(24px,calc\(\(var\(--security-screen-height\) - 660px\) \* \.45\),104px\)/);
 });
 
 test('connexion : version B, contours sauge, bouton « Se connecter », sans lien de récupération',()=>{
-  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(css,/\.security-modal h3\{margin:0;font:500 46px\/1\.05 "Baskerville"/);
   // v883 : retour aux champs soulignés (maquette validée), plus de contour complet.
   assert.match(css,/border:0;border-bottom:1px solid var\(--login-line\);border-radius:0;/);
   assert.match(css,/\.security-modal \.password-panel \.primary\{[\s\S]*?background:var\(--login-button-bg\)/);
-  const ui=readFileSync(new URL('../app-ui.js',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../js/ui/app-ui.js',import.meta.url),'utf8');
   // Ma liste vide : plus de bouton « Ouvrir le catalogue ».
   assert.doesNotMatch(ui,/list-empty-action|Ouvrir le catalogue/);
   const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -114,7 +114,7 @@ test('connexion : version B, contours sauge, bouton « Se connecter », sans lie
 });
 
 test('ouverture : la vérification de mise à jour tourne aussi sur l’écran de connexion',()=>{
-  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
   assert.match(app,/if\(mode==='unlock'\|\|mode==='login'\)void gateUnlockOnUpdate\(\);/);
   assert.match(app,/button\.textContent=locked\?'Vérification…':\(unlockGateLabel\|\|'Se connecter'\);/);
   // Le bouton est rendu sur l'écran de connexion aussi (sinon il restait sur « Vérification… »).

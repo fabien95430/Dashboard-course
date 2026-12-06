@@ -8,7 +8,7 @@
     window.COURSES_LIST_BACKGROUND=listBackground;
   }catch(_){}
   // Seule implémentation des clés de noms : comparaison (key) et nom des fichiers images (slug).
-  // catalog.js est le premier script chargé : tous les modules peuvent s'en servir.
+  // js/catalog/catalog.js est le premier script chargé : tous les modules peuvent s'en servir.
   const fold=value=>String(value||'').toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   window.COURSES_TEXT = Object.freeze({
     key:value=>fold(value).replace(/[^a-z0-9]+/g,' ').trim(),
@@ -58,8 +58,8 @@
   const loadDishStyles=()=>{
     if(dishStylesReadyPromise)return dishStylesReadyPromise;
     dishStylesReadyPromise=Promise.all([
-      ensureStylesheet('link[data-catalog-dishes]','./dishes.css?v=675','catalogDishes'),
-      ensureStylesheet('link[data-catalog-liquid]','./catalog-liquid.css?v=675','catalogLiquid')
+      ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=675','catalogDishes'),
+      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=675','catalogLiquid')
     ]).catch(error=>{
       dishStylesReadyPromise=null;
       throw error;
@@ -69,7 +69,7 @@
   const loadRepurchaseSoon=()=>{
     if(document.querySelector('script[data-repurchase-soon]'))return;
     const script=document.createElement('script');
-    script.src='./repurchase-soon.js?v=903';
+    script.src='./js/catalog/repurchase-soon.js?v=903';
     script.async=false;
     script.dataset.repurchaseSoon='script';
     document.body.appendChild(script);
@@ -77,7 +77,7 @@
   const loadCatalogProductAdmin=()=>{
     if(document.querySelector('script[data-catalog-product-admin]'))return;
     const script=document.createElement('script');
-    script.src='./catalog-product-admin.js?v=820';
+    script.src='./js/admin/catalog-product-admin.js?v=820';
     script.async=false;
     script.dataset.catalogProductAdmin='script';
     document.body.appendChild(script);
@@ -86,7 +86,7 @@
   const loadDishAddedMarker=()=>{
     if(document.querySelector('script[data-dish-added-marker]'))return;
     const marker=document.createElement('script');
-    marker.src='./dish-added-marker.js?v=927';
+    marker.src='./js/catalog/dish-added-marker.js?v=927';
     marker.async=false;
     marker.dataset.dishAddedMarker='script';
     document.body.appendChild(marker);
@@ -98,7 +98,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./dish-local-images.js?v=928';
+    images.src='./js/catalog/dish-local-images.js?v=929';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -107,7 +107,7 @@
   const loadLiquid=()=>{
     if(document.querySelector('script[data-catalog-liquid]')){loadDishLocalImages();return}
     const liquid=document.createElement('script');
-    liquid.src='./catalog-liquid.js?v=635';
+    liquid.src='./js/catalog/catalog-liquid.js?v=635';
     liquid.async=false;
     liquid.dataset.catalogLiquid='script';
     liquid.addEventListener('load',loadDishLocalImages,{once:true});
@@ -118,7 +118,7 @@
     loadDishStyles().then(()=>{
       if(document.querySelector('script[data-catalog-dishes]')){loadLiquid();return}
       const script=document.createElement('script');
-      script.src='./dishes-ui.js?v=926';
+      script.src='./js/catalog/dishes-ui.js?v=926';
       script.async=false;
       script.dataset.catalogDishes='script';
       script.addEventListener('load',loadLiquid,{once:true});
@@ -129,7 +129,7 @@
     if(window.COURSES_QUANTITIES){loadDishes();return}
     if(document.querySelector('script[data-catalog-quantities]'))return;
     const quantities=document.createElement('script');
-    quantities.src='./catalog-quantities.js?v=928';
+    quantities.src='./js/catalog/catalog-quantities.js?v=929';
     quantities.async=false;
     quantities.dataset.catalogQuantities='script';
     quantities.addEventListener('load',loadDishes,{once:true});
@@ -209,7 +209,7 @@
       return;
     }
     const script=document.createElement('script');
-    script.src='./runtime-features.js?v=862';
+    script.src='./js/core/runtime-features.js?v=929';
     script.async=false;
     script.dataset.runtimeFeatures='script';
     script.addEventListener('load',()=>{
@@ -221,7 +221,7 @@
   const loadAppUi=()=>{
     if(document.querySelector('script[data-app-ui]')){loadRuntimeFeatures();return}
     const script=document.createElement('script');
-    script.src='./app-ui.js?v=915';
+    script.src='./js/ui/app-ui.js?v=915';
     script.async=false;
     script.dataset.appUi='script';
     script.addEventListener('load',loadRuntimeFeatures,{once:true});

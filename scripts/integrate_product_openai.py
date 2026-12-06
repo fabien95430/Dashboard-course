@@ -45,14 +45,14 @@ def require_push() -> None:
 
 
 def load_groups() -> tuple[str, re.Match[str], dict[str, dict[str, list[str]]]]:
-    text=(ROOT / "catalog.js").read_text(encoding="utf-8")
+    text=(ROOT / "js/catalog/catalog.js").read_text(encoding="utf-8")
     match=re.search(r"groups:\s*(\{.*?\}),\s*\n\s*favorites:",text,flags=re.S)
     if not match:
-        base.fail("Structure groups de catalog.js introuvable")
+        base.fail("Structure groups de js/catalog/catalog.js introuvable")
     try:
         groups=json.loads(match.group(1))
     except json.JSONDecodeError as error:
-        base.fail(f"catalog.js illisible: {error}")
+        base.fail(f"js/catalog/catalog.js illisible: {error}")
     if not isinstance(groups,dict) or not groups:
         base.fail("Catalogue produits vide")
     return text,match,groups
@@ -212,7 +212,7 @@ Catalogue avec exemples:
 
 
 
-# Une règle par famille visuelle et par sous-catégorie de catalog.js.
+# Une règle par famille visuelle et par sous-catégorie de js/catalog/catalog.js.
 # Les modèles d'images cités restent des références pour l'agent : l'API images/generations
 # ne reçoit pas les pixels des fichiers www/Items/ en entrée.
 SUBGROUP_VISUAL_GUIDANCE = {
@@ -916,19 +916,19 @@ def generate_image(name: str, category: str, subgroup: str, image_hint: str, api
 
 
 def current_version() -> int:
-    text=(ROOT / "dish-local-images.js").read_text(encoding="utf-8")
+    text=(ROOT / "js/catalog/dish-local-images.js").read_text(encoding="utf-8")
     match=re.search(r"const APP_VERSION='v(\d+)'",text)
     if not match:
-        base.fail("Version globale introuvable dans dish-local-images.js")
+        base.fail("Version globale introuvable dans js/catalog/dish-local-images.js")
     return int(match.group(1))
 
 
 def update_display_mode(name: str, display_mode: str) -> bool:
-    path=ROOT / "catalog-quantities.js"
+    path=ROOT / "js/catalog/catalog-quantities.js"
     text=path.read_text(encoding="utf-8")
     match=re.search(r"(const DISPLAY_MODE_BY_PRODUCT=Object\.freeze\(\{)(.*?)(\n\}\);)",text,flags=re.S)
     if not match:
-        base.fail("Table des conditionnements introuvable dans catalog-quantities.js")
+        base.fail("Table des conditionnements introuvable dans js/catalog/catalog-quantities.js")
     body=match.group(2)
     quoted=json.dumps(name,ensure_ascii=False)
     if re.search(rf"(?:^|[,\n]\s*){re.escape(quoted)}\s*:",body):
@@ -945,7 +945,7 @@ def ensure_shell_assets(text: str, assets: list[str]) -> str:
 
 
 def integrate_files(name: str, category: str, subgroup: str, display_mode: str, image: bytes, catalog_text: str, groups_match: re.Match[str], groups: dict, already_in_catalog: bool, create_subgroup: bool=False) -> tuple[int,str]:
-    local_path=ROOT / "dish-local-images.js"
+    local_path=ROOT / "js/catalog/dish-local-images.js"
     sw_path=ROOT / "sw.js"
     index_path=ROOT / "index.html"
     local_text=local_path.read_text(encoding="utf-8")
@@ -970,23 +970,23 @@ def integrate_files(name: str, category: str, subgroup: str, display_mode: str, 
     if quantities_changed:
         catalog_text=re.sub(r"(catalog-quantities\.js\?v=)\d+",rf"\g<1>{new_version}",catalog_text,count=1)
     catalog_text=re.sub(r"(dish-local-images\.js\?v=)\d+",rf"\g<1>{new_version}",catalog_text,count=1)
-    (ROOT / "catalog.js").write_text(catalog_text,encoding="utf-8")
+    (ROOT / "js/catalog/catalog.js").write_text(catalog_text,encoding="utf-8")
 
-    catalog_quantities_match=re.search(r"['\"](\./catalog-quantities\.js\?v=\d+)['\"]",catalog_text)
+    catalog_quantities_match=re.search(r"['\"](\./js/catalog/catalog-quantities\.js\?v=\d+)['\"]",catalog_text)
     if not catalog_quantities_match:
-        base.fail("Révision active de catalog-quantities.js introuvable dans catalog.js")
+        base.fail("Révision active de js/catalog/catalog-quantities.js introuvable dans js/catalog/catalog.js")
     catalog_quantities_asset=catalog_quantities_match.group(1)
 
     local_text,count=re.subn(r"const APP_VERSION='v\d+'",f"const APP_VERSION='v{new_version}'",local_text,count=1)
     if count!=1:
-        base.fail("Version globale introuvable dans dish-local-images.js")
+        base.fail("Version globale introuvable dans js/catalog/dish-local-images.js")
     sw_text,count=re.subn(r"const CACHE='courses-app-v\d+-r\d+'",f"const CACHE='courses-app-v{new_version}-r1'",sw_text,count=1)
     if count!=1:
         base.fail("Version de cache introuvable dans sw.js")
     sw_text=ensure_shell_assets(sw_text,[
-        f"./catalog.js?v={new_version}",
+        f"./js/catalog/catalog.js?v={new_version}",
         catalog_quantities_asset,
-        f"./dish-local-images.js?v={new_version}",
+        f"./js/catalog/dish-local-images.js?v={new_version}",
     ])
     index_text,count=re.subn(r'(<span class="page-version">)v\d+(</span>)',rf'\g<1>v{new_version}\g<2>',index_text)
     if count!=3:

@@ -7,8 +7,8 @@ function model(info,legacy={}){
   const storage=new Map([['courses-dish-contributions-v1',JSON.stringify(legacy)]]);
   const context={window:{COURSES_LIST:{recipeState:()=>info}},document:{readyState:'loading',addEventListener(){}},
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))}};
-  const catalog=read('catalog.js');vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
-  vm.runInNewContext(read('catalog-quantities.js'),context);
+  const catalog=read('js/catalog/catalog.js');vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
+  vm.runInNewContext(read('js/catalog/catalog-quantities.js'),context);
   return context.window.COURSES_QUANTITIES;
 }
 const row=(manual,needs,links=Object.keys(needs),unknown=0)=>({count:manual+3,manual,owned:3,unknown,needs,links});
@@ -55,7 +55,7 @@ test('poids brut individuel sourcé, distinct d un conditionnement',()=>{
   assert.equal(model(row(1,{Curry:[100,'g']})).getShoppingAmount('Tomates'),'230 g');
 });
 test('reprise des deux plats qui partagent un produit, sans boucle ni écriture de quantité inconnue',async()=>{
-  const source=read('catalog-quantities.js');
+  const source=read('js/catalog/catalog-quantities.js');
   const start=source.indexOf('function migrateLegacyQuantities(){');
   const end=source.indexOf('function shoppingAmount(',start);
   assert.ok(start>=0&&end>start);
@@ -83,7 +83,7 @@ test('reprise des deux plats qui partagent un produit, sans boucle ni écriture 
 });
 
 test('la reprise réessaie après un échec temporaire sans boucle de tentatives',async()=>{
-  const source=read('catalog-quantities.js');
+  const source=read('js/catalog/catalog-quantities.js');
   const start=source.indexOf('function migrateLegacyQuantities(){');
   const end=source.indexOf('function shoppingAmount(',start);
   let attempts=0,refreshes=0;

@@ -23,10 +23,10 @@ SPECIAL_SLUGS = {
 
 
 def load_allowed_tags() -> list[str]:
-    text = (ROOT / "dishes-ui.js").read_text(encoding="utf-8")
+    text = (ROOT / "js/catalog/dishes-ui.js").read_text(encoding="utf-8")
     match = re.search(r"const FILTERS=\[(.*?)\];", text, flags=re.S)
     if not match:
-        raise RuntimeError("Filtres de plats introuvables dans dishes-ui.js")
+        raise RuntimeError("Filtres de plats introuvables dans js/catalog/dishes-ui.js")
     values = re.findall(r"'((?:\\.|[^'])*)'", match.group(1))
     tags: list[str] = []
     for value in values:
@@ -36,7 +36,7 @@ def load_allowed_tags() -> list[str]:
         if value and value not in tags:
             tags.append(value)
     if not tags:
-        raise RuntimeError("Aucune catégorie de plat trouvée dans dishes-ui.js")
+        raise RuntimeError("Aucune catégorie de plat trouvée dans js/catalog/dishes-ui.js")
     return tags
 
 
@@ -130,14 +130,14 @@ def parse_json_object(text: str) -> dict:
 
 
 def load_catalog_names() -> list[str]:
-    text = (ROOT / "catalog.js").read_text(encoding="utf-8")
+    text = (ROOT / "js/catalog/catalog.js").read_text(encoding="utf-8")
     match = re.search(r"groups:\s*(\{.*?\}),\s*\n\s*favorites:", text, flags=re.S)
     if not match:
-        fail("Structure groups de catalog.js introuvable")
+        fail("Structure groups de js/catalog/catalog.js introuvable")
     try:
         groups = json.loads(match.group(1))
     except json.JSONDecodeError as error:
-        fail(f"catalog.js illisible: {error}")
+        fail(f"js/catalog/catalog.js illisible: {error}")
     names: list[str] = []
     for subs in groups.values():
         for products in subs.values():
@@ -206,7 +206,7 @@ Produits autorisés:
         raise RuntimeError("Liste d'ingrédients générée invalide")
     invalid = [item for item in ingredients if item not in catalog_set]
     if invalid:
-        raise RuntimeError("Ingrédients hors catalog.js: " + ", ".join(invalid))
+        raise RuntimeError("Ingrédients hors js/catalog/catalog.js: " + ", ".join(invalid))
     if not description:
         description = f"{name} préparé avec " + ", ".join(ingredients)
     raw_needs = metadata.get("needs")
@@ -356,10 +356,10 @@ def find_dishes_insert_position(text: str) -> int:
     """Find the end of DISHES independently of declarations placed after it."""
     start = re.search(r"(?m)^const DISHES=Object\.freeze\(\[[ \t]*\r?$", text)
     if not start:
-        fail("Début de DISHES introuvable dans dishes-ui.js")
+        fail("Début de DISHES introuvable dans js/catalog/dishes-ui.js")
     end = re.search(r"(?m)^\]\);[ \t]*\r?$", text[start.end():])
     if not end:
-        fail("Fin de DISHES introuvable dans dishes-ui.js")
+        fail("Fin de DISHES introuvable dans js/catalog/dishes-ui.js")
     return start.end() + end.start()
 
 
@@ -367,7 +367,7 @@ def insert_dish_needs(text: str, name: str, needs: dict[str, float]) -> str:
     """Add one complete two-person recipe without modifying existing amounts."""
     start = re.search(r"(?m)^const DISH_NEEDS_FOR_TWO=Object\.freeze\(\{[ \t]*\r?\n", text)
     if not start or not re.search(r"(?m)^\}\);[ \t]*\r?$", text[start.end():]):
-        fail("DISH_NEEDS_FOR_TWO introuvable dans catalog-quantities.js")
+        fail("DISH_NEEDS_FOR_TWO introuvable dans js/catalog/catalog-quantities.js")
     entry = "  " + js_quote(name) + ":{" + ",".join(
         js_quote(item) + ":" + format(amount, "g") for item, amount in needs.items()
     ) + "},\n"
@@ -375,10 +375,10 @@ def insert_dish_needs(text: str, name: str, needs: dict[str, float]) -> str:
 
 
 def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tuple[int, str]:
-    catalog_path = ROOT / "catalog.js"
-    quantities_path = ROOT / "catalog-quantities.js"
-    dishes_path = ROOT / "dishes-ui.js"
-    local_images_path = ROOT / "dish-local-images.js"
+    catalog_path = ROOT / "js/catalog/catalog.js"
+    quantities_path = ROOT / "js/catalog/catalog-quantities.js"
+    dishes_path = ROOT / "js/catalog/dishes-ui.js"
+    local_images_path = ROOT / "js/catalog/dish-local-images.js"
     sw_path = ROOT / "sw.js"
     index_path = ROOT / "index.html"
     catalog_text = catalog_path.read_text(encoding="utf-8")
@@ -390,7 +390,7 @@ def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tup
 
     version_match = re.search(r"const APP_VERSION='v(\d+)'", local_text)
     if not version_match:
-        fail("Version globale introuvable dans dish-local-images.js")
+        fail("Version globale introuvable dans js/catalog/dish-local-images.js")
     new_version = int(version_match.group(1)) + 1
 
     entry = "  {name:" + js_quote(name) + ",photoId:'',tags:[" + ",".join(js_quote(tag) for tag in metadata["tags"]) + "],ingredients:[" + ",".join(js_quote(item) for item in metadata["ingredients"]) + "]},"
@@ -404,17 +404,17 @@ def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tup
     catalog_text = re.sub(r"(dishes-ui\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
     catalog_text, quantities_count = re.subn(r"(catalog-quantities\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
     if quantities_count != 1:
-        fail("Version de catalog-quantities.js introuvable dans catalog.js")
+        fail("Version de js/catalog/catalog-quantities.js introuvable dans js/catalog/catalog.js")
     catalog_text = re.sub(r"(dish-local-images\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
     local_text = re.sub(r"const APP_VERSION='v\d+'", f"const APP_VERSION='v{new_version}'", local_text, count=1)
     sw_text, count = re.subn(r"const CACHE='courses-app-v\d+-r\d+'", f"const CACHE='courses-app-v{new_version}-r1'", sw_text, count=1)
     if count != 1:
         fail("Version de cache introuvable dans sw.js")
     sw_text = ensure_shell_assets(sw_text, [
-        f"./catalog.js?v={new_version}",
-        f"./catalog-quantities.js?v={new_version}",
-        f"./dishes-ui.js?v={new_version}",
-        f"./dish-local-images.js?v={new_version}",
+        f"./js/catalog/catalog.js?v={new_version}",
+        f"./js/catalog/catalog-quantities.js?v={new_version}",
+        f"./js/catalog/dishes-ui.js?v={new_version}",
+        f"./js/catalog/dish-local-images.js?v={new_version}",
     ])
     index_text, count = re.subn(
         r'(<span class="page-version">)v\d+(</span>)',
@@ -455,10 +455,10 @@ def main() -> None:
     if selected_category not in ["", *ALLOWED_TAGS]:
         fail("Catégorie de plat invalide")
 
-    dishes_text = (ROOT / "dishes-ui.js").read_text(encoding="utf-8")
+    dishes_text = (ROOT / "js/catalog/dishes-ui.js").read_text(encoding="utf-8")
     for existing in existing_dish_names(dishes_text):
         if normalize(existing) == normalize(name):
-            local_text = (ROOT / "dish-local-images.js").read_text(encoding="utf-8")
+            local_text = (ROOT / "js/catalog/dish-local-images.js").read_text(encoding="utf-8")
             version = int(re.search(r"const APP_VERSION='v(\d+)'", local_text).group(1))
             child = existing in re.findall(r"'((?:\\.|[^'])*)'", re.search(r"const CHILD_DISHES=new Set\(\[(.*?)\]\);", dishes_text, re.S).group(1))
             filename = ("enfant-" if child else "") + SPECIAL_SLUGS.get(existing, slugify(existing)) + ".png"
@@ -473,9 +473,9 @@ def main() -> None:
 
     # Vérifier la structure avant tout appel OpenAI payant.
     find_dishes_insert_position(dishes_text)
-    quantities_text = (ROOT / "catalog-quantities.js").read_text(encoding="utf-8")
+    quantities_text = (ROOT / "js/catalog/catalog-quantities.js").read_text(encoding="utf-8")
     if not re.search(r"(?m)^const DISH_NEEDS_FOR_TWO=Object\.freeze\(\{[ \t]*\r?\n", quantities_text):
-        fail("DISH_NEEDS_FOR_TWO introuvable dans catalog-quantities.js")
+        fail("DISH_NEEDS_FOR_TWO introuvable dans js/catalog/catalog-quantities.js")
     if not api_key:
         fail("Secret GitHub OPENAI_API_KEY manquant")
     catalog_names = load_catalog_names()

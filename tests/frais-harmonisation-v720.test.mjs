@@ -4,9 +4,9 @@ import test from 'node:test';
 
 const root=new URL('../',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8');
-const source=read('catalog.js');
+const source=read('js/catalog/catalog.js');
 const match=source.match(/groups:\s*(\{.*?\}),\s*favorites:/s);
-assert.ok(match,'catalog.js indisponible');
+assert.ok(match,'js/catalog/catalog.js indisponible');
 const groups=JSON.parse(match[1]);
 const frais=groups.Frais;
 const list=Object.values(frais).flat();
@@ -61,7 +61,7 @@ test('22 photos Frais sont des WebP transparents individuels conformes',()=>{
 });
 
 test('conditionnements et doublons Home Assistant préservés lors des déplacements',()=>{
-  const q=read('catalog-quantities.js');
+  const q=read('js/catalog/catalog-quantities.js');
   assert.match(q,/'Beurre':\{amount:250,unit:'g'\}/);
   assert.match(q,/'Beurre':'Poids'/);
   assert.match(q,/"Gnocchis":"Paquet"/);

@@ -24,7 +24,7 @@ function scaleAt(version,stored){
  const window={COURSES_TEXT,COURSES_CATALOG:{groups:{Frais:{Divers:['Glace vanille','Mozzarella']}}},COURSES_APP_VERSION:version};
  const document={readyState:'loading',addEventListener(){}};
  const localStorage={getItem(k){return k==='courses-product-visual-scale-v1'?JSON.stringify(stored):null}};
- vm.runInNewContext(readFileSync(join(root,'product-item-images.js'),'utf8'),{window,document,localStorage});
+ vm.runInNewContext(readFileSync(join(root,'js/catalog/product-item-images.js'),'utf8'),{window,document,localStorage});
  return window.COURSES_PRODUCT_IMAGES.visualScaleStyle;
 }
 test('recalculer les neuf métriques du lot 732',()=>{
@@ -34,7 +34,7 @@ test('recalculer les neuf métriques du lot 732',()=>{
  for(const s of changed)assert.equal(previous(asset(s)),expected[s]===1?'':'--single-product-scale:'+expected[s]+';--single-product-shift-x:0%;--single-product-shift-y:0%',s);
  // v890 : un cache antérieur à v785 est entièrement remesuré (VISUAL_SCALE_MIN_VERSION) ; les autres produits ne gardent plus leur ancien cadrage.
  assert.ok(!previous(asset('mozzarella')).includes('--single-product-scale:1.262;'));
- const currentVersion=readFileSync(join(root,'dish-local-images.js'),'utf8').match(/const APP_VERSION='(v\d+)'/)[1];
+ const currentVersion=readFileSync(join(root,'js/catalog/dish-local-images.js'),'utf8').match(/const APP_VERSION='(v\d+)'/)[1];
  const current=scaleAt(currentVersion,{version:currentVersion,items});
  const warm={"glace-vanille": 1.345, "lait-infantile": 1.345, "yaourt-a-boire": 1.283, "ricotta": 1.376, "gouda": 1.345, "gnocchis": 1.45, "feta": 1.324, "burrata": 1.324, "savon-mains": 1.386};
  for(const s of changed)assert.ok(current(asset(s)).includes('--single-product-scale:'+warm[s]+';'),s);

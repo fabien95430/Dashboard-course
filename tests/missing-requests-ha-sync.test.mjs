@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import {COURSES_TEXT} from './courses-text.mjs';
 
-const src=fs.readFileSync(new URL('../missing-requests-store.js',import.meta.url),'utf8');
+const src=fs.readFileSync(new URL('../js/core/missing-requests-store.js',import.meta.url),'utf8');
 const remote=[];let nextId=1;
 const actors=[];
 const tick=()=>new Promise(done=>setTimeout(done,10));
@@ -46,7 +46,7 @@ function phone(initial={}){
   const localStorage={getItem(key){return map.get(key)??null},setItem(key,value){map.set(key,value)}};
   class CustomEvent{constructor(type,{detail}={}){this.type=type;this.detail=detail}}
   const context={window,localStorage,crypto,CustomEvent,console,Uint8Array,Date,Math,globalThis:null};context.globalThis=context;
-  vm.runInNewContext(src,context,{filename:'missing-requests-store.js'});
+  vm.runInNewContext(src,context,{filename:'js/core/missing-requests-store.js'});
   const obj={window,store:window.COURSES_MISSING_REQUESTS,client,map,events};actors.push(obj);return obj;
 }
 test('la première connexion fusionne deux téléphones et synchronise ajouts et suppressions',async()=>{

@@ -49,7 +49,7 @@ function quotedValues(value){return [...String(value||'').matchAll(/'((?:\\.|[^'
 async function dishes(){
   if(dishRows)return dishRows;
   if(dishRowsPromise)return dishRowsPromise;
-  dishRowsPromise=fetch('./dishes-ui.js?courses_catalog_admin='+Date.now(),{cache:'no-store'}).then(async response=>{
+  dishRowsPromise=fetch('./js/catalog/dishes-ui.js?courses_catalog_admin='+Date.now(),{cache:'no-store'}).then(async response=>{
     if(!response.ok)throw new Error('Impossible de charger les plats du catalogue.');
     const text=await response.text();
     const rows=[];
@@ -129,7 +129,7 @@ async function requestDeletion(itemType,name){
 }
 
 async function recipeUsages(name){
-  const response=await fetch('./dishes-ui.js?courses_catalog_admin='+Date.now(),{cache:'no-store'});
+  const response=await fetch('./js/catalog/dishes-ui.js?courses_catalog_admin='+Date.now(),{cache:'no-store'});
   if(!response.ok)throw new Error('Impossible de vérifier les recettes avant suppression.');
   const text=await response.text();
   const wanted=norm(name),used=[];
@@ -185,7 +185,7 @@ function installStyle(){
   `;
   document.head.appendChild(style);
 }
-/* Vue Suppression du popup Catalogue des produits : le popup (missing-products-dishes.js) choisit la vue et le type. */
+/* Vue Suppression du popup Catalogue des produits : le popup (js/catalog/missing-products-dishes.js) choisit la vue et le type. */
 function panelElements(){
   const dialog=document.getElementById('missingProductsDialog');
   return {dialog,panel:document.getElementById('catalogRemovePanel')};

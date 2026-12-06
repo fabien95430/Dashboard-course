@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const read=path=>readFileSync(resolve(root,path),'utf8');
-const source=read('preferences-service.js');
+const source=read('js/core/preferences-service.js');
 
 function loadService(initial){
   const values=new Map();
@@ -17,7 +17,7 @@ function loadService(initial){
     setItem:(key,value)=>values.set(key,String(value))
   };
   const context={window:{},localStorage};
-  vm.runInNewContext(source,context,{filename:'preferences-service.js'});
+  vm.runInNewContext(source,context,{filename:'js/core/preferences-service.js'});
   return {service:context.window.COURSES_PREFERENCES,values};
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -59,8 +59,8 @@ test('lecture invalide et écriture stockent toujours un objet canonique',()=>{
   assert.deepEqual(JSON.parse(values.get('courses-preferences-v1')),plain(saved));
 });
 
-test('app.js délègue la persistance sans dupliquer le stockage des préférences',()=>{
-  const app=read('app.js');
+test('js/core/app.js délègue la persistance sans dupliquer le stockage des préférences',()=>{
+  const app=read('js/core/app.js');
   assert.match(app,/const PREFERENCES=window\.COURSES_PREFERENCES;/);
   assert.match(app,/const INITIAL_PREFERENCES=PREFERENCES\.read\(\);/);
   assert.match(app,/function persistPreferences\(\)\{state\.preferences=PREFERENCES\.write\(state\.preferences\)\}/);
@@ -71,13 +71,13 @@ test('app.js délègue la persistance sans dupliquer le stockage des préférenc
   assert.match(app.slice(start,end),/state\.preferences=PREFERENCES\.normalize\(\{/);
 });
 
-test('le service est chargé avant app.js et reste dans le shell hors ligne',()=>{
+test('le service est chargé avant js/core/app.js et reste dans le shell hors ligne',()=>{
   const index=read('index.html');
   const sw=read('sw.js');
-  const serviceIndex=index.indexOf('./preferences-service.js?');
-  const appIndex=index.indexOf('./app.js?');
+  const serviceIndex=index.indexOf('./js/core/preferences-service.js?');
+  const appIndex=index.indexOf('./js/core/app.js?');
   assert.ok(serviceIndex>=0&&appIndex>serviceIndex,'ordre de chargement incorrect');
-  assert.match(sw,/\.\/preferences-service\.js\?v=\d+/);
-  assert.match(sw,/url\.pathname\.endsWith\('\/preferences-service\.js'\)/);
+  assert.match(sw,/\.\/js\/core\/preferences-service\.js\?v=\d+/);
+  assert.match(sw,/url\.pathname\.endsWith\('\/js\/core\/preferences-service\.js'\)/);
   assert.match(source,/Object\.defineProperty\(window,'COURSES_PREFERENCES',[\s\S]*?configurable:false,[\s\S]*?enumerable:false,[\s\S]*?writable:false/);
 });

@@ -3,10 +3,10 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source=readFileSync(new URL('../catalog-quantities.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/catalog-quantities.js',import.meta.url),'utf8');
 const storage=new Map();
 const context={window:{},document:{readyState:'loading',addEventListener(){}},localStorage:{getItem(key){return storage.get(key)??null},setItem(key,value){storage.set(key,String(value))}}};
-const catalog=readFileSync(new URL('../catalog.js',import.meta.url),'utf8');
+const catalog=readFileSync(new URL('../js/catalog/catalog.js',import.meta.url),'utf8');
 vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
 vm.runInNewContext(source,context);
 

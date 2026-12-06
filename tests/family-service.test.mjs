@@ -19,7 +19,7 @@ function loadService(){
   sandbox.window=sandbox;
   sandbox.window.addEventListener=(t,f)=>{(listeners[t]||=[]).push(f)};
   vm.createContext(sandbox);
-  vm.runInContext(read('family-service.js'),sandbox);
+  vm.runInContext(read('js/family/family-service.js'),sandbox);
   return sandbox.COURSES_FAMILY;
 }
 
@@ -62,24 +62,24 @@ test('plats modifiés : ingrédients et quantités partent ensemble vers personn
   const back=family.splitCustomizations(rows);
   assert.deepEqual(JSON.parse(JSON.stringify(back.custom)),{'Penne poulet crème':['Penne','Dinde'],'Salade César':['Salade verte']});
   assert.deepEqual(JSON.parse(JSON.stringify(back.needs)),{'Penne poulet crème':{Penne:250},'Spaghetti carbonara':{Spaghetti:300}});
-  const source=read('family-service.js');
+  const source=read('js/family/family-service.js');
   assert.match(source,/const custom=localCustomizationPayload\(\),customText=stableJson\(custom\);/,'les quantités changées sont envoyées avec les ingrédients');
-  assert.match(source,/needs:'courses-dish-need-overrides-v2'/,'même clé que catalog-quantities.js');
-  assert.match(read('catalog-quantities.js'),/const STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v2';/);
+  assert.match(source,/needs:'courses-dish-need-overrides-v2'/,'même clé que js/catalog/catalog-quantities.js');
+  assert.match(read('js/catalog/catalog-quantities.js'),/const STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v2';/);
 });
 
 test('service famille : clé publishable seulement, bibliothèque embarquée chargée à la demande',()=>{
-  const source=read('family-service.js'),index=read('index.html');
+  const source=read('js/family/family-service.js'),index=read('index.html');
   assert.match(source,/key:'sb_publishable_[A-Za-z0-9_-]+'/);
   assert.doesNotMatch(source,/service_role|sb_secret_/);
   assert.match(source,/library:'\.\/vendor\/supabase\.min\.js\?v=\d+'/);
   assert.doesNotMatch(index,/vendor\/supabase\.min\.js/,'la bibliothèque n est pas chargée au démarrage');
-  assert.ok(index.indexOf('family-service.js')<index.indexOf('<script src="./app.js'),'le service famille précède app.js');
+  assert.ok(index.indexOf('js/family/family-service.js')<index.indexOf('<script src="./js/core/app.js'),'le service famille précède js/core/app.js');
   assert.ok(read('vendor/supabase.min.js').startsWith('/*! @supabase/supabase-js'));
 });
 
 test('le mode admin ne dépend du service famille qu au premier accès sur un appareil',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const login=app.match(/async function completeLogin\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   const adminBranch=login.slice(0,login.indexOf('enterAdminVaultMode(password,familyAdmin);'));
   // v889 : seul le premier accès vérifie le mot de passe auprès du compte admin Supabase.
@@ -94,7 +94,7 @@ test('le mode admin ne dépend du service famille qu au premier accès sur un ap
 });
 
 test('compte famille : session conservée, déconnexion et révocation reviennent à la tuile Accès privé',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/rememberedAccount\(\)\?\.kind==='family'&&window\.COURSES_FAMILY[\s\S]*?await window\.COURSES_FAMILY\.resume\(\)/);
   assert.match(app,/document\.addEventListener\('courses:family-revoked',\(\)=>\{[\s\S]*?showLogin\('Cet appareil a été déconnecté par l’administrateur\.'\)/);
   const revoke=app.match(/async function revoke\(\)\{[\s\S]*?\n\}/)?.[0]||'';
@@ -102,8 +102,8 @@ test('compte famille : session conservée, déconnexion et révocation reviennen
 });
 
 test('notifications famille : clé publique propre, abonnements dans le service famille, jamais Home Assistant',()=>{
-  const service=read('family-service.js');
-  const notif=read('courses-notifications.js');
+  const service=read('js/family/family-service.js');
+  const notif=read('js/core/courses-notifications.js');
   assert.match(service,/vapidPublicKey:'B[A-Za-z0-9_-]{80,}'/);
   assert.match(service,/from\('abonnements'\)\.upsert\(row,\{onConflict:'endpoint'\}\)/);
   assert.match(service,/appareil:device\.id/);

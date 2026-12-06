@@ -3,14 +3,14 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const marker=readFileSync(new URL('../dish-added-marker.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
+const marker=readFileSync(new URL('../js/catalog/dish-added-marker.js',import.meta.url),'utf8');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const norm=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 
 const start=app.indexOf('const DISH_NOTE_LINE=');
 const end=app.indexOf('// Ajoute la note du plat',start);
-assert.ok(start>=0&&end>start,'notes de plats introuvables dans app.js');
+assert.ok(start>=0&&end>start,'notes de plats introuvables dans js/core/app.js');
 function notes(items){
   const context={state:{items},norm,itemUid:item=>String(item?.uid||''),isPendingItem:item=>String(item?.status||'needs_action')!=='completed',itemSummary:item=>String(item?.summary||'').trim(),result:null,input:null};
   vm.runInNewContext(app.slice(start,end)+'\nthis.parseDishNote=parseDishNote;this.withDishNote=withDishNote;this.withoutDishNote=withoutDishNote;this.dishNoteOwner=dishNoteOwner;this.listDishNotes=listDishNotes;this.listRecipeState=listRecipeState;this.recipeExcessUids=recipeExcessUids;',context);
@@ -49,7 +49,7 @@ test('le marqueur lit la liste partagée : un ingrédient acheté rend le plat p
   assert.deepEqual(plain(context.result),{state:'partial',present:2,total:3});
 });
 
-test('app.js écrit la note dans Home Assistant et le marqueur ne garde plus les plats seulement en local',()=>{
+test('js/core/app.js écrit la note dans Home Assistant et le marqueur ne garde plus les plats seulement en local',()=>{
   assert.match(app,/window\.COURSES_LIST=Object\.freeze\(\{getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState\}\)/);
   assert.match(app,/await todoService\('update_item',\{item:uid,description\}\)/);
   assert.match(marker,/window\.COURSES_LIST\?\.dishNotes\?\.\(\)/);
@@ -93,7 +93,7 @@ test('annuler un plat retire seulement ses unités ajoutées que rien d autre n 
 });
 
 test('le ✓ d un plat ajouté demande une annulation confirmée',()=>{
-  const dishes=readFileSync(new URL('../dishes-ui.js',import.meta.url),'utf8');
+  const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(dishes,/event\.target\.closest\('\.dish-add'\)&&\(card\.classList\.contains\('is-added'\)\|\|card\.classList\.contains\('is-partial'\)\)/);
   assert.match(dishes,/new CustomEvent\('courses:dish-cancel-requested'/);

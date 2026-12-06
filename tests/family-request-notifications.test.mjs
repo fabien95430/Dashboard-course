@@ -34,12 +34,12 @@ test('notifications des demandes : textes validés côté foyer',()=>{
 });
 
 test('notifications des demandes : téléphone émetteur noté, abonnement admin recopié sans Home Assistant côté famille',()=>{
-  const service=read('family-service.js');
+  const service=read('js/family/family-service.js');
   assert.match(service,/donnees:\{localId:String\(item\.id\)\},appareil:device\?\.id\|\|null/);
   assert.match(service,/from\('retours'\)\.insert\(\{type:kind,message:text,contexte:extra,appareil:device\?\.id\|\|null\}\)/);
   assert.match(service,/from\('abonnements_admin'\)\.upsert/);
   assert.match(service,/void adminSyncSubscription\(db\)/);
-  assert.match(read('courses-notifications.js'),/adminForgetSubscription\?\.\(subscription\.endpoint\)/);
+  assert.match(read('js/core/courses-notifications.js'),/adminForgetSubscription\?\.\(subscription\.endpoint\)/);
 });
 
 test('notifications des demandes : le workflow admin reçoit titre et texte par variables d’environnement',()=>{

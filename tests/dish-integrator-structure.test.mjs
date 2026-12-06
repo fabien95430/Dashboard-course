@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd() / 'scripts'))
 import integrate_dish
 
-original = Path('dishes-ui.js').read_text(encoding='utf-8')
+original = Path('js/catalog/dishes-ui.js').read_text(encoding='utf-8')
 position = integrate_dish.find_dishes_insert_position(original)
 assert original[position:].startswith(']);')
 assert 'const DISHES=Object.freeze([' in original[:position]
@@ -50,15 +50,15 @@ test('la structure DISHES est vérifiée avant les appels OpenAI payants',()=>{
 test('les nouvelles recettes ont une quantité par ingrédient et le fichier est versionné dans le workflow',()=>{
   const integrator=read('scripts/integrate_dish.py');
   const workflow=read('.github/workflows/integrate-dish-openai.yml');
-  const quantities=read('catalog-quantities.js');
+  const quantities=read('js/catalog/catalog-quantities.js');
   assert.match(integrator,/def insert_dish_needs\(/);
   assert.match(integrator,/quantities_text = insert_dish_needs\(quantities_text, name, metadata\["needs"\]\)/);
-  assert.ok(integrator.includes('f"./catalog-quantities.js?v={new_version}"'));
-  assert.match(workflow,/git add catalog\.js catalog-quantities\.js index\.html dishes-ui\.js/);
+  assert.ok(integrator.includes('f"./js/catalog/catalog-quantities.js?v={new_version}"'));
+  assert.match(workflow,/git add js\/catalog\/catalog\.js js\/catalog\/catalog-quantities\.js index\.html js\/catalog\/dishes-ui\.js/);
   assert.match(quantities,/'Steak tartare':\{'Bœuf':300,'Cornichon':40,'Échalotes':50,'Moutarde':15,'Œufs':2,'Persil':8\}/);
-  const version=read('dish-local-images.js').match(/const APP_VERSION='v(\d+)'/)?.[1];
+  const version=read('js/catalog/dish-local-images.js').match(/const APP_VERSION='v(\d+)'/)?.[1];
   assert.ok(version,'Version de l’application introuvable');
-  assert.match(read('catalog.js'),new RegExp(`catalog-quantities\\.js\\?v=${version}(?!\\d)`));
+  assert.match(read('js/catalog/catalog.js'),new RegExp(`catalog-quantities\\.js\\?v=${version}(?!\\d)`));
 });
 
 test('les générations de plats reçoivent une vraie image de référence et un cadrage adapté aux cartes',()=>{
@@ -102,13 +102,13 @@ test('v905 : l intégration automatique d un plat crée sa vignette de carte et 
   assert.match(workflow,/pip install --quiet --disable-pip-version-check "Pillow>=10,<12"\s*python3 scripts\/run_openai_integration\.py dish/);
 });
 
-test('l ajout des quantités d un plat conserve tout catalog-quantities.js',()=>{
+test('l ajout des quantités d un plat conserve tout js/catalog/catalog-quantities.js',()=>{
   const python=String.raw`
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd() / 'scripts'))
 import integrate_dish
-original = Path('catalog-quantities.js').read_text(encoding='utf-8')
+original = Path('js/catalog/catalog-quantities.js').read_text(encoding='utf-8')
 updated = integrate_dish.insert_dish_needs(original, 'Plat test', {'Bœuf': 300})
 assert len(updated) == len(original) + len("  'Plat test':{'Bœuf':300},\n"), 'Le fichier a été tronqué'
 assert updated.endswith(original[-200:]), 'La fin du fichier a disparu'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
-const source=readFileSync(new URL('../family-service.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/family/family-service.js',import.meta.url),'utf8');
 const block=source.slice(source.indexOf('function rowToItem('),source.indexOf('function subscribeList(){'));
 const plain=value=>JSON.parse(JSON.stringify(value));
 const milk={id:'11111111-1111-4111-8111-111111111111',nom:'Lait',coche:false,description:null,ordre:0};

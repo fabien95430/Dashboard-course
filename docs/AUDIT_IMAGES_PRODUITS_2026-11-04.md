@@ -62,7 +62,7 @@ Ce lot comprend neuf harmonisations et un produit de la liste des 33 contours. U
 
 ### Résultats du premier lot
 
-WebP encodés, transparence et marges vérifiées, revue sur fonds clair/foncé à 192 et 48 pixels. Le calcul réel du cadrage de `product-item-images.js` a été exécuté sur les pixels des dix fichiers : les limites des zones Catalogue et Ma liste sont respectées. Migration du cache v739 vers v740 vérifiée, autres cadrages conservés. Ces contrôles de source et de rendu composé ne remplacent pas un essai interactif sur iPhone ou sur une session Home Assistant réelle, non exécuté ici.
+WebP encodés, transparence et marges vérifiées, revue sur fonds clair/foncé à 192 et 48 pixels. Le calcul réel du cadrage de `js/catalog/product-item-images.js` a été exécuté sur les pixels des dix fichiers : les limites des zones Catalogue et Ma liste sont respectées. Migration du cache v739 vers v740 vérifiée, autres cadrages conservés. Ces contrôles de source et de rendu composé ne remplacent pas un essai interactif sur iPhone ou sur une session Home Assistant réelle, non exécuté ici.
 
 | Produit | Poids final en octets |
 | --- | ---: |
@@ -180,7 +180,7 @@ Prochain groupe identifié lors de la revue : les jus. Jus d'orange est une briq
 
 ## Harmonisation des jus v747
 
-Source relue : `b635101f46aecdcf962013548a1aea2d6c449edb`. Les six jus de `catalog.js` ont été comparés : Pomme, Raisin et Ananas sont conservés, Orange, Multifruits et Tomate sont remplacés dans le style de la bouteille Ananas. Le périmètre est bien la famille des jus, pas tous les articles du sous-groupe Eaux & jus.
+Source relue : `b635101f46aecdcf962013548a1aea2d6c449edb`. Les six jus de `js/catalog/catalog.js` ont été comparés : Pomme, Raisin et Ananas sont conservés, Orange, Multifruits et Tomate sont remplacés dans le style de la bouteille Ananas. Le périmètre est bien la famille des jus, pas tous les articles du sous-groupe Eaux & jus.
 
 | Produit | Constat de cohérence | Correction | Octets WebP |
 | --- | --- | --- | ---: |
@@ -306,7 +306,7 @@ Validation v754 : 348/348 tests de la branche main actuelle réussis, syntaxe Ja
 
 ## Catégorie Fromages — revue complète v756
 
-Source relue : `b8e2fa544e5d37ec39ea5a435baaeb0eba17c0f8` (v755). Les dix-huit fromages de catalog.js ont été comparés. Dix visuels déjà corrects et sous la limite restent conservés : Brie, Cheddar, Chèvre, Emmental, Fromage râpé, Mozzarella, Mozzarella râpée, Parmesan, Roquefort, Soignon.
+Source relue : `b8e2fa544e5d37ec39ea5a435baaeb0eba17c0f8` (v755). Les dix-huit fromages de js/catalog/catalog.js ont été comparés. Dix visuels déjà corrects et sous la limite restent conservés : Brie, Cheddar, Chèvre, Emmental, Fromage râpé, Mozzarella, Mozzarella râpée, Parmesan, Roquefort, Soignon.
 
 Burrata, Feta et Ricotta sont édités avec l’outil intégré pour représenter le fromage seul : tomates, basilic, olives, herbes et huile ajoutés sont retirés. Conserver les couleurs naturelles, textures et formes distinctes ; la croûte blanche naturelle n’est pas un halo à supprimer. Camembert, Comté, Raclette et Reblochon conservent leur dessin et reçoivent un encodage optimisé. Aucun nouvel emballage, texte ou accessoire.
 
@@ -331,7 +331,7 @@ Validation v756 : 349/349 tests de main réussis, syntaxe JavaScript et compilat
 
 ## Surgelés — v757
 
-Source relue : main `7a872989985eeb0a3d51cb949113bb24da845047` (v756). Audit des dix produits Frais → Surgelés de catalog.js ; aucun retour sur les catégories déjà traitées. Huit fichiers modifiés, deux conservés : Glace chocolat (11 332 octets) et Glaçons (10 682 octets). Poisson surgelé appartient à Viandes & poissons → Surgelés et reste hors de ce lot.
+Source relue : main `7a872989985eeb0a3d51cb949113bb24da845047` (v756). Audit des dix produits Frais → Surgelés de js/catalog/catalog.js ; aucun retour sur les catégories déjà traitées. Huit fichiers modifiés, deux conservés : Glace chocolat (11 332 octets) et Glaçons (10 682 octets). Poisson surgelé appartient à Viandes & poissons → Surgelés et reste hors de ce lot.
 
 Cohérence de famille : Épinards surgelés et Frites surgelées reprennent le sachet large bleu glacier à flocon blanc de Haricots verts surgelés. Épinards reste en feuilles vert foncé et Frites montre des bâtonnets pâles surgelés non cuits. Poêlée de légumes conserve ses courgettes, champignons, carottes, poivrons et oignons, avec un flocon blanc opaque corrigé : la source avait un flocon mal détouré visible sur fond foncé. Les glaces en pots ne deviennent pas des sachets ; Chocolat et Vanille gardent leur forme et leurs couleurs distinctes.
 
@@ -356,7 +356,7 @@ Validation : 349/349 tests réussis, syntaxe JavaScript, compilation Python et `
 
 ## Traiteur frais — v758
 
-Source relue : main `80804f0c2989a8eed7621403c023711d1a454c0c` (v757). Quatre produits de catalog.js examinés ensemble : Gnocchis, Pâte à pizza, Pâtes fraîches et Quiche.
+Source relue : main `80804f0c2989a8eed7621403c023711d1a454c0c` (v757). Quatre produits de js/catalog/catalog.js examinés ensemble : Gnocchis, Pâte à pizza, Pâtes fraîches et Quiche.
 
 Cohérence : Gnocchis régénérés avec l’outil image natif, en conservant les gnocchis nature striés et en retirant le basilic et le disque/support beige ; présentation du produit seul harmonisée sur Pâtes fraîches. Aucun emballage unique imposé à cette catégorie hétérogène : rouleau emballé de Pâte à pizza, nid de Pâtes fraîches et Quiche entière déjà cohérents, conservés. Quiche réencodée sans modification du sujet. Aucun appel à l’API OpenAI payante du projet.
 
@@ -377,7 +377,7 @@ Validation : 349/349 tests réussis, syntaxe JavaScript, compilation Python et `
 
 Source relue : main `39407f9a3be2d44e1a5091c3a4cd920a34aa8dd0` (v758). La clôture précédente de Frais est retirée : les tests techniques ne validaient pas suffisamment la représentation et l’échelle. Conserves est suspendu pour traiter les corrections Gnocchis, Gouda, Yaourt, Yaourts fruits et Mascarpone ; Yaourts vanille est harmonisé dans la même famille.
 
-- Gnocchis : pâtes alimentaires sèches en petites coquilles courbes creuses et striées, dans le paquet beige à grande fenêtre de Conchiglie/Coquillettes. La présentation v758 en boulettes de pomme de terre est remplacée. Aucun changement du nom ni de la catégorie dans catalog.js.
+- Gnocchis : pâtes alimentaires sèches en petites coquilles courbes creuses et striées, dans le paquet beige à grande fenêtre de Conchiglie/Coquillettes. La présentation v758 en boulettes de pomme de terre est remplacée. Aucun changement du nom ni de la catégorie dans js/catalog/catalog.js.
 - Gouda : même dessin conservé ; recadrage sur l’objet visible puis redimensionnement et compression. La marge invisible qui le réduisait est supprimée par recadrage standard, sans peindre ni modifier son alpha. Largeur visible après le cadrage automatique : 0,646 → 0,884 de la boîte image, soit environ +37 %.
 - Yaourt, Fruits et Vanille : pot haut crème, couvercle rond, décor bleu et désignation générique assortis à Yaourts nature ; repères de parfum imprimés et bande inférieure bleu/rose/crème doré. Aucune marque ou donnée nutritionnelle inventée. Nature/Grecs/Skyr/Fromage blanc conservés. Fruits : largeur visible après cadrage 0,896 → 0,631, soit environ −30 %. Les trois pots ont une hauteur à moins de 0,011 et une largeur à moins de 0,020 de Nature dans la boîte image.
 - Mascarpone : pot bas large fermé clairement identifié par une étiquette et un couvercle MASCARPONE crème/bleu, avec volute de crème imprimée. La boîte blanche anonyme est remplacée ; aucun bol réel ni crème exposée.
@@ -419,7 +419,7 @@ Validation : 349/349 tests, syntaxe JavaScript, compilation Python et `git diff 
 
 Source relue : main `547134db5d014819a03d0eb2237a6ec5a4ce623a` (v760). Demande utilisateur : inclure Chocolat et autorisation d’ajouter des parfums. Crème dessert chocolat et Crème dessert vanille existent déjà : leurs noms sont conservés et leurs visuels sont harmonisés sur le petit pot à opercule de Yaourts vanille, en gardant les couleurs cacao/crème jaune pâle et une illustration de parfum imprimée. Ne pas créer un doublon « Yaourt chocolat » pour la crème dessert existante.
 
-Deux produits ajoutés dans catalog.js, Frais → Yaourts & desserts : Yaourts citron et Yaourts noix de coco. Images unitaires correspondantes, sans aliment physique autour, texte ni marque. Mode Pot et achat à l’unité hérités du sous-groupe existant, vérifiés avec l’API réelle COURSES_QUANTITIES ; aucune modification du moteur de quantités ni de Home Assistant nécessaire. La liste HA Courses reste prioritaire.
+Deux produits ajoutés dans js/catalog/catalog.js, Frais → Yaourts & desserts : Yaourts citron et Yaourts noix de coco. Images unitaires correspondantes, sans aliment physique autour, texte ni marque. Mode Pot et achat à l’unité hérités du sous-groupe existant, vérifiés avec l’API réelle COURSES_QUANTITIES ; aucune modification du moteur de quantités ni de Home Assistant nécessaire. La liste HA Courses reste prioritaire.
 
 | Fichier dans `www/Items/` | Final (octets) | Action |
 | --- | ---: | --- |
@@ -581,7 +581,7 @@ Validation : 351/351 tests, syntaxe JavaScript, compilation Python et `git diff 
 
 ## Choix supplémentaires de confitures — v767
 
-Source relue : main `f30b78162782ba155e2179addfcd09c158a01baf` (v766). À la demande de l’utilisateur, ajout de sept parfums : Abricot, Cerise, Framboise, Fruits rouges, Mûre, Myrtille et Orange. Le sous-groupe Confitures passe de 2 à 9 produits ; Fraise et Mirabelles sont conservées octet par octet. Tous sont achetés par Pot via catalog-quantities.js, sans changement du calcul des quantités.
+Source relue : main `f30b78162782ba155e2179addfcd09c158a01baf` (v766). À la demande de l’utilisateur, ajout de sept parfums : Abricot, Cerise, Framboise, Fruits rouges, Mûre, Myrtille et Orange. Le sous-groupe Confitures passe de 2 à 9 produits ; Fraise et Mirabelles sont conservées octet par octet. Tous sont achetés par Pot via js/catalog/catalog-quantities.js, sans changement du calcul des quantités.
 
 Génération avec l’outil image intégré, sans API OpenAI payante du projet. Prompt commun : une seule confiture isolée, fond réellement transparent, reprendre strictement le bocal Fraise (facettes, couvercle vichy fermé, étiquette crème ronde à double filet rouge, nom en cursive rouge), ne changer que le nom, le fruit imprimé et la couleur naturelle de la confiture épaisse cuite. Pas de fruit physique autour, sirop clair, marque, décor ou ombre de sol. Pour Fruits rouges : fraise, framboise, mûre et myrtille imprimées ensemble. Orange représente une marmelade avec fines écorces ; les autres couleurs et fruits correspondent au parfum. Un fichier WebP par produit, aucun atlas.
 

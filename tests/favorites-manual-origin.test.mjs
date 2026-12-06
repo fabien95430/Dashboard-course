@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 
 test('les ajouts des plats ne comptent pas dans les favoris, y compris en mode local',async()=>{
   const a=app.indexOf('async function addItem(name,');

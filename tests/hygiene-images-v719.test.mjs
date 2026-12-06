@@ -3,7 +3,7 @@ import {readFileSync,statSync} from 'node:fs';
 import test from 'node:test';
 
 const root=new URL('../',import.meta.url);
-const catalog=readFileSync(new URL('catalog.js',root),'utf8');
+const catalog=readFileSync(new URL('js/catalog/catalog.js',root),'utf8');
 const names=[
   ['Disques coton','disques-coton.webp'],
   ['Gel hydroalcoolique','gel-hydroalcoolique.webp'],

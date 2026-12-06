@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 const start=app.indexOf("const FAMILY_UPDATE_RELOAD_KEY=");
 const end=app.indexOf("/* Mise à jour depuis l'en-tête",start);
 assert.ok(start>0&&end>start,'Mise à jour famille introuvable');

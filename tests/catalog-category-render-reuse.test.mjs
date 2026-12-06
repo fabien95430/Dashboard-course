@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 
 const root=new URL('../',import.meta.url);
-const app=readFileSync(new URL('app.js',root),'utf8');
+const app=readFileSync(new URL('js/core/app.js',root),'utf8');
 
 test('le sélecteur Catalogue réutilise sa structure entre deux changements de catégorie',()=>{
   assert.match(app,/function syncCategorySelection\(\)/);

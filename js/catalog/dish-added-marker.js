@@ -2,7 +2,7 @@
 'use strict';
 
 // Plats ajoutés : lus depuis les notes « Plat : … » des articles de la liste Home Assistant
-// (window.COURSES_LIST.dishNotes, dans app.js), donc identiques sur tous les appareils.
+// (window.COURSES_LIST.dishNotes, dans js/core/app.js), donc identiques sur tous les appareils.
 // localEntries : plats validés sur cet appareil dont la note n'a pas encore pu être écrite
 // (hors ligne, ou anciennes entrées locales d'avant la v677) ; ils sont partagés dès que possible.
 const LOCAL_STORAGE='courses-added-dishes-v1';
@@ -405,7 +405,7 @@ function bindMarkerEvents(){
   });
   document.addEventListener('courses:list-rendered',scheduleReconcileList);
   document.addEventListener('courses:list-changed',scheduleReconcileList);
-  // catalog-quantities.js publie cet événement depuis son image d'animation, après la reconstruction des lignes :
+  // js/catalog/catalog-quantities.js publie cet événement depuis son image d'animation, après la reconstruction des lignes :
   // appliquer l'état « Déjà dans Ma liste » tout de suite, sinon une image s'affiche avec ces lignes encore actives.
   document.addEventListener('courses:dish-quantities-updated',syncDialogGuard);
   // Appui sur un ingrédient (ligne mise à jour sur place) : recompter sans les lignes déjà dans Ma liste.
@@ -422,7 +422,7 @@ function bindMarkerEvents(){
 }
 
 document.addEventListener('courses:dish-add-settled',consumeDishAddSettled);
-// Avant l'ajout (événement publié par dishes-ui.js, propriétaire du bouton « Ajouter ») :
+// Avant l'ajout (événement publié par js/catalog/dishes-ui.js, propriétaire du bouton « Ajouter ») :
 // les ingrédients déjà dans Ma liste sont désélectionnés, puis l'ajout repart à l'image suivante.
 document.addEventListener('courses:dish-add-requested',event=>{
   const detail=event.detail||{};
@@ -436,8 +436,8 @@ document.addEventListener('courses:dish-add-requested',event=>{
   }
   trackPendingFromButton(addButton);
 });
-// Annulation d'un plat ajouté (appui sur le ✓ de sa carte, publié par dishes-ui.js) :
-// confirmation, puis retrait des seules unités ajoutées pour ce plat (app.js, COURSES_LIST.cancelDish).
+// Annulation d'un plat ajouté (appui sur le ✓ de sa carte, publié par js/catalog/dishes-ui.js) :
+// confirmation, puis retrait des seules unités ajoutées pour ce plat (js/core/app.js, COURSES_LIST.cancelDish).
 let cancelDish='';
 function showCancelToast(message){
   const toast=document.getElementById('toast');

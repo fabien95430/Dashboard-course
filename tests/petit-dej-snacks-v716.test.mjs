@@ -6,9 +6,9 @@ import {COURSES_TEXT} from './courses-text.mjs';
 
 const root=new URL('../',import.meta.url);
 const read=path=>readFileSync(new URL(path,root),'utf8');
-const source=read('catalog.js');
+const source=read('js/catalog/catalog.js');
 const match=source.match(/groups:\s*(\{.*?\}),\s*\n\s*favorites:/s);
-assert.ok(match,'catalog.js doit conserver la source du catalogue');
+assert.ok(match,'js/catalog/catalog.js doit conserver la source du catalogue');
 const groups=JSON.parse(match[1]);
 const items=groups['Petit-déj & snacks'];
 const entries=Object.values(items).flat();
@@ -37,17 +37,17 @@ test('sept produits nouveaux et regroupement Café & thé',()=>{
 test('orthographes corrigées et noms historiques HA compatibles',()=>{
   for(const name of ['Spéculoos','Sirop d’érable'])assert.ok(entries.includes(name));
   for(const old of ['Speculos','Sirot d’érable'])assert.ok(!entries.includes(old));
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const declaration=app.match(/const norm = value => \{[\s\S]*?\n\};/);
   assert.ok(declaration,'normalisation des noms absente');
   const context=vm.createContext({window:{COURSES_TEXT}});
   vm.runInContext(declaration[0]+';globalThis.normalize=norm;',context);
   assert.equal(context.normalize('Speculos'),context.normalize('Spéculoos'));
   assert.equal(context.normalize('Sirot d’érable'),context.normalize('Sirop d’érable'));
-  const qty=read('catalog-quantities.js');
+  const qty=read('js/catalog/catalog-quantities.js');
   assert.match(qty,/"Speculos":"Paquet"/);
   assert.match(qty,/"Spéculoos":"Paquet"/);
   assert.match(qty,/"Sirot d’érable":"Bouteille"/);
   assert.match(qty,/"Sirop d’érable":"Bouteille"/);
-  assert.match(read('dishes-ui.js'),/Speculos':'Spéculoos/);
+  assert.match(read('js/catalog/dishes-ui.js'),/Speculos':'Spéculoos/);
 });

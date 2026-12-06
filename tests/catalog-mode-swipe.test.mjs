@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
-const source=fs.readFileSync(new URL('../catalog-liquid.js',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../js/catalog/catalog-liquid.js',import.meta.url),'utf8');
 
 test('le swipe Produits Plats suit directement le doigt et ne change le mode qu à la fin',()=>{
   const start=source.indexOf("track.addEventListener('pointermove'");
@@ -24,14 +24,14 @@ test('le swipe Produits Plats suit directement le doigt et ne change le mode qu 
 
 
 test('un moteur commun remplace les gestions tactiles concurrentes',()=>{
-  const popup=fs.readFileSync(new URL('../missing-products-dishes.js',import.meta.url),'utf8');
-  const modern=fs.readFileSync(new URL('../missing-products-modern.js',import.meta.url),'utf8');
-  const styles=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const popup=fs.readFileSync(new URL('../js/catalog/missing-products-dishes.js',import.meta.url),'utf8');
+  const modern=fs.readFileSync(new URL('../js/catalog/missing-products-modern.js',import.meta.url),'utf8');
+  const styles=fs.readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(source,/window\.COURSES_SEGMENTED_LIQUID=api/);
   assert.match(source,/bindCatalog\(\)/);
   assert.match(source,/bindMissing\(\)/);
   assert.match(source,/bindSegment\(track,buttonSelector\)/);
-  assert.match(modern,/catalog-liquid\.js\?v=\d+/);
+  assert.match(modern,/js\/catalog\/catalog-liquid\.js\?v=\d+/);
   assert.doesNotMatch(modern,/liquid\.scrub|function nearest\(\)/);
   assert.match(popup,/modeSwitch\.addEventListener\('click'/);
   assert.doesNotMatch(popup,/modeSwitch\.addEventListener\('pointerdown'/);

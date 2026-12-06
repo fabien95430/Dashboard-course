@@ -597,7 +597,7 @@ function bindOpenAiUi(){
       },OPENAI_COOLDOWN_MS);
     }
   },true);
-  // Boutons ChatGPT : missing-products-dishes.js (propriétaire) publie la demande, sans interception du clic ici.
+  // Boutons ChatGPT : js/catalog/missing-products-dishes.js (propriétaire) publie la demande, sans interception du clic ici.
   document.addEventListener('courses:chatgpt-integration-requested',event=>{
     const type=event.detail?.type,id=String(event.detail?.id||'');
     if((type!=='product'&&type!=='dish')||!id)return;
@@ -634,7 +634,7 @@ function bindOpenAiUi(){
 }
 
 bindOpenAiUi();
-// Point d'entrée de l'écran « Familles » (family-admin.js) : même intégration OpenAI que « À intégrer ».
+// Point d'entrée de l'écran « Familles » (js/admin/family-admin.js) : même intégration OpenAI que « À intégrer ».
 window.COURSES_OPENAI_INTEGRATION=Object.freeze({
   start(type,item){
     if((type!=='product'&&type!=='dish')||!item?.name)return Promise.resolve(false);

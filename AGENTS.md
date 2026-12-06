@@ -7,7 +7,7 @@ Le dépôt, branche `main`, est la source de vérité. Lire les fichiers concern
 - Faire le changement minimum demandé. Ne pas refondre ce qui fonctionne.
 - Architecture statique HTML/CSS/JS servie par GitHub Pages, reliée à Home Assistant (et au service famille Supabase). Aucun framework, backend, outil de build ni dépendance externe sans demande explicite.
 - Conserver OAuth Home Assistant, le WebSocket, le coffre chiffré, le verrouillage et la biométrie. Ne jamais réduire la sécurité ni stocker de secret dans le dépôt.
-- `catalog.js` reste la source du catalogue. La liste Home Assistant `Courses` reste prioritaire.
+- `js/catalog/catalog.js` reste la source du catalogue. La liste Home Assistant `Courses` reste prioritaire.
 - Synchronisation événementielle (WebSocket, temps réel) : jamais de polling permanent.
 - Mobile-first : préserver les safe areas iOS et le comportement au clavier.
 - Signaler toute demande qui entrerait en conflit avec ces règles au lieu de la contourner.
@@ -71,6 +71,20 @@ Cas à arbitrer avant publication : les légumes vendus à la pièce ou en botte
 
 ## Structure du code
 
+Organisation depuis v929 :
+
+- `js/core/` : liste, accès Home Assistant, coffre, notifications, préférences et démarrage différé.
+- `js/catalog/` : catalogue, plats, quantités, visuels, historique, suggestions et demandes de catalogue.
+- `js/family/` : service Supabase partagé.
+- `js/ui/` : navigation, écran de connexion, Réglages, badges et centre d'erreurs.
+- `js/admin/` : administration du catalogue, Familles et Bureau.
+- `css/` : toutes les feuilles de style ; leurs URLs sont relatives à la feuille, pas à `index.html`.
+- `scripts/`, `tests/`, `docs/`, `supabase/` et `vendor/` gardent leurs rôles existants. `requests/` conserve la file des demandes et leur historique.
+
+Conserver à la racine `index.html`, `sw.js` et `manifest.webmanifest` (URL de lancement, portée du Service Worker et installations PWA). Les icônes et les deux fonds historiques y restent pour préserver les adresses des installations et du cache visuel. Ne pas créer de dossier vide `www/icons/` ; les images de produits, plats, Bureau et lancement iOS restent à leurs emplacements historiques.
+
+Les chemins JS injectés dans le DOM restent relatifs au document. Pour un module déplacé, mettre à jour ses références dans HTML, JS, `SHELL`, scripts Python, workflows et tests. Le versionnement du Bureau parcourt maintenant `js/` et `css/`. Le résolveur des anciennes adresses dans `sw.js` est nécessaire aux pages v928 encore ouvertes : ne pas le supprimer sans tester cette migration. Voir `docs/REORGANISATION.md` pour les limites de publication constatées.
+
 Pas de couche sur couche : un comportement a un seul module propriétaire, et on modifie ce module. Ne jamais ajouter un fichier, un bloc CSS « correctif » en fin de feuille, un `!important` supplémentaire ou un écouteur global pour corriger après coup le travail d'un autre module.
 
 Conventions de chaque module JavaScript :
@@ -85,23 +99,23 @@ Propriétaires principaux :
 | Fichier | Rôle |
 | --- | --- |
 | `index.html` | structure des écrans, marqueurs de version, chargement du shell |
-| `app.js` | Ma liste, connexion Home Assistant (OAuth, WebSocket), coffre, verrouillage, écran de connexion ; API `COURSES_LIST`, `COURSES_HA_CLIENT` |
-| `app-ui.js` | affichage des versions, viewport et clavier de l'écran de connexion, état vide de Ma liste |
-| `catalog.js` | catalogue produits et chargement différé des modules |
-| `catalog-quantities.js` | besoins, conditionnements, portions (`COURSES_QUANTITIES`) |
-| `dishes-ui.js`, `dish-*.js` | Plats : cartes, fiches, ajout, visuels locaux |
-| `product-item-images.js` | visuels produits (WebP unitaires) |
-| `settings-ui.js` | Réglages et navigation (`COURSES_SETTINGS_NAV`) |
-| `family-service.js` | service famille Supabase (`COURSES_FAMILY`), seule porte vers Supabase |
-| `family-admin.js` | écran Familles (administrateur) |
-| `bureau-ui.js` | écran Bureau des agents (`docs/BUREAU_AGENTS.md`) |
-| `missing-*.js` | demandes de produits et plats manquants |
-| `error-center.js` | centre d'erreurs |
+| `js/core/app.js` | Ma liste, connexion Home Assistant (OAuth, WebSocket), coffre, verrouillage, écran de connexion ; API `COURSES_LIST`, `COURSES_HA_CLIENT` |
+| `js/ui/app-ui.js` | affichage des versions, viewport et clavier de l'écran de connexion, état vide de Ma liste |
+| `js/catalog/catalog.js` | catalogue produits et chargement différé des modules |
+| `js/catalog/catalog-quantities.js` | besoins, conditionnements, portions (`COURSES_QUANTITIES`) |
+| `js/catalog/dishes-ui.js`, `js/catalog/dish-*.js` | Plats : cartes, fiches, ajout, visuels locaux |
+| `js/catalog/product-item-images.js` | visuels produits (WebP unitaires) |
+| `js/ui/settings-ui.js` | Réglages et navigation (`COURSES_SETTINGS_NAV`) |
+| `js/family/family-service.js` | service famille Supabase (`COURSES_FAMILY`), seule porte vers Supabase |
+| `js/admin/family-admin.js` | écran Familles (administrateur) |
+| `js/admin/bureau-ui.js` | écran Bureau des agents (`docs/BUREAU_AGENTS.md`) |
+| `js/catalog/missing-products-*.js`, `js/core/missing-requests-store.js` | demandes de produits et plats manquants |
+| `js/ui/error-center.js` | centre d'erreurs |
 | `sw.js` | cache hors ligne, version du cache, empreintes des visuels |
 
 ## Thème global
 
-L'apparence est commune à toute l'application : réutiliser les variables de `styles.css` (`:root` : `--text`, `--muted`, `--line`, `--green`, `--danger`, `--tile-bg`, `--fs-title`, `--fs-text`, `--fs-label`…) et les composants existants (tuiles, popups, boutons `primary`/`secondary`, en-têtes). Ne pas introduire de nouvelle police, palette, ombre ou taille de texte locale quand une variable existe ; une nouvelle valeur de thème s'ajoute dans `:root`, pas dans un composant. Modifier la règle CSS existante du composant plutôt qu'empiler un bloc de surcharge. Dans Réglages, aucun texte sous 13,5 px, hors pastilles de compteur.
+L'apparence est commune à toute l'application : réutiliser les variables de `css/styles.css` (`:root` : `--text`, `--muted`, `--line`, `--green`, `--danger`, `--tile-bg`, `--fs-title`, `--fs-text`, `--fs-label`…) et les composants existants (tuiles, popups, boutons `primary`/`secondary`, en-têtes). Ne pas introduire de nouvelle police, palette, ombre ou taille de texte locale quand une variable existe ; une nouvelle valeur de thème s'ajoute dans `:root`, pas dans un composant. Modifier la règle CSS existante du composant plutôt qu'empiler un bloc de surcharge. Dans Réglages, aucun texte sous 13,5 px, hors pastilles de compteur.
 
 ## Tests
 
@@ -178,9 +192,9 @@ Le rendu doit conserver la direction visuelle du projet : photographie culinaire
 
 Contrôler visuellement le résultat avant intégration. Rejeter et régénérer une image qui mélange plusieurs plats, représente mal le plat demandé ou s’écarte nettement de la direction visuelle du projet.
 
-Respecter le nom de fichier attendu par `dish-local-images.js`, l’emplacement `www/Plats/` et le format local courant. Ne pas créer une nouvelle mécanique d’image si le slug automatique existant suffit.
+Respecter le nom de fichier attendu par `js/catalog/dish-local-images.js`, l’emplacement `www/Plats/` et le format local courant. Ne pas créer une nouvelle mécanique d’image si le slug automatique existant suffit.
 
-Ajouter le plat dans `dishes-ui.js` avec sa catégorie et uniquement des ingrédients compatibles avec le catalogue courant. Incrémenter ensuite la version globale et le cache conformément aux règles existantes, puis déplacer la demande vers `done` dans le même commit.
+Ajouter le plat dans `js/catalog/dishes-ui.js` avec sa catégorie et uniquement des ingrédients compatibles avec le catalogue courant. Incrémenter ensuite la version globale et le cache conformément aux règles existantes, puis déplacer la demande vers `done` dans le même commit.
 
 ## Visuels des produits
 
@@ -188,11 +202,11 @@ Un produit utilise une image WebP unitaire dans `www/Items/`. Lire `docs/IMAGES_
 
 **Poids des WebP produits : plafond strict de 15 000 octets sur le fichier final.** La taille annoncée dans le prompt et `output_compression` ne sont pas des garanties. Pour une génération automatique, mesurer puis optimiser réellement le WebP localement *avant* de mettre à jour `sw.js` et avant la validation/publication ; conserver la transparence, les contours, les proportions, le rendu premium et la lisibilité à 192 px. Une image trop lourde ne doit pas simplement être renvoyée sans tentative d'optimisation. Si le générateur ne possède pas cette étape, corriger le module propriétaire et ses tests plutôt que relever la limite, désactiver le contrôle ou multiplier les appels payants. Ne jamais faire passer une image dégradée uniquement pour respecter le seuil. En cas d'échec technique ou visuel, conserver la demande en attente et remonter l'erreur précise ; ne pas la marquer résolue.
 
-Ne jamais réintroduire d’atlas, de planche ou de sprite produit. `product-item-images.js` peut harmoniser le cadrage des WebP unitaires, et le SVG premium local reste le seul fallback si une image manque ou échoue.
+Ne jamais réintroduire d’atlas, de planche ou de sprite produit. `js/catalog/product-item-images.js` peut harmoniser le cadrage des WebP unitaires, et le SVG premium local reste le seul fallback si une image manque ou échoue.
 
 ## Bureau des agents
 
-Le Bureau (`bureau-ui.js`, `docs/BUREAU_AGENTS.md`) suit les idées et corrections envoyées par les familles (table `retours` du service famille).
+Le Bureau (`js/admin/bureau-ui.js`, `docs/BUREAU_AGENTS.md`) suit les idées et corrections envoyées par les familles (table `retours` du service famille).
 
 - Une seule demande traitée à la fois ; les suivantes attendent leur tour.
 - Une **correction** est traitée automatiquement dès son arrivée. Une **idée** n'est traitée qu'après autorisation de l'administrateur dans le Bureau.

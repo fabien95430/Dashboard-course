@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const source=read('dishes-ui.js');
+const source=read('js/catalog/dishes-ui.js');
 
 function cardEvents({added=false,partial=false}={}){
   const start=source.indexOf("  const favoriteButton=card.querySelector('.dish-favorite');");
   const end=source.indexOf("  dishCardCache.set(dish.name,card);",start);
-  assert.ok(start>0&&end>start,'les événements de la carte appartiennent à dishes-ui.js');
+  assert.ok(start>0&&end>start,'les événements de la carte appartiennent à js/catalog/dishes-ui.js');
   const actions=[],handlers={};
   const favoriteButton={addEventListener:()=>{}};
   const card={
@@ -38,7 +38,7 @@ test('la navigation au clavier conserve le focus visible',()=>{
   const {actions,handlers}=cardEvents();
   handlers.keydown({key:'Enter',target:{closest:()=>null},preventDefault:()=>actions.push('preventDefault')});
   assert.deepEqual(actions,['preventDefault','open']);
-  assert.match(read('dishes.css'),/\.dish-card:focus-visible\{outline:2px/);
+  assert.match(read('css/dishes.css'),/\.dish-card:focus-visible\{outline:2px/);
 });
 
 test('un clic clavier synthétique ou une activation accessible ne perd pas le focus',()=>{
@@ -51,7 +51,7 @@ test('le marquage des plats ajoutés et le bouton annuler restent inchangés',()
   const {actions,handlers}=cardEvents({added:true});
   handlers.click({detail:1,target:{closest:selector=>selector==='.dish-add'?{}:null}});
   assert.deepEqual(actions,['cancel']);
-  const marker=read('dish-added-marker.js');
+  const marker=read('js/catalog/dish-added-marker.js');
   assert.match(marker,/\.dish-card\.is-added\{/);
   assert.match(marker,/\.dish-card\.is-partial\{/);
   assert.match(marker,/\.dish-card\.is-added:focus-visible/);

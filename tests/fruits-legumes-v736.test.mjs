@@ -27,7 +27,7 @@ function scaleAt(version,stored){
   const window={COURSES_TEXT,COURSES_CATALOG:{groups:{'Fruits & Légumes':{'Légumes variés':['Brocoli','Basilic','Carottes','Radis']}}},COURSES_APP_VERSION:version};
   const document={readyState:'loading',addEventListener(){}};
   const localStorage={getItem(k){return k==='courses-product-visual-scale-v1'?JSON.stringify(stored):null}};
-  vm.runInNewContext(readFileSync(join(root,'product-item-images.js'),'utf8'),{window,document,localStorage});
+  vm.runInNewContext(readFileSync(join(root,'js/catalog/product-item-images.js'),'utf8'),{window,document,localStorage});
   return window.COURSES_PRODUCT_IMAGES.visualScaleStyle;
 }
 test('les trois nouvelles images v736 perdent les métriques anciennes',()=>{

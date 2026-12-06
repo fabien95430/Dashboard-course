@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-/* Mise en forme des lignes manquantes. Le sélecteur animé est fourni par catalog-liquid.js. */
+/* Mise en forme des lignes manquantes. Le sélecteur animé est fourni par js/catalog/catalog-liquid.js. */
 const C=`html body #missingProductsDialog{overflow:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;overscroll-behavior:contain!important}`;
 function css(){
   if(document.getElementById('missing-modern'))return;
@@ -14,7 +14,7 @@ function bindSharedSelector(){
   let script=document.querySelector('script[data-catalog-liquid]');
   if(!script){
     script=document.createElement('script');
-    script.src='./catalog-liquid.js?v=635';
+    script.src='./js/catalog/catalog-liquid.js?v=635';
     script.async=false;
     script.dataset.catalogLiquid='script';
     document.body.appendChild(script);

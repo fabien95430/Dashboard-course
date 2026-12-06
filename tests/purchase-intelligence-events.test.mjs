@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source=readFileSync(new URL('../purchase-intelligence.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/purchase-intelligence.js',import.meta.url),'utf8');
 const purchaseStart=source.indexOf('function consumePurchaseSettled(event){');
 const purchaseEnd=source.indexOf('function consumeDishAddSettled(event){',purchaseStart);
 const dishEnd=source.indexOf('function styles(){',purchaseEnd);
@@ -62,7 +62,7 @@ test('activer ou désactiver l historique prévient tout de suite le badge À pr
   assert.equal(setEnabled(false),false);
   assert.equal(setEnabled(true),true);
   assert.deepEqual(events,[{type:'courses:purchase-history-changed',enabled:false},{type:'courses:purchase-history-changed',enabled:true}]);
-  const repurchase=readFileSync(new URL('../repurchase-soon.js',import.meta.url),'utf8');
+  const repurchase=readFileSync(new URL('../js/catalog/repurchase-soon.js',import.meta.url),'utf8');
   assert.match(repurchase,/addEventListener\('courses:purchase-history-changed',\(\)=>refresh\(true\)\)/);
 });
 
@@ -84,7 +84,7 @@ test('le résumé de l historique compte les achats et liste les derniers produi
 });
 
 test('l écran vide de À prévoir a disparu avec la fusion dans Favoris (v903) ; le résumé reste disponible',()=>{
-  const repurchase=readFileSync(new URL('../repurchase-soon.js',import.meta.url),'utf8');
+  const repurchase=readFileSync(new URL('../js/catalog/repurchase-soon.js',import.meta.url),'utf8');
   assert.doesNotMatch(repurchase,/function historyStatusMarkup\(\)|function emptyMarkup\(\)/);
   assert.match(source,/summary:\(limit=3\)=>historySummary\(limit\)/);
 });
@@ -131,7 +131,7 @@ test('la synchronisation réutilise le WebSocket authentifié et la liste de dem
   assert.match(source,/const SHARED_PREFIX='courses-history-v1:'/);
   assert.match(source,/const sharedConnected=\(\)=>sharedClient\(\)\?\.isConnected\?\.\(\)===true;/);
   assert.match(source,/subscribeMissingTodo\(SHARED_ENTITY/);
-  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
   assert.match(app,/COURSES_PURCHASE_INTELLIGENCE\?\.connectShared\?\.\(\{newConnection:true\}\)/);
 });
 
@@ -168,7 +168,7 @@ test('un ingrédient acheté récemment recoché reste coché tant que la fiche 
     hasAttribute(){return false}
     querySelector(){return null}
     closest(selector){return selector.includes('is-recent-purchase')&&!this.classes.has('is-recent-purchase')?null:this}
-    // Comme dishes-ui.js : le clic met à jour sa seule ligne, puis la fiche est redécorée.
+    // Comme js/catalog/dishes-ui.js : le clic met à jour sa seule ligne, puis la fiche est redécorée.
     click(){const name=this.dataset.ingredient;if(selected.has(name))selected.delete(name);else selected.add(name);this.pressed=selected.has(name)?'true':'false';ctx.decorateDish()}
   }
   const open=()=>{rows=['Lait','Beurre'].map(name=>new Row(name));ctx.decorateDish()};

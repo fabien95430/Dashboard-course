@@ -317,25 +317,26 @@ def process(row: dict) -> None:
 def bump_versions(files: list[str]) -> int:
     import manage_product_catalog as catalog_tools
     new_version = catalog_tools.current_version() + 1
-    # catalog.js et dish-local-images.js portent la version globale ; catalog-quantities.js suit
-    # la version globale dans catalog.js (tests/dish-integrator-structure.test.mjs).
-    names = sorted({Path(p).name for p in files if p.endswith(('.js', '.css')) and '/' not in p}
-                   | {'catalog.js', 'dish-local-images.js', 'catalog-quantities.js'})
+    # js/catalog/catalog.js et js/catalog/dish-local-images.js portent la version globale ; js/catalog/catalog-quantities.js suit
+    # la version globale dans js/catalog/catalog.js (tests/dish-integrator-structure.test.mjs).
+    names = sorted({p for p in files if p.endswith(('.js', '.css')) and ('/' not in p or p.startswith(('js/', 'css/')))}
+                   | {'js/catalog/catalog.js', 'js/catalog/dish-local-images.js', 'js/catalog/catalog-quantities.js'})
     texts = {name: (ROOT / name).read_text(encoding='utf-8')
-             for name in ('catalog.js', 'dish-local-images.js', 'sw.js', 'index.html')}
+             for name in ('js/catalog/catalog.js', 'js/catalog/dish-local-images.js', 'sw.js', 'index.html')}
     shell = [f'./{name}?v={new_version}' for name in names
              if re.search(re.escape('./' + name) + r'\?v=\d+', texts['sw.js'])]
-    texts['catalog.js'], texts['dish-local-images.js'], texts['sw.js'], texts['index.html'] = \
-        catalog_tools.bump_common_versions(texts['catalog.js'], texts['dish-local-images.js'],
+    texts['js/catalog/catalog.js'], texts['js/catalog/dish-local-images.js'], texts['sw.js'], texts['index.html'] = \
+        catalog_tools.bump_common_versions(texts['js/catalog/catalog.js'], texts['js/catalog/dish-local-images.js'],
                                            texts['sw.js'], texts['index.html'], new_version, shell)
     for name, text in texts.items():
         (ROOT / name).write_text(text, encoding='utf-8')
     # Les fichiers modifiés prennent la nouvelle version partout où ils sont chargés.
-    for path in sorted(ROOT.glob('*.html')) + sorted(ROOT.glob('*.js')) + sorted(ROOT.glob('*.css')):
+    for path in sorted(ROOT.glob('*.html')) + sorted(ROOT.glob('*.js')) + sorted((ROOT / 'js').rglob('*.js')) + sorted((ROOT / 'css').glob('*.css')):
         text = path.read_text(encoding='utf-8')
         updated = text
         for name in names:
-            updated = re.sub(r'(?<![\w.-])(' + re.escape(name) + r'\?v=)\d+', rf'\g<1>{new_version}', updated)
+            reference = os.path.relpath(ROOT / name, path.parent).replace(os.sep, '/') if path.suffix == '.css' else name
+            updated = re.sub(r'(?<![\w.-])(' + re.escape(reference) + r'\?v=)\d+', rf'\g<1>{new_version}', updated)
         if updated != text:
             path.write_text(updated, encoding='utf-8')
     return new_version
