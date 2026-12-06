@@ -910,9 +910,14 @@ function decorateProducts(){
 }
 function decorateShoppingList(){
   if(!shoppingList)return;
-  reconcileDishContributions();
+  // Nettoyage et reprise des quantités : seulement une fois la branche Plats branchée (après
+  // la synchronisation), comme avant ; l'affichage seul est posé dès le premier rendu.
+  const synced=Boolean(dialog);
+  if(synced)reconcileDishContributions();
   shoppingList.querySelectorAll('.list-row[data-name]').forEach(row=>{
     const name=String(row.dataset.name||'');
+    // Liste en chargement ou verrouillée : garder la quantité déjà affichée plutôt que l'effacer.
+    if(window.COURSES_LIST?.recipeState?.(name)===null)return;
     const text=shoppingAmount(name);
     const countBadge=row.querySelector('.list-qty');
     let measured=row.querySelector('.list-measured-quantity');
@@ -932,7 +937,7 @@ function decorateShoppingList(){
     if(text==='Quantité à vérifier')countBadge?.classList.remove('is-measured-count');
     else countBadge?.classList.add('is-measured-count');
   });
-  migrateLegacyQuantities();
+  if(synced)migrateLegacyQuantities();
 }
 function decorateDishRows(){
   if(!dialog?.open||!list)return;
@@ -1108,6 +1113,16 @@ window.COURSES_QUANTITIES=Object.freeze({
   setServings,
   bind
 });
+// Ma liste : le poids et les besoins des plats sont affichés dès le premier rendu de la liste,
+// sans attendre la branche Plats (sinon les lignes changeaient juste après l'ouverture).
+function bindShoppingList(){
+  if(shoppingList||typeof document.getElementById!=='function'||typeof document.addEventListener!=='function')return;
+  shoppingList=document.getElementById('listItems');
+  if(!shoppingList)return;
+  ensureStyles();
+  bindUiEvents();
+  scheduleShoppingListRefresh();
+}
 function bind(){
   dialog=document.getElementById('dishDialog');
   list=dialog?.querySelector('.dish-sheet-list');
@@ -1125,4 +1140,5 @@ function bind(){
   document.dispatchEvent(new CustomEvent('courses:quantities-ready'));
   return true;
 }
+bindShoppingList();
 })();

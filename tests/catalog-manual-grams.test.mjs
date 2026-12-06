@@ -204,6 +204,10 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // Un seul toucher ouvre le clavier : focus sans défilement, toucher natif conservé (pas de preventDefault).
   assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',\(\)=>\{\s*if\(document\.activeElement!==input\)input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:true\}\);/);
   assert.match(app,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
+  // Ouverture fluide : la page est maintenue à l'origine image par image pendant l'animation du clavier.
+  assert.match(app,/function holdProductPageDuringKeyboard\(session\)/);
+  assert.match(app,/holdProductPageDuringKeyboard\(session\);\s*keepProductEditorAboveKeyboard\(\);/);
+  assert.match(app,/cancelAnimationFrame\(session\.holdFrame\);\s*document\.removeEventListener/);
   assert.match(app,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const overflow=/);
   // Carte toujours remontée : seconde mesure clavier ouvert, place ajoutée aux dernières rangées, repli si la zone ne rétrécit pas.
   assert.match(app,/session\.settleTimer=setTimeout\(\(\)=>alignProductEditorAboveKeyboard\(session,true\),480\);/);
