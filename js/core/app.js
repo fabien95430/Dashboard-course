@@ -815,6 +815,8 @@ const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
 // Fermeture : le sélecteur s'efface en douceur avant de rendre la carte (durée de productEditorOut).
 const PRODUCT_EDITOR_CLOSE_MS=240;
+// Délai après un toucher dans le sélecteur pendant lequel une sortie du champ ne le ferme pas.
+const PRODUCT_EDITOR_BLUR_GRACE_MS=400;
 // Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
 // part de l'écran couverte par le pavé numérique et sa barre ˄˅✓, mesurée sur iPhone.
 const PRODUCT_EDITOR_KEYBOARD_RATIO=.42;
@@ -910,6 +912,14 @@ function openProductQuantityEditor(card,name){
     keepProductEditorAboveKeyboard();
   });
   input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();closeProductQuantityEditor({commit:true})}});
+  // ✓ de la barre du clavier iOS : il ferme le clavier sans touche Entrée, on valide donc à la sortie du champ.
+  // Un toucher sur − / + du sélecteur juste avant ne compte pas : le sélecteur reste ouvert.
+  editor.addEventListener('pointerdown',()=>{session.touchedAt=Date.now()},true);
+  input.addEventListener('blur',()=>setTimeout(()=>{
+    if(productQuantityEditor!==session||editor.contains(document.activeElement))return;
+    if(Date.now()-(session.touchedAt||0)<PRODUCT_EDITOR_BLUR_GRACE_MS)return;
+    closeProductQuantityEditor({commit:true});
+  },0));
   editor.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeProductQuantityEditor({commit:false})}});
   session.outside=event=>{if(!editor.contains(event.target))closeProductQuantityEditor({commit:true})};
   session.viewport=()=>keepProductEditorAboveKeyboard();

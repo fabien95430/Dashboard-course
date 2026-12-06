@@ -208,6 +208,8 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/scroller\.style\.setProperty\('padding-bottom',/);
   assert.match(app,/session\.paddedScroller\?\.style\.removeProperty\('padding-bottom'\);/);
   assert.match(app,/height\*PRODUCT_EDITOR_KEYBOARD_RATIO/);
+  // ✓ du clavier iOS : la sortie du champ valide, sauf juste après un toucher dans le sélecteur.
+  assert.match(app,/input\.addEventListener\('blur',\(\)=>setTimeout\(\(\)=>\{[\s\S]*?PRODUCT_EDITOR_BLUR_GRACE_MS[\s\S]*?closeProductQuantityEditor\(\{commit:true\}\);/);
   // Validation : le sélecteur s'efface en douceur, sauf si le téléphone réduit les animations.
   assert.match(app,/session\.editor\.classList\.add\('is-closing'\);\s*setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
   // Badge C : poids sur deux lignes dans le rond.
