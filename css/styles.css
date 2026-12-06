@@ -630,6 +630,8 @@ html #products .product.is-deferred{display:none!important}
   align-items:start;
   padding:7px 7px 9px;
   overflow:hidden;
+  /* Contour du sélecteur de poids : il s'efface en même temps que lui. */
+  transition:border-color .24s ease,box-shadow .24s ease;
 }
 .product:active{transform:scale(.98)}
 .product.is-selected{
@@ -1572,6 +1574,9 @@ body{
 .product-quantity-editor>.product-quantity-value{animation-delay:.12s}
 .product-quantity-editor>.product-quantity-steps{animation-delay:.2s}
 @keyframes productEditorIn{from{opacity:0}to{opacity:1}}
+/* Fermeture : fondu léger vers la carte, sans geste brusque (PRODUCT_EDITOR_CLOSE_MS dans app.js). */
+.product-quantity-editor.is-closing{pointer-events:none;animation:productEditorOut .24s ease-in both}
+@keyframes productEditorOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
 @keyframes productEditorPop{0%{opacity:0;transform:scale(.2) translateY(10px)}60%{opacity:1;transform:scale(1.12)}80%{transform:scale(.96)}100%{opacity:1;transform:none}}
 .product-quantity-sparks{
   position:absolute;

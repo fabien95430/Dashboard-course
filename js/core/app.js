@@ -813,6 +813,11 @@ function productCard(product){
 const PRODUCT_LONG_PRESS_MS=450;
 const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
+// Fermeture : le sélecteur s'efface en douceur avant de rendre la carte (durée de productEditorOut).
+const PRODUCT_EDITOR_CLOSE_MS=240;
+// Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
+// part de l'écran couverte par le pavé numérique et sa barre ˄˅✓, mesurée sur iPhone.
+const PRODUCT_EDITOR_KEYBOARD_RATIO=.42;
 let productQuantityEditor=null;
 function manualEntryUnit(name){
   return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
@@ -870,7 +875,7 @@ function openProductQuantityEditor(card,name){
     '</span>';
   // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
   const start=grams||Math.min(MANUAL_GRAMS_MAX,count&&reference?count*reference:reference);
-  const session={card,name,editor,value:start,initial:grams};
+  const session={card,name,editor,value:start,initial:grams,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
   const input=editor.querySelector('input');
   const render=()=>{
     if(document.activeElement!==input||Number(input.value)!==session.value)input.value=session.value?String(session.value):'';
@@ -919,23 +924,41 @@ function openProductQuantityEditor(card,name){
   editor.querySelector('.is-plus').focus({preventScroll:true});
 }
 // Clavier ouvert : la carte remonte juste au-dessus si le clavier la recouvre (cartes du bas de l'écran).
+// Deux mesures : pendant l'ouverture du clavier, puis une fois ouvert (iOS annule parfois un défilement en cours).
 function keepProductEditorAboveKeyboard(){
   const session=productQuantityEditor;
   if(!session||document.activeElement!==session.editor.querySelector('input'))return;
   clearTimeout(session.scrollTimer);
-  // Attend la fin de l'ouverture du clavier : visualViewport donne alors la hauteur réellement visible.
-  session.scrollTimer=setTimeout(()=>{
-    if(productQuantityEditor!==session||!session.card.isConnected)return;
-    // Si iOS a malgré tout fait glisser la page, on la remet en place : seule la grille bouge.
-    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
-    const viewport=window.visualViewport;
-    const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
-    const overflow=session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-visibleBottom;
-    if(overflow<=0)return;
-    const scroller=productScrollParent(session.card);
-    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    scroller.scrollBy({top:overflow,behavior:reduce?'auto':'smooth'});
-  },120);
+  clearTimeout(session.settleTimer);
+  session.scrollTimer=setTimeout(()=>alignProductEditorAboveKeyboard(session,false),120);
+  session.settleTimer=setTimeout(()=>alignProductEditorAboveKeyboard(session,true),480);
+}
+function productEditorVisibleBottom(session,settled){
+  const viewport=window.visualViewport;
+  const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
+  const height=viewport?viewport.height:window.innerHeight;
+  // Zone visible inchangée alors que le clavier est ouvert : on retire la hauteur estimée du clavier.
+  const unchanged=height>session.baseHeight-100;
+  if(settled&&unchanged&&window.matchMedia?.('(pointer: coarse)').matches)return visibleBottom-Math.round(height*PRODUCT_EDITOR_KEYBOARD_RATIO);
+  return visibleBottom;
+}
+function alignProductEditorAboveKeyboard(session,settled){
+  if(productQuantityEditor!==session||!session.card.isConnected)return;
+  if(document.activeElement!==session.editor.querySelector('input'))return;
+  // Si iOS a malgré tout fait glisser la page, on la remet en place : seule la grille bouge.
+  if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  const overflow=Math.ceil(session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-productEditorVisibleBottom(session,settled));
+  if(overflow<=0)return;
+  const scroller=productScrollParent(session.card);
+  // Dernières rangées : la grille n'a pas assez de place pour défiler, on lui ajoute le manque en bas.
+  const room=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop;
+  if(room<overflow&&scroller!==document.scrollingElement){
+    const padding=parseFloat(getComputedStyle(scroller).paddingBottom)||0;
+    scroller.style.setProperty('padding-bottom',Math.ceil(padding+overflow-room)+'px','important');
+    session.paddedScroller=scroller;
+  }
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  scroller.scrollBy({top:overflow,behavior:reduce?'auto':'smooth'});
 }
 function productScrollParent(node){
   for(let el=node.parentElement;el&&el!==document.body;el=el.parentElement){
@@ -949,10 +972,18 @@ function closeProductQuantityEditor({commit=true}={}){
   if(!session)return;
   productQuantityEditor=null;
   clearTimeout(session.scrollTimer);
+  clearTimeout(session.settleTimer);
   document.removeEventListener('pointerdown',session.outside,true);
   window.visualViewport?.removeEventListener('resize',session.viewport);
-  session.editor.remove();
+  session.paddedScroller?.style.removeProperty('padding-bottom');
   session.card.classList.remove('is-editing-quantity');
+  // Retour en douceur à la carte : le sélecteur s'efface (immédiat si le téléphone réduit les animations).
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(reduce)session.editor.remove();
+  else{
+    session.editor.classList.add('is-closing');
+    setTimeout(()=>session.editor.remove(),PRODUCT_EDITOR_CLOSE_MS);
+  }
   if(!commit||session.value===session.initial)return;
   void setManualGrams(session.name,session.value);
 }
