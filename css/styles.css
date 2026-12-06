@@ -630,6 +630,8 @@ html #products .product.is-deferred{display:none!important}
   align-items:start;
   padding:7px 7px 9px;
   overflow:hidden;
+  /* Contour du sélecteur de poids : il s'efface en même temps que lui. */
+  transition:border-color .24s ease,box-shadow .24s ease;
 }
 .product:active{transform:scale(.98)}
 .product.is-selected{
@@ -1572,6 +1574,24 @@ body{
 .product-quantity-editor>.product-quantity-value{animation-delay:.12s}
 .product-quantity-editor>.product-quantity-steps{animation-delay:.2s}
 @keyframes productEditorIn{from{opacity:0}to{opacity:1}}
+/* Fermeture (option A) : le rebond 5B à l'envers, sans étincelles, sur fond uni ; le sélecteur disparaît
+   (PRODUCT_EDITOR_CLOSE_MS = 560 ms dans app.js) et le contenu de la carte revient avec le même rebond. */
+.product-quantity-editor.is-closing{pointer-events:none;animation:productEditorOut .12s .42s linear both}
+.product.is-returning>.media,
+.product.is-returning>.product-copy,
+.product.is-returning>.badge{animation:productEditorPop .5s cubic-bezier(.2,.8,.2,1) both}
+.product.is-returning>.media{animation-delay:.42s}
+.product.is-returning>.product-copy{animation-delay:.5s}
+.product.is-returning>.badge{animation-delay:.58s}
+.product-quantity-editor.is-closing>.product-quantity-steps,
+.product-quantity-editor.is-closing>.product-quantity-value,
+.product-quantity-editor.is-closing>.product-quantity-name{animation:productEditorPopOut .42s cubic-bezier(.8,0,.8,.2) both}
+.product-quantity-editor.is-closing>.product-quantity-steps{animation-delay:0s}
+.product-quantity-editor.is-closing>.product-quantity-value{animation-delay:.07s}
+.product-quantity-editor.is-closing>.product-quantity-name{animation-delay:.14s}
+.product-quantity-editor.is-closing .product-quantity-sparks{display:none}
+@keyframes productEditorOut{from{opacity:1}to{opacity:0}}
+@keyframes productEditorPopOut{0%{opacity:1;transform:none}20%{transform:scale(.96)}40%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:scale(.2) translateY(10px)}}
 @keyframes productEditorPop{0%{opacity:0;transform:scale(.2) translateY(10px)}60%{opacity:1;transform:scale(1.12)}80%{transform:scale(.96)}100%{opacity:1;transform:none}}
 .product-quantity-sparks{
   position:absolute;
@@ -1599,7 +1619,8 @@ body{
 }
 @media (prefers-reduced-motion:reduce){
   .product-quantity-editor,
-  .product-quantity-editor>*{animation:none!important}
+  .product-quantity-editor>*,
+  .product.is-returning>*{animation:none!important}
   .product-quantity-sparks{display:none}
 }
 .product-quantity-name{
