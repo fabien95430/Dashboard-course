@@ -1542,6 +1542,12 @@ body{
 }
 .product .badge .badge-amount{font-size:11.5px;font-weight:760;font-variant-numeric:tabular-nums}
 .product .badge .badge-unit{font-size:8px;font-weight:600;opacity:.85}
+/* Un seul contour : la bordure de la carte devient le trait foncé, au lieu d'un second trait
+   dessiné à l'intérieur par le sélecteur (double bordure décalée sur une carte déjà ajoutée). */
+.product.is-editing-quantity{
+  border:2px solid #2c563c;
+  box-shadow:0 12px 28px rgba(30,67,47,.2);
+}
 .product-quantity-editor{
   position:absolute;
   z-index:6;
@@ -1553,10 +1559,10 @@ body{
   gap:4px;
   padding:8px 7px 7px;
   box-sizing:border-box;
-  border-radius:inherit;
+  /* Rayon intérieur de la carte (22 px moins sa bordure de 2 px) : aucun liseré dans les coins. */
+  border-radius:20px;
   /* Fond opaque : la carte d'origine ne transparaît pas sous le sélecteur. */
   background:#fbfaf6;
-  box-shadow:inset 0 0 0 2px #2c563c,0 12px 28px rgba(30,67,47,.2);
   /* Effet 5B : la carte reste fixe, son contenu apparaît en rebond pendant les étincelles. */
   animation:productEditorIn .18s ease-out both;
 }
