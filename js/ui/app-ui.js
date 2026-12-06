@@ -363,9 +363,137 @@ function syncListConfirmation(event){
   syncListEmptyState(document.getElementById('listItems'));
 }
 
+/* Nouveautés après une mise à jour : une petite carte centrée, sur un voile qui masque l'appli.
+   - Texte par version dans WHATS_NEW (numéro interne → phrases courtes). Une version sans entrée
+     (mise à jour technique, photos de plats…) n'affiche rien.
+   - Affichée seulement quand l'écran de connexion vient de se fermer (événement courses:lock-changed),
+     jamais par-dessus le verrouillage ni par-dessus une autre fenêtre ouverte.
+   - « C'est noté » mémorise la version sur cet appareil ; un verrouillage pendant l'affichage la ferme
+     sans la valider, elle revient à l'ouverture suivante.
+   - Installation neuve : rien n'est affiché, la version courante est considérée comme vue. */
+const WHATS_NEW=Object.freeze({
+  931:Object.freeze([
+    'Appui long sur + pour choisir le poids exact',
+    'Poids affiché dans Ma liste, ajouté à celui des recettes'
+  ]),
+  933:Object.freeze([
+    'Favoris partagés entre tes appareils'
+  ])
+});
+const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
+// Clés écrites seulement après une première connexion (compte, coffre, autorisation HA, mode test).
+const WHATS_NEW_INSTALL_KEYS=['courses-account-v1','courses-secure-vault-v1','courses-external-auth-v1','courses-external-demo-items-v2'];
+const WHATS_NEW_SHOW_DELAY_MS=650;
+function appVersionNumber(version=APP_VERSION){
+  const number=Number(String(version||'').replace(/^v/i,''));
+  return Number.isInteger(number)&&number>0?number:0;
+}
+function whatsNewSeen(){
+  try{
+    const raw=localStorage.getItem(WHATS_NEW_SEEN_KEY);
+    if(raw!==null){const value=Number(raw);return Number.isInteger(value)&&value>=0?value:0}
+    // Aucune trace : appareil déjà utilisé avant cette fonction (dernière nouveauté seulement) ou installation neuve (rien).
+    const used=WHATS_NEW_INSTALL_KEYS.some(key=>localStorage.getItem(key)!==null);
+    return used?null:appVersionNumber();
+  }catch(_){return appVersionNumber()}
+}
+function rememberWhatsNewSeen(version){
+  try{localStorage.setItem(WHATS_NEW_SEEN_KEY,String(version))}catch(_){}
+}
+// Phrases à afficher, de la plus récente version à la plus ancienne non encore vue.
+function pendingWhatsNew(seen,current,notes=WHATS_NEW){
+  if(!current)return [];
+  const versions=Object.keys(notes).map(Number).filter(version=>version<=current).sort((a,b)=>b-a);
+  const unseen=seen===null?versions.slice(0,1):versions.filter(version=>version>seen);
+  return unseen.flatMap(version=>notes[version]||[]);
+}
+let whatsNewTimer=0;
+let whatsNewWaiting=null;
+function whatsNewDialog(){return document.getElementById('whatsNewDialog')}
+function appUnlocked(){
+  return !document.getElementById('app')?.classList.contains('is-locked')
+    &&!document.getElementById('securityOverlay')?.classList.contains('is-visible');
+}
+function reducedMotion(){
+  try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}
+}
+function showWhatsNew(){
+  whatsNewTimer=0;
+  const dialog=whatsNewDialog();
+  if(!dialog||dialog.open||!appUnlocked())return;
+  const current=appVersionNumber();
+  const lines=pendingWhatsNew(whatsNewSeen(),current);
+  if(!lines.length){if(current)rememberWhatsNewSeen(current);return}
+  // Une autre fenêtre est ouverte (nom de l'appareil famille…) : attendre sa fermeture.
+  const other=document.querySelector('dialog[open]');
+  if(other){
+    if(whatsNewWaiting!==other){
+      whatsNewWaiting=other;
+      other.addEventListener('close',()=>{whatsNewWaiting=null;scheduleWhatsNew()},{once:true});
+    }
+    return;
+  }
+  const list=document.getElementById('whatsNewList');
+  list.replaceChildren(...lines.map((text,index)=>{
+    const item=document.createElement('li');
+    item.textContent=text;
+    item.style.setProperty('--whats-new-index',String(index));
+    return item;
+  }));
+  document.getElementById('whatsNewVersion').textContent=shortVersionLabel(APP_VERSION);
+  dialog.dataset.version=String(current);
+  dialog.classList.remove('is-closing');
+  dialog.showModal();
+  document.getElementById('whatsNewOk')?.blur();
+}
+function scheduleWhatsNew(){
+  clearTimeout(whatsNewTimer);
+  whatsNewTimer=setTimeout(showWhatsNew,WHATS_NEW_SHOW_DELAY_MS);
+}
+function closeWhatsNew(validated){
+  const dialog=whatsNewDialog();
+  if(!dialog?.open)return;
+  if(!validated){dialog.classList.remove('is-closing');dialog.close();return}
+  rememberWhatsNewSeen(Number(dialog.dataset.version)||appVersionNumber());
+  window.CoursesHaptics?.play('success');
+  if(reducedMotion()){dialog.close();return}
+  // Sortie : la carte s'efface, puis le voile ; la fenêtre se ferme à la fin du voile.
+  dialog.classList.add('is-closing');
+  let fallback=0;
+  const finish=event=>{
+    if(event&&event.target!==dialog)return;
+    dialog.removeEventListener('animationend',finish);
+    clearTimeout(fallback);
+    if(!dialog.classList.contains('is-closing'))return;
+    dialog.classList.remove('is-closing');
+    if(dialog.open)dialog.close();
+  };
+  dialog.addEventListener('animationend',finish);
+  fallback=setTimeout(finish,1000);
+}
+function bindWhatsNew(){
+  const dialog=whatsNewDialog();
+  if(!dialog)return;
+  // La carte se valide uniquement par son bouton.
+  dialog.addEventListener('cancel',event=>event.preventDefault());
+  document.getElementById('whatsNewOk')?.addEventListener('click',()=>closeWhatsNew(true));
+  if(appUnlocked())scheduleWhatsNew();
+}
+// Installation neuve : la version courante est vue d'office, avant toute première connexion.
+(()=>{
+  const seen=whatsNewSeen(),current=appVersionNumber();
+  if(seen!==null&&current&&seen>=current)rememberWhatsNewSeen(seen);
+})();
+document.addEventListener('courses:lock-changed',event=>{
+  if(event.detail?.locked===false){scheduleWhatsNew();return}
+  clearTimeout(whatsNewTimer);whatsNewTimer=0;
+  closeWhatsNew(false);
+});
+
 function bind(){
   syncPageVersions();
   syncListEmptyState(document.getElementById('listItems'));
+  bindWhatsNew();
 }
 
 syncPageVersions();

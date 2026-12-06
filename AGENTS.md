@@ -178,6 +178,10 @@ Les trois marqueurs de version `.page-version` restent présents dans les en-tê
 
 Une modification de documentation ou de consignes agent uniquement, sans changement de l’application, ne nécessite pas d’incrémenter la version visible.
 
+## Nouveautés après une mise à jour
+
+`js/ui/app-ui.js` affiche une petite carte « Nouveautés » une seule fois par version, juste après la fermeture de l'écran de connexion (jamais par-dessus le verrouillage ni une autre fenêtre). Le texte se trouve dans `WHATS_NEW` : numéro interne de version → 1 à 4 phrases courtes (70 caractères maximum). Pour une fonctionnalité visible par l'utilisateur, ajouter son entrée dans le même commit que l'incrément de version ; une version sans entrée (correctif, photos de plats…) n'affiche rien. La version validée est mémorisée sur l'appareil (`courses-whats-new-seen-v1`) ; une installation neuve n'affiche rien.
+
 ## Intégration rapide des demandes
 
 Avant toute intégration, vérifier si l’élément existe déjà dans l’application et dans les assets locaux.
