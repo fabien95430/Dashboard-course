@@ -172,6 +172,7 @@
   --gold-hairline:rgba(176,158,112,.22);
   --gold-rule:rgba(154,138,94,.7);
   --deep-green-button:linear-gradient(180deg,#2f6345,#1f4630);
+  --whats-new-veil:rgba(246,244,237,.46);
 }
 html,body{
   margin:0;
@@ -871,14 +872,14 @@ html #products .product.is-deferred{display:none!important}
 }
 .setup-error{color:#cf4141}
 
-/* NOUVEAUTÉS APRÈS MISE À JOUR (js/ui/app-ui.js) — voile opaque, carte centrée, lignes en cascade. */
+/* NOUVEAUTÉS APRÈS MISE À JOUR (js/ui/app-ui.js) — Ma liste floutée dès l'ouverture, carte centrée, lignes en cascade. */
 .whats-new-dialog{
   position:fixed;inset:0;width:100vw;width:100dvw;height:100vh;height:100dvh;max-width:none;max-height:none;
   margin:0;padding:max(24px,env(safe-area-inset-top)) 32px max(24px,env(safe-area-inset-bottom));border:0;
   box-sizing:border-box;display:none;place-items:center;overflow:auto;color:var(--text);
-  background:linear-gradient(180deg,rgba(250,248,242,.94),rgba(240,238,230,.97)),url(../marble-ivory-sage-v852.jpg) center/cover;
-  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);
-  animation:whatsNewVeilIn .5s cubic-bezier(.2,.7,.2,1) both;
+  /* Présent dès la première image (pas de fondu d'entrée) : Ma liste n'apparaît jamais nette avant la carte. */
+  background:var(--whats-new-veil);
+  -webkit-backdrop-filter:blur(18px) saturate(1.05);backdrop-filter:blur(18px) saturate(1.05);
 }
 .whats-new-dialog[open]{display:grid}
 .whats-new-dialog::backdrop{background:transparent}
@@ -886,34 +887,34 @@ html #products .product.is-deferred{display:none!important}
   position:relative;width:min(100%,318px);box-sizing:border-box;padding:30px 26px 16px;border-radius:32px;text-align:center;
   background:linear-gradient(180deg,#fffffd,#f8f6ef);border:1px solid rgba(255,255,255,.9);
   box-shadow:0 30px 80px rgba(20,34,25,.16),inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px var(--gold-hairline);
-  animation:whatsNewCardIn .7s cubic-bezier(.16,1,.3,1) .35s both;
+  animation:whatsNewCardIn .7s cubic-bezier(.16,1,.3,1) .05s both;
 }
 .whats-new-card::before{content:"";position:absolute;inset:7px;border-radius:26px;border:1px solid var(--gold-hairline);pointer-events:none}
-.whats-new-eyebrow{margin:0;color:var(--gold);font-size:11px;font-weight:600;line-height:1;letter-spacing:.28em;text-transform:uppercase;animation:whatsNewFadeUp .5s ease-out .6s both}
-.whats-new-title{margin:10px 0 0;font-family:var(--serif);font-size:31px;font-weight:500;line-height:1.05;color:#12301f;animation:whatsNewFadeUp .55s ease-out .68s both}
+.whats-new-eyebrow{margin:0;color:var(--gold);font-size:11px;font-weight:600;line-height:1;letter-spacing:.28em;text-transform:uppercase;animation:whatsNewFadeUp .5s ease-out .3s both}
+.whats-new-title{margin:10px 0 0;font-family:var(--serif);font-size:31px;font-weight:500;line-height:1.05;color:#12301f;animation:whatsNewFadeUp .55s ease-out .36s both}
 .whats-new-rule{display:flex;align-items:center;justify-content:center;gap:9px;margin:14px auto 16px}
-.whats-new-rule span{width:42px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-rule));transform-origin:right;animation:whatsNewRuleIn .6s cubic-bezier(.16,1,.3,1) .8s both}
+.whats-new-rule span{width:42px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-rule));transform-origin:right;animation:whatsNewRuleIn .6s cubic-bezier(.16,1,.3,1) .48s both}
 .whats-new-rule span:last-child{transform-origin:left;background:linear-gradient(270deg,transparent,var(--gold-rule))}
-.whats-new-rule b{width:5px;height:5px;background:var(--gold-gem);transform:rotate(45deg);animation:whatsNewGem .5s cubic-bezier(.16,1,.3,1) .85s both}
+.whats-new-rule b{width:5px;height:5px;background:var(--gold-gem);transform:rotate(45deg);animation:whatsNewGem .5s cubic-bezier(.16,1,.3,1) .52s both}
 .whats-new-list{list-style:none;margin:0 6px 22px;padding:0;display:grid;gap:12px;text-align:left}
-.whats-new-list li{display:grid;grid-template-columns:5px minmax(0,1fr);column-gap:12px;align-items:start;color:#2f4236;font-size:15px;line-height:1.42;animation:whatsNewLineDown .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(1s + var(--whats-new-index,0) * .18s)}
+.whats-new-list li{display:grid;grid-template-columns:5px minmax(0,1fr);column-gap:12px;align-items:start;color:#2f4236;font-size:15px;line-height:1.42;animation:whatsNewLineDown .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(.65s + var(--whats-new-index,0) * .18s)}
 /* Repère de ligne : petit losange doré, comme celui du filet sous le titre. */
 .whats-new-list li::before{content:"";width:5px;height:5px;margin-top:.6em;background:var(--gold-gem);transform:rotate(45deg)}
 .whats-new-ok{
   display:block;width:100%;height:48px;border:0;border-radius:999px;background:var(--deep-green-button);color:#f7f3e6;
   font-size:15.5px;font-weight:600;letter-spacing:.03em;box-shadow:0 10px 22px rgba(25,60,40,.28),inset 0 1px 0 rgba(255,255,255,.16);
-  animation:whatsNewFadeUp .5s ease-out 1.5s both;transition:transform .14s ease,filter .14s ease;
+  animation:whatsNewFadeUp .5s ease-out 1.15s both;transition:transform .14s ease,filter .14s ease;
 }
 .whats-new-ok:active{transform:scale(.965);filter:brightness(1.12)}
 .whats-new-ok:focus{outline:none}
 .whats-new-ok:focus-visible{outline:2px solid var(--gold-rule);outline-offset:3px}
-.whats-new-version{margin:11px 0 0;color:#a9b0a8;font-size:11px;font-weight:500;letter-spacing:.08em;animation:whatsNewFade .5s ease-out 1.65s both}
-.whats-new-dialog.is-closing{animation:whatsNewVeilOut .45s ease-in .2s forwards}
-.whats-new-dialog.is-closing .whats-new-card{animation:whatsNewCardOut .4s cubic-bezier(.4,0,.8,.4) forwards}
-@keyframes whatsNewVeilIn{from{opacity:0}to{opacity:1}}
+.whats-new-version{margin:11px 0 0;color:#a9b0a8;font-size:11px;font-weight:500;letter-spacing:.08em;animation:whatsNewFade .5s ease-out 1.3s both}
+/* Sortie en un seul mouvement : la carte se pose et s'efface pendant que le flou se dissipe. */
+.whats-new-dialog.is-closing{animation:whatsNewVeilOut .5s cubic-bezier(.4,0,.2,1) .06s forwards}
+.whats-new-dialog.is-closing .whats-new-card{animation:whatsNewCardOut .34s cubic-bezier(.4,0,.2,1) forwards}
 @keyframes whatsNewVeilOut{from{opacity:1}to{opacity:0}}
 @keyframes whatsNewCardIn{from{opacity:0;transform:translateY(22px) scale(.94)}to{opacity:1;transform:none}}
-@keyframes whatsNewCardOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-10px) scale(.96)}}
+@keyframes whatsNewCardOut{from{opacity:1;transform:none;filter:blur(0)}to{opacity:0;transform:scale(.94);filter:blur(3px)}}
 @keyframes whatsNewFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes whatsNewFade{from{opacity:0}to{opacity:1}}
 @keyframes whatsNewRuleIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}

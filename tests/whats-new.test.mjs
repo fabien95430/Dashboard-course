@@ -13,7 +13,7 @@ function extract(name){
   const end=ui.indexOf('\n}\n',start);
   return ui.slice(start,end+2);
 }
-const constants=ui.slice(ui.indexOf('const WHATS_NEW='),ui.indexOf('const WHATS_NEW_SHOW_DELAY_MS='));
+const constants=ui.slice(ui.indexOf('const WHATS_NEW='),ui.indexOf('function appVersionNumber('));
 function harness(storage=new Map(),version='v932'){
   const localStorage={getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value))};
   const context={localStorage,APP_VERSION:version,Number,String,Object,Math};
@@ -70,7 +70,23 @@ test('la carte est dans le shell, losange doré au lieu de coche, avec animation
   assert.match(index,/<dialog id="whatsNewDialog" class="whats-new-dialog"/);
   assert.match(index,/id="whatsNewOk"[^>]*>C’est noté</);
   assert.doesNotMatch(index.slice(index.indexOf('id="whatsNewDialog"'),index.indexOf('</dialog>',index.indexOf('id="whatsNewDialog"'))),/<svg/);
-  assert.match(styles,/\.whats-new-list li\{[^}]*animation-delay:calc\(1s \+ var\(--whats-new-index,0\) \* \.18s\)/);
+  assert.match(styles,/\.whats-new-list li\{[^}]*animation-delay:calc\(\.65s \+ var\(--whats-new-index,0\) \* \.18s\)/);
   assert.match(styles,/\.whats-new-list li::before\{content:"";[^}]*background:var\(--gold-gem\);transform:rotate\(45deg\)\}/,'losange doré devant chaque ligne');
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)\{\s*\.whats-new-dialog/);
+});
+
+test('la carte s’ouvre dans la même image que le déverrouillage, sur Ma liste floutée',()=>{
+  const schedule=extract('scheduleWhatsNew');
+  assert.match(schedule,/queueMicrotask\(showWhatsNew\)/,'aucune attente : Ma liste ne doit pas apparaître nette avant la carte');
+  assert.doesNotMatch(schedule,/setTimeout/);
+  const veil=styles.match(/\.whats-new-dialog\{[^}]*\}/)?.[0]||'';
+  assert.match(veil,/backdrop-filter:blur\(18px\)/);
+  assert.match(veil,/background:var\(--whats-new-veil\)/);
+  assert.doesNotMatch(veil,/animation:/,'pas de fondu d’entrée du voile');
+  assert.match(styles,/\.whats-new-card\{[^}]*animation:whatsNewCardIn \.7s cubic-bezier\(\.16,1,\.3,1\) \.05s both/);
+});
+
+test('la sortie est un seul mouvement : carte posée et effacée pendant que le flou se dissipe',()=>{
+  assert.match(styles,/\.whats-new-dialog\.is-closing\{animation:whatsNewVeilOut \.5s[^}]*\}/);
+  assert.match(styles,/@keyframes whatsNewCardOut\{from\{opacity:1;transform:none;filter:blur\(0\)\}to\{opacity:0;transform:scale\(\.94\);filter:blur\(3px\)\}\}/);
 });

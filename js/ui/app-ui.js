@@ -383,7 +383,6 @@ const WHATS_NEW=Object.freeze({
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
 // Clés écrites seulement après une première connexion (compte, coffre, autorisation HA, mode test).
 const WHATS_NEW_INSTALL_KEYS=['courses-account-v1','courses-secure-vault-v1','courses-external-auth-v1','courses-external-demo-items-v2'];
-const WHATS_NEW_SHOW_DELAY_MS=650;
 function appVersionNumber(version=APP_VERSION){
   const number=Number(String(version||'').replace(/^v/i,''));
   return Number.isInteger(number)&&number>0?number:0;
@@ -407,7 +406,7 @@ function pendingWhatsNew(seen,current,notes=WHATS_NEW){
   const unseen=seen===null?versions.slice(0,1):versions.filter(version=>version>seen);
   return unseen.flatMap(version=>notes[version]||[]);
 }
-let whatsNewTimer=0;
+let whatsNewQueued=0;
 let whatsNewWaiting=null;
 function whatsNewDialog(){return document.getElementById('whatsNewDialog')}
 function appUnlocked(){
@@ -418,7 +417,7 @@ function reducedMotion(){
   try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}
 }
 function showWhatsNew(){
-  whatsNewTimer=0;
+  whatsNewQueued=0;
   const dialog=whatsNewDialog();
   if(!dialog||dialog.open||!appUnlocked())return;
   const current=appVersionNumber();
@@ -446,9 +445,13 @@ function showWhatsNew(){
   dialog.showModal();
   document.getElementById('whatsNewOk')?.blur();
 }
+// Ouverture dans la même image que la fermeture de l'écran de connexion : la carte apparaît avant
+// Ma liste. La micro-tâche laisse d'abord s'ouvrir une fenêtre demandée dans le même geste
+// (nom de l'appareil famille), que la carte attend alors.
 function scheduleWhatsNew(){
-  clearTimeout(whatsNewTimer);
-  whatsNewTimer=setTimeout(showWhatsNew,WHATS_NEW_SHOW_DELAY_MS);
+  if(whatsNewQueued)return;
+  whatsNewQueued=1;
+  queueMicrotask(showWhatsNew);
 }
 function closeWhatsNew(validated){
   const dialog=whatsNewDialog();
@@ -457,7 +460,7 @@ function closeWhatsNew(validated){
   rememberWhatsNewSeen(Number(dialog.dataset.version)||appVersionNumber());
   window.CoursesHaptics?.play('success');
   if(reducedMotion()){dialog.close();return}
-  // Sortie : la carte s'efface, puis le voile ; la fenêtre se ferme à la fin du voile.
+  // Sortie : la carte se pose en s'effaçant pendant que le flou se dissipe ; fermeture à la fin du voile.
   dialog.classList.add('is-closing');
   let fallback=0;
   const finish=event=>{
@@ -486,7 +489,7 @@ function bindWhatsNew(){
 })();
 document.addEventListener('courses:lock-changed',event=>{
   if(event.detail?.locked===false){scheduleWhatsNew();return}
-  clearTimeout(whatsNewTimer);whatsNewTimer=0;
+  whatsNewQueued=0;
   closeWhatsNew(false);
 });
 
