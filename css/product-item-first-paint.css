@@ -200,7 +200,8 @@ html .catalog-view>#products.is-catalog-mode-hidden{
 
 /* Tuiles du Catalogue et vignettes : géométrie finale dès la première image, sans saut quand
    product-item-images.js arrive (ces règles vivaient dans une feuille injectée après coup). */
-.catalog-view .product .badge{
+/* Un poids saisi (« 1,25 » / « kg », styles.css) agrandit le badge rond sur deux lignes. */
+.catalog-view .product .badge:not(.is-measured){
   width:27px!important;
   height:27px!important;
 }
