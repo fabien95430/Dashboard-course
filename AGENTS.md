@@ -16,6 +16,7 @@ Le dépôt, branche `main`, est la source de vérité. Lire les fichiers concern
 ## Quantités de courses et origine des ajouts (règles validées)
 
 - Un ajout manuel représente une unité du produit, sans poids affiché. Le compteur d'unités reste indépendant du besoin des plats.
+- Exception validée : pour un produit affiché « Poids » et compté en grammes, l'appui long sur + du Catalogue ouvre un sélecteur qui accepte un poids libre (1 à 10 000 g). Ce poids est un seul article portant la ligne « Quantité manuelle v1 : 1250 g » dans sa note (liste Home Assistant ou stockage famille). Il remplace les unités manuelles de ce produit, s'affiche tel quel dans Ma liste et s'additionne aux besoins des plats. Le tap court garde le compteur ; les autres produits ont un sélecteur − / + par unité.
 - Un plat porte un besoin exact par ingrédient, avec son unité (g, ml ou pièce) et le nombre de portions effectif ; ne pas arrondir un ingrédient en vrac.
 - En cas de cumul manuel + recette, convertir les unités manuelles uniquement avec une référence individuelle documentée, puis additionner. Exemple : une carotte de 125 g pour l'apéritif et 300 g pour une recette donnent 425 g.
 - Cumuler les besoins exacts des différents plats avant tout arrondi. Pour un produit emballé, retenir le conditionnement courant documenté et le nombre supérieur de conditionnements ; 200 + 80 g de sauce tomate avec un pot de référence de 400 g donnent 400 g à acheter. Un produit emballé ajouté manuellement seul n'affiche aucun grammage.

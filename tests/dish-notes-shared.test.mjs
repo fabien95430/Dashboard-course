@@ -50,7 +50,7 @@ test('le marqueur lit la liste partagée : un ingrédient acheté rend le plat p
 });
 
 test('js/core/app.js écrit la note dans Home Assistant et le marqueur ne garde plus les plats seulement en local',()=>{
-  assert.match(app,/window\.COURSES_LIST=Object\.freeze\(\{getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState\}\)/);
+  assert.match(app,/window\.COURSES_LIST=Object\.freeze\(\{getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState,setManualGrams\}\)/);
   assert.match(app,/await todoService\('update_item',\{item:uid,description\}\)/);
   assert.match(marker,/window\.COURSES_LIST\?\.dishNotes\?\.\(\)/);
   assert.match(marker,/await tagDish\(dish,entry\.ingredients,entry\.needs\?\{needs:entry\.needs\}:\{before:entry\.before\|\|null\}\)/);

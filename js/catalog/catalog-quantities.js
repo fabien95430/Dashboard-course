@@ -3,7 +3,8 @@
 
 // Références techniques utilisées uniquement pour convertir un besoin de recette
 // en nombre d'unités à ajouter. Dans Ma liste, le besoin des recettes est arrondi
-// à ce format de référence ; aucun grammage n'est affiché pour un ajout manuel seul.
+// à ce format de référence ; aucun grammage n'est affiché pour un ajout manuel seul,
+// sauf un poids saisi au sélecteur du Catalogue (« Quantité manuelle v1 », voir js/core/app.js).
 const PURCHASE_REFERENCES=Object.freeze({
   'Spaghetti':{amount:500,unit:'g'},
   'Penne':{amount:500,unit:'g'},
@@ -667,7 +668,7 @@ function aggregateContribution(name,replaceDish='',replaceAmount=undefined){
 function cumulativeQuantityFor(name,dish=currentDish(),count=servings()){
   const need=needFor(name,dish,count);
   const aggregate=aggregateContribution(name,dish,need===null?0:need);
-  return aggregate.manual+aggregate.unknown+quantityForNeed(name,aggregate.total,aggregate.present);
+  return aggregate.manual+(aggregate.measuredItems||0)+aggregate.unknown+quantityForNeed(name,aggregate.total,aggregate.present);
 }
 function storedCumulativeQuantity(name){
   const aggregate=aggregateContribution(name);
@@ -740,20 +741,29 @@ function migrateLegacyQuantities(){
     if(changed||generation!==migrationGeneration)scheduleShoppingListRefresh();
   });
 }
+// Produits au poids : le sélecteur du Catalogue accepte un poids libre en grammes.
+// Les autres produits gardent le compteur d'unités.
+function manualEntryUnit(name){
+  return purchaseLabel(name)==='Poids'&&recipeUnitFor(name)==='g'?'g':'unit';
+}
 function shoppingAmount(name){
   const aggregate=aggregateContribution(name);
   if(Object.keys(aggregate.pendingOwners||{}).length)return 'Quantité à vérifier';
-  if(!aggregate.present)return '';
+  // Poids saisi au Catalogue : quantité manuelle exacte, additionnée aux besoins des plats.
+  const measured=Number(aggregate.measured)||0;
+  if(measured>0&&recipeUnitFor(name)!=='g')return 'Quantité à vérifier';
+  if(!aggregate.present&&!(measured>0))return '';
   if(aggregate.unresolved||aggregate.unknown)return 'Quantité à vérifier';
-  if(!(aggregate.total>0))return 'Quantité à vérifier';
+  if(aggregate.present&&!(aggregate.total>0))return 'Quantité à vérifier';
   const unit=recipeUnitFor(name);
   const pack=purchaseReferenceFor(name);
   if(pack&&pack.unit===unit){
-    return formatNeed(name,(Math.ceil(aggregate.total/pack.amount)+aggregate.manual)*pack.amount);
+    const packs=aggregate.present?Math.ceil(aggregate.total/pack.amount):0;
+    return formatNeed(name,(packs+aggregate.manual)*pack.amount+measured);
   }
   const manualWeight=unit==='piece'?1:unit==='g'?MANUAL_UNIT_GRAMS[name]:null;
-  if(aggregate.manual&&!(manualWeight>0))return formatNeed(name,aggregate.total)+' + '+aggregate.manual+' unité'+(aggregate.manual>1?'s':'');
-  return formatNeed(name,aggregate.total+aggregate.manual*(manualWeight||0));
+  if(aggregate.manual&&!(manualWeight>0))return formatNeed(name,aggregate.total+measured)+' + '+aggregate.manual+' unité'+(aggregate.manual>1?'s':'');
+  return formatNeed(name,aggregate.total+measured+aggregate.manual*(manualWeight||0));
 }
 function setRecipeNeeds(dish,values){
   const dishName=String(dish||'').trim();
@@ -800,7 +810,8 @@ function formatNeed(name,need){
     if(need%10===0)return formatNumber(need/10)+' cl';
     return formatNumber(need)+' ml';
   }
-  if(need>=1000)return formatNumber(need/1000)+' kg';
+  // Kilogrammes arrondis à 10 g : un poids saisi (1 250 g) s'affiche « 1,25 kg ».
+  if(need>=1000)return String(Math.round(need/10)/100).replace('.',',')+' kg';
   return formatNumber(need)+' g';
 }
 function measuredQuantity(name,count){
@@ -1033,7 +1044,7 @@ async function addSelectedQuantities(){
       // Une unité déjà ajoutée manuellement reste réservée à l'achat manuel.
       // Les autres plats peuvent partager un même conditionnement.
       if(aggregate.unavailable||aggregate.unresolved||aggregate.unknown||Object.keys(aggregate.pendingOwners||{}).some(owner=>owner!==dishName)||!(amount>0)){result.failed++;continue}
-      const target=aggregate.manual+quantityForNeed(name,aggregate.total,true);
+      const target=aggregate.manual+(aggregate.measuredItems||0)+quantityForNeed(name,aggregate.total,true);
       const current=Math.max(0,Number(window.COURSES_LIST.getQuantity?.(name))||0);
       const need=[amount,recipeUnitFor(name)];
       let item;
@@ -1070,6 +1081,7 @@ window.COURSES_QUANTITIES=Object.freeze({
   resetRecipeNeeds,
   getPurchaseLabel:purchaseLabel,
   getCatalogDisplayLabel:catalogDisplayLabel,
+  getManualEntryUnit:manualEntryUnit,
   forgetDish,
   addSelected:addSelectedQuantities,
   setServings,
