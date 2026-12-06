@@ -213,7 +213,7 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // ✓ du clavier iOS : la sortie du champ valide, sauf juste après un toucher dans le sélecteur.
   assert.match(app,/input\.addEventListener\('blur',\(\)=>setTimeout\(\(\)=>\{[\s\S]*?PRODUCT_EDITOR_BLUR_GRACE_MS[\s\S]*?closeProductQuantityEditor\(\{commit:true\}\);/);
   // Validation : le sélecteur s'efface en douceur, sauf si le téléphone réduit les animations.
-  assert.match(app,/session\.editor\.classList\.add\('is-closing'\);\s*setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
+  assert.match(app,/session\.editor\.classList\.add\('is-closing'\);[\s\S]*?setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
   // Badge C : poids sur deux lignes dans le rond.
   assert.match(app,/<span class="badge-amount">/);
   const css=read('css/styles.css');
@@ -229,6 +229,9 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // Fermeture : effet 5B à l'envers.
   assert.match(css,/\.product-quantity-editor\.is-closing\{[^}]*animation:productEditorOut /);
   assert.match(css,/@keyframes productEditorPopOut/);
+  // Option A : le contenu de la carte revient avec le rebond de l'ouverture.
+  assert.match(css,/\.product\.is-returning>\.badge\{animation:productEditorPop/);
+  assert.match(app,/session\.card\.classList\.add\('is-returning'\);/);
   assert.match(css,/\.is-closing \.product-quantity-sparks\{display:none\}/);
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\s*\.product-quantity-editor,/);
 });

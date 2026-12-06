@@ -813,8 +813,11 @@ function productCard(product){
 const PRODUCT_LONG_PRESS_MS=450;
 const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
-// Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles), puis le sélecteur s'efface. Durée totale des animations .is-closing de css/styles.css.
-const PRODUCT_EDITOR_CLOSE_MS=620;
+// Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles) sur fond uni, puis le contenu
+// de la carte (image, nom, +) réapparaît avec le même rebond (option A validée). Durée totale des animations .is-closing de css/styles.css.
+const PRODUCT_EDITOR_CLOSE_MS=560;
+// Fin du rebond de retour du contenu de la carte (dernier délai + durée, css/styles.css).
+const PRODUCT_CARD_RETURN_MS=1100;
 // Délai après un toucher dans le sélecteur pendant lequel une sortie du champ ne le ferme pas.
 const PRODUCT_EDITOR_BLUR_GRACE_MS=400;
 // Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
@@ -923,6 +926,7 @@ function openProductQuantityEditor(card,name){
   session.outside=event=>{if(!editor.contains(event.target))closeProductQuantityEditor({commit:true})};
   session.viewport=()=>keepProductEditorAboveKeyboard();
   card.appendChild(editor);
+  card.classList.remove('is-returning');
   card.classList.add('is-editing-quantity');
   productQuantityEditor=session;
   render();
@@ -993,7 +997,9 @@ function closeProductQuantityEditor({commit=true}={}){
   if(reduce)session.editor.remove();
   else{
     session.editor.classList.add('is-closing');
+    session.card.classList.add('is-returning');
     setTimeout(()=>session.editor.remove(),PRODUCT_EDITOR_CLOSE_MS);
+    setTimeout(()=>{if(!session.card.querySelector('.product-quantity-editor'))session.card.classList.remove('is-returning')},PRODUCT_CARD_RETURN_MS);
   }
   if(!commit||session.value===session.initial)return;
   void setManualGrams(session.name,session.value);
