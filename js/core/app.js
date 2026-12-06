@@ -970,6 +970,16 @@ function productCard(product){
 const PRODUCT_LONG_PRESS_MS=450;
 const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
+// Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles) sur fond uni, puis le contenu
+// de la carte (image, nom, +) réapparaît avec le même rebond (option A validée). Durée totale des animations .is-closing de css/styles.css.
+const PRODUCT_EDITOR_CLOSE_MS=560;
+// Fin du rebond de retour du contenu de la carte (dernier délai + durée, css/styles.css).
+const PRODUCT_CARD_RETURN_MS=1100;
+// Délai après un toucher dans le sélecteur pendant lequel une sortie du champ ne le ferme pas.
+const PRODUCT_EDITOR_BLUR_GRACE_MS=400;
+// Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
+// part de l'écran couverte par le pavé numérique et sa barre ˄˅✓, mesurée sur iPhone.
+const PRODUCT_EDITOR_KEYBOARD_RATIO=.42;
 let productQuantityEditor=null;
 function manualEntryUnit(name){
   return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
@@ -1027,7 +1037,7 @@ function openProductQuantityEditor(card,name){
     '</span>';
   // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
   const start=grams||Math.min(MANUAL_GRAMS_MAX,count&&reference?count*reference:reference);
-  const session={card,name,editor,value:start,initial:grams};
+  const session={card,name,editor,value:start,initial:grams,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
   const input=editor.querySelector('input');
   const render=()=>{
     if(document.activeElement!==input||Number(input.value)!==session.value)input.value=session.value?String(session.value):'';
@@ -1049,50 +1059,77 @@ function openProductQuantityEditor(card,name){
     session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
     render();
   });
-  // Toucher du chiffre : focus sans défilement automatique. iOS ne fait plus glisser toute la page
-  // (en-tête et catégories sous la barre d'état) : seule la grille défile ensuite, comme au doigt.
-  editor.querySelector('.product-quantity-value').addEventListener('touchend',event=>{
-    if(document.activeElement===input||!event.cancelable)return;
-    event.preventDefault();
-    input.focus({preventScroll:true});
-  },{passive:false});
+  // Toucher du chiffre : focus sans défilement automatique, avant le toucher natif. Le toucher natif
+  // n'est pas annulé : il ouvre le clavier dès le premier toucher (l'annuler demandait un second toucher).
+  // Si iOS fait malgré tout glisser la page, alignProductEditorAboveKeyboard la remet en place.
+  editor.querySelector('.product-quantity-value').addEventListener('touchend',()=>{
+    if(document.activeElement!==input)input.focus({preventScroll:true});
+  },{passive:true});
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
     keepProductEditorAboveKeyboard();
   });
   input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();closeProductQuantityEditor({commit:true})}});
+  // ✓ de la barre du clavier iOS : il ferme le clavier sans touche Entrée, on valide donc à la sortie du champ.
+  // Un toucher sur − / + du sélecteur juste avant ne compte pas : le sélecteur reste ouvert.
+  editor.addEventListener('pointerdown',()=>{session.touchedAt=Date.now()},true);
+  input.addEventListener('blur',()=>setTimeout(()=>{
+    if(productQuantityEditor!==session||editor.contains(document.activeElement))return;
+    if(Date.now()-(session.touchedAt||0)<PRODUCT_EDITOR_BLUR_GRACE_MS)return;
+    closeProductQuantityEditor({commit:true});
+  },0));
   editor.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeProductQuantityEditor({commit:false})}});
   session.outside=event=>{if(!editor.contains(event.target))closeProductQuantityEditor({commit:true})};
   session.viewport=()=>keepProductEditorAboveKeyboard();
   card.appendChild(editor);
+  card.classList.remove('is-returning');
   card.classList.add('is-editing-quantity');
   productQuantityEditor=session;
   render();
   document.addEventListener('pointerdown',session.outside,true);
   window.visualViewport?.addEventListener('resize',session.viewport,{passive:true});
+  window.visualViewport?.addEventListener('scroll',session.viewport,{passive:true});
   window.CoursesHaptics?.play('tick');
   // Le clavier s'ouvre quand on touche le chiffre (iOS ne l'ouvre pas à la fin d'un appui long).
   editor.querySelector('.is-plus').focus({preventScroll:true});
 }
 // Clavier ouvert : la carte remonte juste au-dessus si le clavier la recouvre (cartes du bas de l'écran).
+// Deux mesures : pendant l'ouverture du clavier, puis une fois ouvert (iOS annule parfois un défilement en cours).
 function keepProductEditorAboveKeyboard(){
   const session=productQuantityEditor;
   if(!session||document.activeElement!==session.editor.querySelector('input'))return;
   clearTimeout(session.scrollTimer);
-  // Attend la fin de l'ouverture du clavier : visualViewport donne alors la hauteur réellement visible.
-  session.scrollTimer=setTimeout(()=>{
-    if(productQuantityEditor!==session||!session.card.isConnected)return;
-    // Si iOS a malgré tout fait glisser la page, on la remet en place : seule la grille bouge.
-    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
-    const viewport=window.visualViewport;
-    const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
-    const overflow=session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-visibleBottom;
-    if(overflow<=0)return;
-    const scroller=productScrollParent(session.card);
-    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    scroller.scrollBy({top:overflow,behavior:reduce?'auto':'smooth'});
-  },120);
+  clearTimeout(session.settleTimer);
+  session.scrollTimer=setTimeout(()=>alignProductEditorAboveKeyboard(session,false),120);
+  session.settleTimer=setTimeout(()=>alignProductEditorAboveKeyboard(session,true),480);
+}
+function productEditorVisibleBottom(session,settled){
+  const viewport=window.visualViewport;
+  const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
+  const height=viewport?viewport.height:window.innerHeight;
+  // Zone visible inchangée alors que le clavier est ouvert : on retire la hauteur estimée du clavier.
+  const unchanged=height>session.baseHeight-100;
+  if(settled&&unchanged&&window.matchMedia?.('(pointer: coarse)').matches)return visibleBottom-Math.round(height*PRODUCT_EDITOR_KEYBOARD_RATIO);
+  return visibleBottom;
+}
+function alignProductEditorAboveKeyboard(session,settled){
+  if(productQuantityEditor!==session||!session.card.isConnected)return;
+  if(document.activeElement!==session.editor.querySelector('input'))return;
+  // Si iOS a malgré tout fait glisser la page, on la remet en place : seule la grille bouge.
+  if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+  const overflow=Math.ceil(session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-productEditorVisibleBottom(session,settled));
+  if(overflow<=0)return;
+  const scroller=productScrollParent(session.card);
+  // Dernières rangées : la grille n'a pas assez de place pour défiler, on lui ajoute le manque en bas.
+  const room=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop;
+  if(room<overflow&&scroller!==document.scrollingElement){
+    const padding=parseFloat(getComputedStyle(scroller).paddingBottom)||0;
+    scroller.style.setProperty('padding-bottom',Math.ceil(padding+overflow-room)+'px','important');
+    session.paddedScroller=scroller;
+  }
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  scroller.scrollBy({top:overflow,behavior:reduce?'auto':'smooth'});
 }
 function productScrollParent(node){
   for(let el=node.parentElement;el&&el!==document.body;el=el.parentElement){
@@ -1106,10 +1143,21 @@ function closeProductQuantityEditor({commit=true}={}){
   if(!session)return;
   productQuantityEditor=null;
   clearTimeout(session.scrollTimer);
+  clearTimeout(session.settleTimer);
   document.removeEventListener('pointerdown',session.outside,true);
   window.visualViewport?.removeEventListener('resize',session.viewport);
-  session.editor.remove();
+  window.visualViewport?.removeEventListener('scroll',session.viewport);
+  session.paddedScroller?.style.removeProperty('padding-bottom');
   session.card.classList.remove('is-editing-quantity');
+  // Retour en douceur à la carte : le sélecteur s'efface (immédiat si le téléphone réduit les animations).
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(reduce)session.editor.remove();
+  else{
+    session.editor.classList.add('is-closing');
+    session.card.classList.add('is-returning');
+    setTimeout(()=>session.editor.remove(),PRODUCT_EDITOR_CLOSE_MS);
+    setTimeout(()=>{if(!session.card.querySelector('.product-quantity-editor'))session.card.classList.remove('is-returning')},PRODUCT_CARD_RETURN_MS);
+  }
   if(!commit||session.value===session.initial)return;
   void setManualGrams(session.name,session.value);
 }

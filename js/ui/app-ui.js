@@ -376,7 +376,7 @@ const WHATS_NEW=Object.freeze({
     'Appui long sur + pour choisir le poids exact',
     'Poids affiché dans Ma liste, ajouté à celui des recettes'
   ]),
-  936:Object.freeze([
+  939:Object.freeze([
     'Favoris partagés entre tes appareils'
   ])
 });
