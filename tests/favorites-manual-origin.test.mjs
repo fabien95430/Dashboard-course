@@ -25,7 +25,7 @@ test('la fréquence ancienne, sans origine, ne devient pas un favori manuel',()=
   const b=app.indexOf('// Repère « À racheter »',a);
   const carrots={name:'Carottes'}, rice={name:'Riz'}, bread={name:'Pain'};
   const state={usage:{Carottes:{count:12,lastAt:1}},preferences:{smartFavorites:true}};
-  const context={state,norm:String,usageSave(){},unique:a=>[...new Set(a)],FAVORITES:['Pain'],
+  const context={state,norm:String,usageSave(){},loadJson:()=>({}),unique:a=>[...new Set(a)],FAVORITES:['Pain'],
     BY_NAME:new Map([['Carottes',carrots],['Riz',rice],['Pain',bread]]),
     window:{COURSES_REPURCHASE_SOON:{suggestions:()=>[{name:'Carottes'},{name:'Riz'}]}}};
   vm.runInNewContext(app.slice(a,b)+';this.favorites=favorites;this.record=recordUsage;',context);

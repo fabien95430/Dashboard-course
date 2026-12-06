@@ -572,9 +572,164 @@ function bindProductImageFallbacks(root){
 }
 
 function usageSave(){saveJson(STORAGE.usage,state.usage)}
-function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};const now=Date.now();state.usage[key]={...old,count:Number(old.count||0)+1,lastAt:now,manualCount:Number(old.manualCount||0)+1,manualLastAt:now};usageSave()}
+function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};const now=Date.now();state.usage[key]={...old,count:Number(old.count||0)+1,lastAt:now,manualCount:Number(old.manualCount||0)+1,manualLastAt:now};usageSave();requestFavoritesSync()}
 // L'ancien compteur mélangeait les plats et les ajouts directs : ne pas le convertir en fréquence manuelle.
-function hasManualUsage(name){return Number(state.usage[norm(name)]?.manualCount||0)>0}
+// Fréquence manuelle d'un produit : cet appareil + les autres appareils partagés via Home Assistant.
+function manualUsage(name){
+  const key=norm(name),own=state.usage[key];
+  let count=Math.max(0,Number(own?.manualCount)||0),lastAt=count?Number(own?.manualLastAt)||0:0;
+  if(!state.family&&!state.demo)Object.values(favoritesRemote()).forEach(device=>{
+    const entry=device?.[key];
+    if(!entry)return;
+    count+=entry.n;lastAt=Math.max(lastAt,entry.at);
+  });
+  return {count,lastAt};
+}
+function hasManualUsage(name){return manualUsage(name).count>0}
+
+/* Favoris partagés entre appareils (compte administrateur Home Assistant).
+   Chaque appareil publie ses seuls ajouts manuels dans un article qui lui est propre de la liste
+   auxiliaire `todo.courses_demandes` (comme l'historique d'achats) : aucun conflit d'écriture, et
+   les compteurs se cumulent. Les compteurs locaux existants (manualCount) sont repris tels quels à
+   la première synchronisation. Mise à jour par l'abonnement WebSocket, sans polling. Le mode famille
+   garde son partage Supabase ; le mode test ne publie rien. */
+const FAVORITES_SHARED_ENTITY='todo.courses_demandes';
+const FAVORITES_SHARED_PREFIX='courses-favorites-v1:';
+const FAVORITES_DEVICE_KEY='courses-favorites-device-v1';
+const FAVORITES_REMOTE_KEY='courses-favorites-remote-v1';
+const FAVORITES_MAX_PRODUCTS=250;
+const FAVORITES_DEVICE_RE=/^[0-9a-f]{24}$/;
+let favoritesRemoteCache=null;
+const favoritesShared={ready:false,subscribed:false,connecting:null,syncing:null,dirty:false};
+function favoritesDeviceId(){
+  let id=String(localStorage.getItem(FAVORITES_DEVICE_KEY)||'');
+  if(!FAVORITES_DEVICE_RE.test(id)){id=secureRandomToken(12);localStorage.setItem(FAVORITES_DEVICE_KEY,id)}
+  return id;
+}
+function favoritesRemote(){
+  if(!favoritesRemoteCache){
+    const saved=loadJson(FAVORITES_REMOTE_KEY,{});
+    favoritesRemoteCache=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
+  }
+  return favoritesRemoteCache;
+}
+// Contrôle strict des données relues : seuls des produits du catalogue et des compteurs bornés.
+function favoritesCounts(raw){
+  const out={};
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return out;
+  Object.entries(raw).slice(0,FAVORITES_MAX_PRODUCTS*2).forEach(([key,value])=>{
+    const n=Math.floor(Number(value?.n)),at=Number(value?.at)||0;
+    if(!BY_NAME.has(key)||!Number.isFinite(n)||n<1)return;
+    out[key]={n:Math.min(n,100000),at:Math.max(0,Math.min(at,Date.now()+86400000))};
+  });
+  return out;
+}
+function ownFavoritesCounts(){
+  const entries=Object.entries(state.usage||{})
+    .filter(([key,value])=>BY_NAME.has(key)&&Number(value?.manualCount)>0)
+    .map(([key,value])=>[key,{n:Math.floor(Number(value.manualCount)),at:Number(value.manualLastAt)||0}])
+    .sort((a,b)=>b[1].n-a[1].n||b[1].at-a[1].at)
+    .slice(0,FAVORITES_MAX_PRODUCTS);
+  return Object.fromEntries(entries);
+}
+function decodeFavoritesRow(row){
+  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(FAVORITES_SHARED_PREFIX))return null;
+  let payload;
+  try{payload=JSON.parse(row.description.slice(FAVORITES_SHARED_PREFIX.length))}catch(_){return null}
+  if(payload?.v!==1||!FAVORITES_DEVICE_RE.test(String(payload.device||'')))return null;
+  return {device:payload.device,counts:favoritesCounts(payload.counts),item:String(row.uid||row.summary||'')};
+}
+function favoritesDescription(device,counts){
+  return FAVORITES_SHARED_PREFIX+JSON.stringify({v:1,device,counts});
+}
+function favoritesChanged(){
+  if(state.category==='Favoris')renderProducts();
+}
+async function performFavoritesSync(){
+  const client=window.COURSES_HA_CLIENT;
+  if(!client.isConnected())return;
+  const result=await client.request({type:'todo/item/list',entity_id:FAVORITES_SHARED_ENTITY});
+  if(!Array.isArray(result?.items))throw new Error('Favoris Home Assistant illisibles');
+  if(!client.isConnected())return;
+  const device=favoritesDeviceId();
+  const rows=result.items.map(decodeFavoritesRow).filter(Boolean);
+  const own=rows.filter(row=>row.device===device);
+  // Reprise : un compteur de cet appareil déjà publié ne recule jamais.
+  let localChanged=false;
+  own.forEach(row=>Object.entries(row.counts).forEach(([key,entry])=>{
+    const old=state.usage[key]||{count:0,lastAt:0};
+    if(Number(old.manualCount||0)>=entry.n)return;
+    state.usage[key]={...old,manualCount:entry.n,manualLastAt:Math.max(Number(old.manualLastAt)||0,entry.at)};
+    localChanged=true;
+  }));
+  if(localChanged)usageSave();
+  const remote={};
+  rows.filter(row=>row.device!==device).forEach(row=>{
+    const merged=remote[row.device]||{};
+    Object.entries(row.counts).forEach(([key,entry])=>{
+      const old=merged[key];
+      merged[key]=old?{n:Math.max(old.n,entry.n),at:Math.max(old.at,entry.at)}:entry;
+    });
+    remote[row.device]=merged;
+  });
+  const remoteChanged=JSON.stringify(remote)!==JSON.stringify(favoritesRemote());
+  if(remoteChanged){favoritesRemoteCache=remote;saveJson(FAVORITES_REMOTE_KEY,remote)}
+  if(localChanged||remoteChanged)favoritesChanged();
+  const counts=ownFavoritesCounts();
+  if(!Object.keys(counts).length&&!own.length)return;
+  const description=favoritesDescription(device,counts);
+  const [primary,...duplicates]=own;
+  for(const row of duplicates){
+    if(!client.isConnected())return;
+    if(row.item)await client.callService('todo','remove_item',{entity_id:FAVORITES_SHARED_ENTITY,item:row.item});
+  }
+  if(!client.isConnected())return;
+  if(!primary){
+    await client.callService('todo','add_item',{entity_id:FAVORITES_SHARED_ENTITY,item:'Favoris : '+device.slice(0,8),description});
+  }else if(favoritesDescription(device,primary.counts)!==description){
+    if(!primary.item)throw new Error('Identifiant favoris indisponible');
+    await client.callService('todo','update_item',{entity_id:FAVORITES_SHARED_ENTITY,item:primary.item,description});
+  }
+}
+function requestFavoritesSync(){
+  favoritesShared.dirty=true;
+  if(!favoritesShared.ready||!window.COURSES_HA_CLIENT?.isConnected()||favoritesShared.syncing)return favoritesShared.syncing;
+  const job=(async()=>{
+    while(favoritesShared.dirty&&window.COURSES_HA_CLIENT.isConnected()){
+      favoritesShared.dirty=false;
+      await performFavoritesSync();
+    }
+  })();
+  favoritesShared.syncing=job;
+  job.catch(error=>console.warn('courses-app: favoris Home Assistant',error)).finally(()=>{
+    if(favoritesShared.syncing===job)favoritesShared.syncing=null;
+  });
+  return job;
+}
+async function connectFavoritesShared({newConnection=false}={}){
+  const client=window.COURSES_HA_CLIENT;
+  if(!client?.isConnected())return false;
+  if(newConnection){favoritesShared.ready=false;favoritesShared.subscribed=false}
+  if(favoritesShared.connecting)return favoritesShared.connecting;
+  const job=(async()=>{
+    if(!favoritesShared.subscribed){
+      const states=await client.getStates();
+      if(!client.isConnected())return false;
+      if(!states.some(row=>row.entity_id===FAVORITES_SHARED_ENTITY&&row.state!=='unavailable'))return false;
+      await client.subscribeMissingTodo(FAVORITES_SHARED_ENTITY,()=>{
+        if(client.isConnected())void requestFavoritesSync()?.catch(()=>{});
+      });
+      favoritesShared.subscribed=true;
+    }
+    favoritesShared.ready=true;
+    await requestFavoritesSync();
+    return true;
+  })();
+  favoritesShared.connecting=job;
+  try{return await job}
+  catch(error){console.warn('courses-app: connexion favoris Home Assistant',error);return false}
+  finally{if(favoritesShared.connecting===job)favoritesShared.connecting=null}
+}
 /* « À racheter » (js/catalog/repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
    prochaine course. Ils remontent en tête de Favoris avec la mention « À racheter ». */
 let repurchaseDue=new Set();
@@ -588,7 +743,9 @@ function favorites(){
   const due=dueProducts();
   const curated=FAVORITES.map(n=>BY_NAME.get(norm(n))).filter(Boolean);
   const ranked=state.preferences.smartFavorites
-    ?Object.entries(state.usage).filter(([key])=>BY_NAME.has(key)&&hasManualUsage(key)).sort((a,b)=>Number(b[1]?.manualCount||0)-Number(a[1]?.manualCount||0)||Number(b[1]?.manualLastAt||0)-Number(a[1]?.manualLastAt||0)).map(([key])=>BY_NAME.get(key))
+    ?[...new Set([...Object.keys(state.usage),...(!state.family&&!state.demo?Object.values(favoritesRemote()).flatMap(Object.keys):[])])]
+      .filter(key=>BY_NAME.has(key)&&hasManualUsage(key)).map(key=>[key,manualUsage(key)])
+      .sort((a,b)=>b[1].count-a[1].count||b[1].lastAt-a[1].lastAt).map(([key])=>BY_NAME.get(key))
     :[];
   const out=[],seen=new Set(repurchaseDue);
   [...ranked,...curated].forEach(p=>{const k=norm(p?.name);if(!p||!k||seen.has(k)||out.length>=12)return;seen.add(k);out.push(p)});
@@ -1998,6 +2155,8 @@ function lockApp(message='Application verrouillée.'){
 function clearLocalConnectionData(){
   clearLockTimers();closeSocket();wipeMemoryCredentials();
   deleteKey(STORAGE.vault);deleteKey(LEGACY_UNLOCK_KEY);deleteKey(STORAGE.auth);deleteKey(STORAGE.haUrl);deleteKey(STORAGE.entity);deleteKey(STORAGE.entityPreference);
+  // Les favoris des autres appareils appartiennent à ce Home Assistant : ne pas les garder après l'oubli.
+  deleteKey(FAVORITES_REMOTE_KEY);favoritesRemoteCache=null;
   clearOAuthState();clearUnlockGuard();
   state.haUrl='';state.entity='';state.entities=[];state.items=[];state.locked=true;state.adminVault=false;
 }
@@ -2060,6 +2219,7 @@ async function connectAuthorized(token,reuseKnownEntity=false){
   // Réutilise le socket authentifié; la liste partagée est indépendante de Ma liste.
   void MISSING_REQUESTS.connectShared({newConnection:true}).catch(error=>console.warn('courses-app: synchronisation demandes',error));
   void window.COURSES_PURCHASE_INTELLIGENCE?.connectShared?.({newConnection:true});
+  void connectFavoritesShared({newConnection:true});
   // L'inscription Push n'est automatique que si iOS l'a déjà autorisée.
   void window.COURSES_NOTIFICATIONS?.register().catch(()=>{});
   armIdleLock();
