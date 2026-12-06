@@ -813,8 +813,8 @@ function productCard(product){
 const PRODUCT_LONG_PRESS_MS=450;
 const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
-// Fermeture : le sélecteur s'efface en douceur avant de rendre la carte (durée de productEditorOut).
-const PRODUCT_EDITOR_CLOSE_MS=240;
+// Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles), puis le sélecteur s'efface. Durée totale des animations .is-closing de css/styles.css.
+const PRODUCT_EDITOR_CLOSE_MS=620;
 // Délai après un toucher dans le sélecteur pendant lequel une sortie du champ ne le ferme pas.
 const PRODUCT_EDITOR_BLUR_GRACE_MS=400;
 // Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
@@ -899,13 +899,12 @@ function openProductQuantityEditor(card,name){
     session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
     render();
   });
-  // Toucher du chiffre : focus sans défilement automatique. iOS ne fait plus glisser toute la page
-  // (en-tête et catégories sous la barre d'état) : seule la grille défile ensuite, comme au doigt.
-  editor.querySelector('.product-quantity-value').addEventListener('touchend',event=>{
-    if(document.activeElement===input||!event.cancelable)return;
-    event.preventDefault();
-    input.focus({preventScroll:true});
-  },{passive:false});
+  // Toucher du chiffre : focus sans défilement automatique, avant le toucher natif. Le toucher natif
+  // n'est pas annulé : il ouvre le clavier dès le premier toucher (l'annuler demandait un second toucher).
+  // Si iOS fait malgré tout glisser la page, alignProductEditorAboveKeyboard la remet en place.
+  editor.querySelector('.product-quantity-value').addEventListener('touchend',()=>{
+    if(document.activeElement!==input)input.focus({preventScroll:true});
+  },{passive:true});
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
@@ -929,6 +928,7 @@ function openProductQuantityEditor(card,name){
   render();
   document.addEventListener('pointerdown',session.outside,true);
   window.visualViewport?.addEventListener('resize',session.viewport,{passive:true});
+  window.visualViewport?.addEventListener('scroll',session.viewport,{passive:true});
   window.CoursesHaptics?.play('tick');
   // Le clavier s'ouvre quand on touche le chiffre (iOS ne l'ouvre pas à la fin d'un appui long).
   editor.querySelector('.is-plus').focus({preventScroll:true});
@@ -985,6 +985,7 @@ function closeProductQuantityEditor({commit=true}={}){
   clearTimeout(session.settleTimer);
   document.removeEventListener('pointerdown',session.outside,true);
   window.visualViewport?.removeEventListener('resize',session.viewport);
+  window.visualViewport?.removeEventListener('scroll',session.viewport);
   session.paddedScroller?.style.removeProperty('padding-bottom');
   session.card.classList.remove('is-editing-quantity');
   // Retour en douceur à la carte : le sélecteur s'efface (immédiat si le téléphone réduit les animations).

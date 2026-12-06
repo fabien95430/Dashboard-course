@@ -1574,9 +1574,18 @@ body{
 .product-quantity-editor>.product-quantity-value{animation-delay:.12s}
 .product-quantity-editor>.product-quantity-steps{animation-delay:.2s}
 @keyframes productEditorIn{from{opacity:0}to{opacity:1}}
-/* Fermeture : fondu léger vers la carte, sans geste brusque (PRODUCT_EDITOR_CLOSE_MS dans app.js). */
-.product-quantity-editor.is-closing{pointer-events:none;animation:productEditorOut .24s ease-in both}
-@keyframes productEditorOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
+/* Fermeture : le rebond 5B à l'envers, sans étincelles (PRODUCT_EDITOR_CLOSE_MS = 620 ms dans app.js).
+   Le contenu se replie dans l'ordre inverse, puis le sélecteur s'efface sur la carte. */
+.product-quantity-editor.is-closing{pointer-events:none;animation:productEditorOut .22s .4s ease-in both}
+.product-quantity-editor.is-closing>.product-quantity-steps,
+.product-quantity-editor.is-closing>.product-quantity-value,
+.product-quantity-editor.is-closing>.product-quantity-name{animation:productEditorPopOut .42s cubic-bezier(.8,0,.8,.2) both}
+.product-quantity-editor.is-closing>.product-quantity-steps{animation-delay:0s}
+.product-quantity-editor.is-closing>.product-quantity-value{animation-delay:.07s}
+.product-quantity-editor.is-closing>.product-quantity-name{animation-delay:.14s}
+.product-quantity-editor.is-closing .product-quantity-sparks{display:none}
+@keyframes productEditorOut{from{opacity:1}to{opacity:0}}
+@keyframes productEditorPopOut{0%{opacity:1;transform:none}20%{transform:scale(.96)}40%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:scale(.2) translateY(10px)}}
 @keyframes productEditorPop{0%{opacity:0;transform:scale(.2) translateY(10px)}60%{opacity:1;transform:scale(1.12)}80%{transform:scale(.96)}100%{opacity:1;transform:none}}
 .product-quantity-sparks{
   position:absolute;
