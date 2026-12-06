@@ -893,10 +893,10 @@ html #products .product.is-deferred{display:none!important}
 .whats-new-rule span{width:42px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-rule));transform-origin:right;animation:whatsNewRuleIn .6s cubic-bezier(.16,1,.3,1) .8s both}
 .whats-new-rule span:last-child{transform-origin:left;background:linear-gradient(270deg,transparent,var(--gold-rule))}
 .whats-new-rule b{width:5px;height:5px;background:var(--gold-gem);transform:rotate(45deg);animation:whatsNewGem .5s cubic-bezier(.16,1,.3,1) .85s both}
-.whats-new-list{list-style:none;margin:0 6px 22px;padding:0;display:grid;gap:12px}
-.whats-new-list li{color:#2f4236;font-size:15px;line-height:1.42;text-wrap:balance;animation:whatsNewLineDown .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(1s + var(--whats-new-index,0) * .18s)}
+.whats-new-list{list-style:none;margin:0 6px 22px;padding:0;display:grid;gap:12px;text-align:left}
+.whats-new-list li{display:grid;grid-template-columns:5px minmax(0,1fr);column-gap:12px;align-items:start;color:#2f4236;font-size:15px;line-height:1.42;animation:whatsNewLineDown .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(1s + var(--whats-new-index,0) * .18s)}
 /* Repère de ligne : petit losange doré, comme celui du filet sous le titre. */
-.whats-new-list li::before{content:"";display:inline-block;width:5px;height:5px;margin:0 10px 0 2px;vertical-align:.22em;background:var(--gold-gem);transform:rotate(45deg)}
+.whats-new-list li::before{content:"";width:5px;height:5px;margin-top:.6em;background:var(--gold-gem);transform:rotate(45deg)}
 .whats-new-ok{
   display:block;width:100%;height:48px;border:0;border-radius:999px;background:var(--deep-green-button);color:#f7f3e6;
   font-size:15.5px;font-weight:600;letter-spacing:.03em;box-shadow:0 10px 22px rgba(25,60,40,.28),inset 0 1px 0 rgba(255,255,255,.16);
