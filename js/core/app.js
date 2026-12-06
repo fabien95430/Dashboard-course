@@ -939,7 +939,9 @@ function updateProductCardQuantity(card,name,quantity){
     }else badge.textContent=active?String(value):'+';
     badge.classList.toggle('is-measured',weighed);
     const noun=manualUnitConfig(name)?.noun;
-    badge.setAttribute('aria-label',weighed?'Modifier '+noun+' de '+name+'. '+formatManualGrams(name,measured.grams):'Ajouter une unité de '+name+'. Quantité '+value+(noun?'. Appui long pour choisir '+noun:''));
+    badge.setAttribute('aria-label',weighed?'Modifier '+noun+' de '+name+'. '+formatManualGrams(name,measured.grams):
+      manualEntryUnit(name)==='piece'?'Choisir le nombre de '+name+'. Quantité '+value:
+      'Ajouter une unité de '+name+'. Quantité '+value+(noun?'. Appui long pour choisir '+noun:''));
   }
   const media=card.querySelector('.media');
   if(media){
@@ -967,6 +969,7 @@ function productCard(product){
 /* Sélecteur de quantité du Catalogue : un tap sur + ajoute une unité (compteur par défaut, pour tous les produits).
    Seuls les produits dont COURSES_QUANTITIES.getManualEntryUnit renvoie une unité de MANUAL_UNITS ouvrent, par appui long,
    un sélecteur − / + dans la carte : poids par 50 g (produits au poids), volume par 10 cl (crème fraîche).
+   Œufs (unité 'piece') : un tap ouvre le même sélecteur, au nombre d'œufs, par 1.
    La valeur se tape aussi au clavier (en g ou en cl) et s'enregistre par setManualGrams, dans l'unité de base (g ou ml).
    Départ : quantité déjà saisie, sinon unités ajoutées × référence, sinon référence (getManualStartGrams). */
 const PRODUCT_LONG_PRESS_MS=450;
@@ -1016,6 +1019,8 @@ function bindProductQuantityBadge(card,badge,name){
   badge.addEventListener('contextmenu',event=>{if(manualEntryUnit(name)!=='unit')event.preventDefault()});
   badge.onclick=event=>{
     if(longPressed){longPressed=false;event.preventDefault();return}
+    // Œufs : le tap ouvre toujours le sélecteur du nombre.
+    if(manualEntryUnit(name)==='piece'){openProductQuantityEditor(card,name);return}
     // Une quantité déjà saisie se modifie dans le sélecteur plutôt que de mélanger quantité et unités.
     if(manualEntryUnit(name)!=='unit'&&manualGramsState(name).grams>0){openProductQuantityEditor(card,name);return}
     void queueCatalogQuantityChange(name,1);
@@ -1044,14 +1049,15 @@ function openProductQuantityEditor(card,name){
   editor.setAttribute('aria-label',noun.charAt(0).toUpperCase()+noun.slice(1)+' de '+name);
   editor.innerHTML=productEditorSparks()+
     '<span class="product-quantity-name">'+esc(productDisplayName(name))+'</span>'+
-    '<label class="product-quantity-value is-grams"><input type="number" inputmode="numeric" min="0" max="'+config.max/config.factor+'" step="1" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
+    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="number" inputmode="numeric" min="0" max="'+config.max/config.factor+'" step="1" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
     '<span class="product-quantity-steps">'+
       '<button type="button" class="product-quantity-step" data-step="-1">−</button>'+
       '<button type="button" class="product-quantity-step is-plus" data-step="1">+</button>'+
     '</span>';
   // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
   const start=grams||Math.min(config.max,count&&reference?count*reference:reference);
-  const session={card,name,editor,value:start,initial:grams,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
+  // Œufs encore comptés en boîtes : valider, même à 0, remplace ces boîtes par le nombre choisi.
+  const session={card,name,editor,value:start,initial:grams,replaceUnits:manualEntryUnit(name)==='piece'&&!grams&&count>0,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
   const input=editor.querySelector('input');
   const render=()=>{
     // Le champ affiche l'unité tapée (g ou cl) ; la session garde l'unité enregistrée (g ou ml).
@@ -1195,7 +1201,7 @@ function closeProductQuantityEditor({commit=true}={}){
     setTimeout(()=>session.editor.remove(),PRODUCT_EDITOR_CLOSE_MS);
     setTimeout(()=>{if(!session.card.querySelector('.product-quantity-editor'))session.card.classList.remove('is-returning')},PRODUCT_CARD_RETURN_MS);
   }
-  if(!commit||session.value===session.initial)return;
+  if(!commit||(session.value===session.initial&&!session.replaceUnits))return;
   void setManualGrams(session.name,session.value);
 }
 function notifyProductsUpdated(){
@@ -2927,14 +2933,16 @@ const DISH_OWNER_LINE=/^Ajouté pour : (.*)$/m;
 const DISH_NEEDS_LINE=/^Besoins recettes v1 : (.*)$/m;
 const MANUAL_ORIGIN_LINE=/^Origine : manuelle$/m;
 // Quantité saisie au sélecteur du Catalogue (produits au poids ou au volume) : un seul article porte
-// « Quantité manuelle v1 : 1250 g » ou « Quantité manuelle v1 : 400 ml » (unité de base du produit).
-// Le compteur d'unités reste le comportement par défaut.
-const MANUAL_GRAMS_LINE=/^Quantité manuelle v1 : (\d{1,5}) (?:g|ml)$/m;
+// « Quantité manuelle v1 : 1250 g », « Quantité manuelle v1 : 400 ml » ou « Quantité manuelle v1 : 12 pièces »
+// (unité de base du produit ; œufs au nombre). Le compteur d'unités reste le comportement par défaut.
+const MANUAL_GRAMS_LINE=/^Quantité manuelle v1 : (\d{1,5}) (?:g|ml|pièces)$/m;
 const MANUAL_GRAMS_MAX=10000;
 // Unités du sélecteur du Catalogue (voir openProductQuantityEditor). factor : unité affichée et tapée → unité enregistrée (1 cl = 10 ml).
 const MANUAL_UNITS=Object.freeze({
   g:Object.freeze({step:50,max:MANUAL_GRAMS_MAX,factor:1,label:'g',noun:'le poids',field:'en grammes',error:'Poids non enregistré'}),
-  ml:Object.freeze({step:100,max:3000,factor:10,label:'cl',noun:'la quantité',field:'en centilitres',error:'Quantité non enregistrée'})
+  ml:Object.freeze({step:100,max:3000,factor:10,label:'cl',noun:'la quantité',field:'en centilitres',error:'Quantité non enregistrée'}),
+  // token : mot écrit dans la note (« 12 pièces ») quand il diffère de la clé de l'unité.
+  piece:Object.freeze({step:1,max:99,factor:1,label:'œufs',noun:'le nombre',field:'en nombre',error:'Nombre non enregistré',token:'pièces'})
 });
 function manualGramsOf(description){
   const value=Number(String(description||'').match(MANUAL_GRAMS_LINE)?.[1]);
@@ -2951,6 +2959,8 @@ function manualGramsState(name){
   return {grams,items};
 }
 function formatManualGrams(name,grams){
+  // Œufs : « 12 œufs » (badge sur deux lignes « 12 » / « œufs »).
+  if(manualEntryUnit(name)==='piece')return grams+' '+MANUAL_UNITS.piece.label;
   const format=window.COURSES_QUANTITIES?.formatNeed;
   if(typeof format==='function')return format(name,grams);
   return grams>=1000?String(Math.round(grams/10)/100).replace('.',',')+' kg':grams+' g';
@@ -2965,7 +2975,7 @@ async function setManualGrams(name,grams){
   const item=product.name,key=norm(item);
   if(state.locked||state.productBusy.has(key))return false;
   await catalogQuantityQueue.get(key)?.promise;
-  const line=value?'Quantité manuelle v1 : '+value+' '+manualEntryUnit(product.name):'';
+  const line=value?'Quantité manuelle v1 : '+value+' '+(config.token||manualEntryUnit(product.name)):'';
   const concerned=entry=>isPendingItem(entry)&&norm(itemSummary(entry))===key;
   const linked=entry=>Boolean(dishNoteOwner(entry.description)||parseDishNote(entry.description).length);
   // Plan commun aux trois modes : article conservé (poids mis à jour), articles retirés, notes nettoyées.
@@ -2974,7 +2984,8 @@ async function setManualGrams(name,grams){
     const keep=value?measured[0]||null:null;
     const drop=[],strip=[];
     measured.filter(entry=>entry!==keep).forEach(entry=>(linked(entry)?strip:drop).push(entry));
-    if(value)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
+    // Œufs : 0 retire aussi les boîtes du compteur (jamais les œufs des plats).
+    if(value||config===MANUAL_UNITS.piece)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
     return {keep,drop,strip};
   };
   const message=value?item+' · '+formatManualGrams(item,value):item+' retiré';

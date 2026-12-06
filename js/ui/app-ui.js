@@ -381,6 +381,9 @@ const WHATS_NEW=Object.freeze({
   ]),
   945:Object.freeze([
     'Appui long sur + pour choisir la crème fraîche en cl'
+  ]),
+  946:Object.freeze([
+    'Œufs : touche + pour choisir le nombre exact'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

@@ -274,5 +274,5 @@ test('Catalogue : le sélecteur affiche et lit les cl, enregistre des ml',()=>{
   assert.match(app,/ml:Object\.freeze\(\{step:100,max:3000,factor:10,label:'cl'/);
   assert.match(app,/session\.value=Math\.min\(config\.max,\(Number\(digits\)\|\|0\)\*config\.factor\);/);
   assert.match(app,/const shown=Math\.round\(session\.value\/config\.factor\);/);
-  assert.match(app,/'Quantité manuelle v1 : '\+value\+' '\+manualEntryUnit\(product\.name\)/);
+  assert.match(app,/'Quantité manuelle v1 : '\+value\+' '\+\(config\.token\|\|manualEntryUnit\(product\.name\)\)/);
 });

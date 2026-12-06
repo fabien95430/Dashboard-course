@@ -1669,6 +1669,8 @@ body{
   font-weight:760;
   -moz-appearance:textfield;
 }
+/* Nombre d'œufs : deux chiffres au plus, le champ laisse la place au mot « œufs ». */
+.product-quantity-value.is-count input{width:40px}
 .product-quantity-value.is-grams input::-webkit-outer-spin-button,
 .product-quantity-value.is-grams input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .product-quantity-steps{

@@ -755,18 +755,21 @@ function migrateLegacyQuantities(){
 // Produits au volume (liste fermée, validée produit par produit) : un volume libre en ml, saisi en cl.
 // Les autres produits gardent le compteur d'unités.
 const MANUAL_VOLUME_PRODUCTS=new Set(['Crème fraîche']);
+// Produits choisis au nombre (liste fermée) : un tap sur + ouvre le sélecteur, nombre libre de pièces.
+const MANUAL_COUNT_PRODUCTS=new Set(['Œufs']);
 function manualEntryUnit(name){
   if(MANUAL_VOLUME_PRODUCTS.has(name)&&recipeUnitFor(name)==='ml')return 'ml';
+  if(MANUAL_COUNT_PRODUCTS.has(name)&&recipeUnitFor(name)==='piece')return 'piece';
   return purchaseLabel(name)==='Poids'&&recipeUnitFor(name)==='g'?'g':'unit';
 }
 // Départ du sélecteur : poids d'une unité documentée, sinon format de référence en grammes,
 // sinon format moyen sourcé ; 0 (champ vide) si aucune valeur n'est documentée.
-// Volume : format de référence en ml (crème fraîche : pot de 20 cl).
+// Volume : format de référence en ml (crème fraîche : pot de 20 cl). Nombre : pièces du format (boîte de 6 œufs).
 function manualStartGrams(name){
   const unit=manualEntryUnit(name);
-  if(unit==='ml'){
+  if(unit==='ml'||unit==='piece'){
     const pack=purchaseReferenceFor(name);
-    return pack&&pack.unit==='ml'?pack.amount:0;
+    return pack&&pack.unit===unit?pack.amount:0;
   }
   if(unit!=='g')return 0;
   const unitWeight=Number(MANUAL_UNIT_GRAMS[name]);
@@ -786,7 +789,8 @@ function shoppingAmount(name){
   if(aggregate.present&&!(aggregate.total>0))return 'Quantité à vérifier';
   const unit=recipeUnitFor(name);
   const pack=purchaseReferenceFor(name);
-  if(pack&&pack.unit===unit){
+  // Nombre choisi (œufs) : les besoins des plats s'y ajoutent à la pièce près, sans arrondi à la boîte.
+  if(pack&&pack.unit===unit&&!(measured>0&&unit==='piece')){
     const packs=aggregate.present?Math.ceil(aggregate.total/pack.amount):0;
     return formatNeed(name,(packs+aggregate.manual)*pack.amount+measured);
   }
