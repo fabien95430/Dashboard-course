@@ -9,7 +9,7 @@ const root=resolve(here,'..');
 const read=name=>readFileSync(resolve(root,name),'utf8');
 
 test('les popups de Réglages partagent une coque iOS et le même défilement interne',()=>{
-  const src=read('settings-ui.js'),css=read('styles.css'),index=read('index.html'),dishes=read('dishes-ui.js');
+  const src=read('js/ui/settings-ui.js'),css=read('css/styles.css'),index=read('index.html'),dishes=read('js/catalog/dishes-ui.js');
   assert.match(css,/\.settings-sheet\{[\s\S]*?height:min\(78svh/);
   assert.match(css,/\.settings-sheet::backdrop\{[\s\S]*?blur\(13px\)/);
   for(const id of ['connectionDialog','preferencesDialog','missingProductsDialog','settingsDialog'])assert.match(index,new RegExp('id="'+id+'" class="[^"]*settings-sheet"'));
@@ -20,7 +20,7 @@ test('les popups de Réglages partagent une coque iOS et le même défilement in
 });
 
 test('le design moderne des produits manquants ne redéfinit plus les dimensions de la coque extérieure',()=>{
-  const source=read('missing-products-modern.js');
+  const source=read('js/catalog/missing-products-modern.js');
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bwidth:/);
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bheight:/);
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bmax-height:/);
@@ -29,7 +29,7 @@ test('le design moderne des produits manquants ne redéfinit plus les dimensions
 });
 
 test('le clavier ne déplace ni ne redimensionne les popups de préférences pendant la saisie',()=>{
-  const source=read('settings-ui.js');
+  const source=read('js/ui/settings-ui.js');
   const selector=source.match(/const PREFERENCE_DIALOG_SELECTOR='([^']+)'/)?.[1];
   assert.equal(selector,'#preferencesDialog,#missingProductsDialog,.recipe-customization-dialog');
   assert.doesNotMatch(selector,/#settingsDialog|#connectionDialog/);
@@ -41,13 +41,13 @@ test('le clavier ne déplace ni ne redimensionne les popups de préférences pen
 });
 
 test('le choix d une catégorie produit ne déclenche pas un clic synthétique qui ferme le dialogue',()=>{
-  const source=read('missing-products-dishes.js');
+  const source=read('js/catalog/missing-products-dishes.js');
   assert.match(source,/original\?\.onclick\?\.\(\);/);
   assert.doesNotMatch(source,/original\?\.click\(\);/);
 });
 
 test('supprimer un produit manquant garde le popup ouvert',()=>{
-  const source=read('app.js');
+  const source=read('js/core/app.js');
   const start=source.indexOf('UI.missingProductsList.onclick=event=>{');
   const end=source.indexOf("$('#changePasswordBtn')",start);
   assert.ok(start>=0&&end>start,'gestionnaire de suppression introuvable');
@@ -59,7 +59,7 @@ test('supprimer un produit manquant garde le popup ouvert',()=>{
 });
 
 test('supprimer un plat manquant garde le popup ouvert',()=>{
-  const source=read('missing-products-dishes.js');
+  const source=read('js/catalog/missing-products-dishes.js');
   const start=source.indexOf("dishesList.addEventListener('click',event=>{");
   const end=source.indexOf("settingsButton.addEventListener('click'",start);
   assert.ok(start>=0&&end>start,'gestionnaire de suppression des plats introuvable');
@@ -71,7 +71,7 @@ test('supprimer un plat manquant garde le popup ouvert',()=>{
 });
 
 test('les notifications produit évitent le doublon ajout puis génération et expliquent les refus',()=>{
-  const source=read('missing-products-dishes.js');
+  const source=read('js/catalog/missing-products-dishes.js');
   assert.match(source,/const PRODUCT_QUEUE_NOTIFICATION_DELAY_MS=10000;/);
   assert.match(source,/setTimeout\(\(\)=>\{[\s\S]*?showProductNotification\([\s\S]*?'Produit à générer',[\s\S]*?a été ajouté aux produits manquants/);
   assert.match(source,/document\.addEventListener\('courses:integration-started',[\s\S]*?cancelQueuedProductNotification\(event\.detail\?\.id\)/);
@@ -90,9 +90,9 @@ test('les notifications finales distinguent succès, suppression et étape d éc
 });
 
 test('la précision image reste séparée du nom et atteint les deux intégrations produit',()=>{
-  const missing=read('missing-products-dishes.js');
-  const fixes=read('missing-products-fixes.js');
-  const store=read('missing-requests-store.js');
+  const missing=read('js/catalog/missing-products-dishes.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
+  const store=read('js/core/missing-requests-store.js');
   const generator=read('scripts/integrate_product_openai.py');
   assert.match(store,/productImageHints:'courses-missing-product-image-hints-v1'/);
   assert.match(missing,/id="missingProductImageHint"/);
@@ -110,7 +110,7 @@ test('la précision image reste séparée du nom et atteint les deux intégratio
 });
 
 test('la personnalisation des recettes se réinitialise durablement et s enregistre sans fermer le popup',()=>{
-  const source=read('dishes-ui.js');
+  const source=read('js/catalog/dishes-ui.js');
   const resetStart=source.indexOf('function resetRecipeCustomizationDraft()');
   const resetEnd=source.indexOf('function recipeCustomizationMatchesBase()',resetStart);
   const saveStart=source.indexOf('function saveRecipeCustomization()');
@@ -129,7 +129,7 @@ test('la personnalisation des recettes se réinitialise durablement et s enregis
 });
 
 test('la recherche des recettes personnalisées reste fermée et vide à l ouverture',()=>{
-  const source=read('dishes-ui.js');
+  const source=read('js/catalog/dishes-ui.js');
   const start=source.indexOf('function openRecipeCustomization()');
   const end=source.indexOf('function saveRecipeCustomization()',start);
   assert.ok(start>=0&&end>start,'fonction d ouverture introuvable');
@@ -144,7 +144,7 @@ test('la recherche des recettes personnalisées reste fermée et vide à l ouver
 });
 
 test('un ingrédient du catalogue peut être ajouté à une recette personnalisée puis repris dans la fiche du plat',()=>{
-  const source=read('dishes-ui.js');
+  const source=read('js/catalog/dishes-ui.js');
   assert.match(source,/recipe-customization-add-button[^\n]*Ajouter un ingrédient/);
   assert.match(source,/const matches=\[\.\.\.CATALOG_NAMES\]/);
   assert.match(source,/recipeCustomizationSelection\.add\(name\)/);
@@ -158,10 +158,10 @@ test('un ingrédient du catalogue peut être ajouté à une recette personnalis�
 
 
 test('les validations restent dans leur popup tant que celui-ci reste ouvert',()=>{
-  const app=read('app.js');
-  const dishes=read('dishes-ui.js');
-  const missing=read('missing-products-dishes.js');
-  const styles=read('styles.css');
+  const app=read('js/core/app.js');
+  const dishes=read('js/catalog/dishes-ui.js');
+  const missing=read('js/catalog/missing-products-dishes.js');
+  const styles=read('css/styles.css');
   assert.match(app,/connectionDialogFeedback: document\.getElementById\('connectionDialogFeedback'\)/);
   assert.match(app,/missingProductsFeedback: document\.getElementById\('missingProductsFeedback'\)/);
   assert.match(app,/settingsDialogFeedback: document\.getElementById\('settingsDialogFeedback'\)/);
@@ -189,9 +189,9 @@ test('les validations restent dans leur popup tant que celui-ci reste ouvert',()
 });
 
 test('les demandes manquantes affichent catégorie et statut compact sur la même ligne',()=>{
-  const missing=read('missing-products-dishes.js');
-  const fixes=read('missing-products-fixes.js');
-  const popup=read('missing-products-popup-ui.js');
+  const missing=read('js/catalog/missing-products-dishes.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
+  const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.ok(missing.includes("appNotify('Ajout en cours',name);"));
   assert.ok(fixes.includes("const progressLabel=cancelled?'Annulé':failed?'Erreur':'En cours';"));
   assert.ok(fixes.includes('background:rgba(255,149,0,.11)!important;color:#b96500!important'));
@@ -202,8 +202,8 @@ test('les demandes manquantes affichent catégorie et statut compact sur la mêm
 
 test('le popup produits et plats manquants conserve l ouverture native et peut toujours se fermer',()=>{
   const index=read('index.html');
-  const app=read('app.js');
-  const popup=read('missing-products-popup-ui.js');
+  const app=read('js/core/app.js');
+  const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.match(index,/<dialog id=\"missingProductsDialog\" class=\"dialog settings-sheet\" tabindex=\"-1\">/);
   assert.doesNotMatch(index,/<dialog id="missingProductsDialog"[^>]*\bautofocus\b/);
   assert.match(app,/function openMissingProducts\(\)[\s\S]*?showNeutralDialog\(UI\.missingProductsDialog\)/);
@@ -214,8 +214,8 @@ test('le popup produits et plats manquants conserve l ouverture native et peut t
 });
 
 test('les décorations du popup sont idempotentes et ne nourrissent plus leurs MutationObserver',()=>{
-  const fixes=read('missing-products-fixes.js');
-  const popup=read('missing-products-popup-ui.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
+  const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.match(fixes,/const progressLabel=cancelled\?'Annulé':failed\?'Erreur':'En cours';/);
   assert.match(fixes,/if\(progress\.textContent!==progressLabel\)progress\.textContent=progressLabel;/);
   assert.match(popup,/if\(thumb\.dataset\.requestThumbType!==type\)\{[\s\S]*?thumb\.innerHTML=thumbSvg\(type\)/);
@@ -226,10 +226,10 @@ test('les décorations du popup sont idempotentes et ne nourrissent plus leurs M
 
 test('les explications de popup restent courtes et essentielles',()=>{
   const index=read('index.html');
-  const dishes=read('dishes-ui.js');
-  const missing=read('missing-products-dishes.js');
-  const settings=read('settings-ui.js');
-  const repurchase=read('repurchase-soon.js');
+  const dishes=read('js/catalog/dishes-ui.js');
+  const missing=read('js/catalog/missing-products-dishes.js');
+  const settings=read('js/ui/settings-ui.js');
+  const repurchase=read('js/catalog/repurchase-soon.js');
   assert.match(index,/Connexion OAuth sécurisée\. L’autorisation reste chiffrée sur cet appareil\./);
   assert.doesNotMatch(index,/securityHint|Mot de passe non enregistré/);
   assert.match(dishes,/Modifiez ingrédients et quantités pour 2 personnes\./);
@@ -246,8 +246,8 @@ test('les explications de popup restent courtes et essentielles',()=>{
 
 
 test('les sous-vues de Réglages sans flèche gardent leur navigation et leur fermeture',()=>{
-  const settings=read('settings-ui.js'),errors=read('error-center.js'),catalog=read('catalog-product-admin.js'),app=read('app.js');
-  const html=read('index.html'),css=read('styles.css');
+  const settings=read('js/ui/settings-ui.js'),errors=read('js/ui/error-center.js'),catalog=read('js/admin/catalog-product-admin.js'),app=read('js/core/app.js');
+  const html=read('index.html'),css=read('css/styles.css');
   assert.doesNotMatch(settings,/preference-title-back|dataset.preferenceBack/);
   // v891 : sous-vues ouvertes directement depuis Réglages, l'icône du titre suit la sous-vue.
   assert.match(settings,/function setTitle\(label,icon=''\)\{/);
@@ -261,7 +261,7 @@ test('les sous-vues de Réglages sans flèche gardent leur navigation et leur fe
 
 
 test('les feuilles de Réglages touchent les bords iPhone, sans toucher aux safe areas',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   const shell=css.slice(css.indexOf('.settings-sheet{'),css.indexOf('.settings-sheet::-webkit-scrollbar'));
   assert.match(shell,/width:100vw!important;width:100dvw!important/);
   assert.match(shell,/max-width:none!important;max-inline-size:none!important/);
@@ -275,8 +275,8 @@ test('les feuilles de Réglages touchent les bords iPhone, sans toucher aux safe
 });
 
 test('le titre produits manquants conserve son icône et le style des actions est cohérent',()=>{
-  const source=read('missing-products-dishes.js'),modern=read('missing-products-modern.js');
-  const html=read('index.html'),notifications=read('courses-notifications.js');
+  const source=read('js/catalog/missing-products-dishes.js'),modern=read('js/catalog/missing-products-modern.js');
+  const html=read('index.html'),notifications=read('js/core/courses-notifications.js');
   assert.match(source,/dialog\.querySelector\('\.missing-products-header \.settings-sheet-title'\)/);
   assert.doesNotMatch(source,/dialogTitle=dialog\.querySelector\('\.missing-products-header h3'\)/);
   assert.match(html,/settings-sheet-title">Connexion Home Assistant<\/span><\/h3>\s*<p class="dialog-intro">/);
@@ -286,7 +286,7 @@ test('le titre produits manquants conserve son icône et le style des actions es
 });
 
 test('Réglages aligne les éléments internes sur une colonne centrale sobre',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/--sheet-inner-max:400px/);
   assert.match(css,/\.settings-sheet > :where\(:not\(\.courses-openai-feedback\)\),\s*\.settings-sheet \.preference-dialog-scroll\{[^}]*width:100%!important;[^}]*max-width:var\(--sheet-inner-max\)!important;[^}]*margin-inline:auto!important/s);
   assert.match(css,/\.settings-sheet \.preference-dialog-scroll > :is\(\.field,\.preference-options,\.dialog-actions,#preferencesNotificationsPanel\)\{/);
@@ -299,7 +299,7 @@ test('Réglages aligne les éléments internes sur une colonne centrale sobre',(
 });
 
 test('la colonne centrée ne réduit pas la coque bord à bord ni les zones de saisie',()=>{
-  const css=read('styles.css'),ui=read('settings-ui.js'),markup=read('index.html');
+  const css=read('css/styles.css'),ui=read('js/ui/settings-ui.js'),markup=read('index.html');
   assert.match(css,/width:100vw!important;width:100dvw!important;max-width:none!important/);
   assert.match(css,/height:min\(78svh/);
   assert.match(css,/@media\(min-width:650px\)\{\.settings-sheet\{[^}]*max-width:480px!important/);
@@ -310,9 +310,9 @@ test('la colonne centrée ne réduit pas la coque bord à bord ni les zones de s
 });
 
 test('Gestion et Messages d erreur réutilisent le trait du Catalogue et gardent leurs interactions',()=>{
-  const css=read('styles.css');
-  const admin=read('catalog-product-admin.js');
-  const errors=read('error-center.js');
+  const css=read('css/styles.css');
+  const admin=read('js/admin/catalog-product-admin.js');
+  const errors=read('js/ui/error-center.js');
   assert.match(css,/#preferencesDialog \.courses-error-tabs::after\{/);
   assert.match(css,/#missingProductsDialog \.missing-mode-lens\{[\s\S]*?transform:translate3d\(var\(--catalog-lens-x\),0,0\)/);
   assert.doesNotMatch(css,/courses-product-admin-modes/);
@@ -330,7 +330,7 @@ test('Gestion et Messages d erreur réutilisent le trait du Catalogue et gardent
 
 
 test('v607 : en-têtes lisibles, champs ouverts par l utilisateur seulement, recettes choisies dans une liste',()=>{
-  const css=read('styles.css'),html=read('index.html'),dishes=read('dishes-ui.js');
+  const css=read('css/styles.css'),html=read('index.html'),dishes=read('js/catalog/dishes-ui.js');
   assert.match(css,/--sheet-muted:#55685b;/);
   assert.match(css,/\.settings-sheet \.dialog-intro,[^\n]*\{[^}]*font-size:var\(--fs-sub\)!important;[^}]*line-height:20px!important/);
   assert.match(css,/\.settings-sheet \.settings-sheet-icon\{position:absolute;left:0;top:0;width:44px;height:44px;/);
@@ -348,7 +348,7 @@ test('v607 : en-têtes lisibles, champs ouverts par l utilisateur seulement, rec
 });
 
 test('v891 : Réglages ouvre directement les sous-vues, sans menu Gestion ni flèche retour ; ordre des sections',()=>{
-  const settings=read('settings-ui.js'),css=read('styles.css'),catalog=read('catalog-product-admin.js'),html=read('index.html');
+  const settings=read('js/ui/settings-ui.js'),css=read('css/styles.css'),catalog=read('js/admin/catalog-product-admin.js'),html=read('index.html');
   // Comportement modifié en v891 : la flèche retour vers Gestion n'existe plus (Gestion supprimé).
   assert.doesNotMatch(settings,/showManagement|backButton|parent==='management'/);
   assert.match(settings,/setTitle\('Notifications','bell'\)/);
@@ -363,12 +363,12 @@ test('v891 : Réglages ouvre directement les sous-vues, sans menu Gestion ni fl�
   // v892 : Catalogue des produits et Personnalisation des recettes partagent la section Catalogue et recettes.
   assert.match(html,/<h2>Catalogue et recettes<\/h2>\s*<div class="settings-card">\s*<button id="settingsMissingProductsBtn"[\s\S]*?<button id="settingsRecipeCustomizationBtn"[\s\S]*?<\/section>/);
   // Familles puis Bureau en tête de la carte Administrateur, quel que soit l'ordre de chargement.
-  assert.match(read('family-admin.js'),/if\(row\.parentElement!==card\)card\.prepend\(row\);/);
-  assert.match(read('bureau-ui.js'),/if\(families&&families\.parentElement===card\)families\.after\(row\);\s*else if\(row\.parentElement!==card\)card\.prepend\(row\);/);
+  assert.match(read('js/admin/family-admin.js'),/if\(row\.parentElement!==card\)card\.prepend\(row\);/);
+  assert.match(read('js/admin/bureau-ui.js'),/if\(families&&families\.parentElement===card\)families\.after\(row\);\s*else if\(row\.parentElement!==card\)card\.prepend\(row\);/);
 });
 
 test('v618 : Messages d erreur en liste groupée, détails dépliés sur place, sélecteur à deux mots',()=>{
-  const errors=read('error-center.js'),css=read('styles.css');
+  const errors=read('js/ui/error-center.js'),css=read('css/styles.css');
   assert.doesNotMatch(errors,/courses-error-summary|courses-error-card/);
   assert.match(errors,/let openErrorId='';/);
   assert.match(errors,/data-error-toggle="'\+escapeHtml\(entry\.id\)\+'"/);
@@ -382,7 +382,7 @@ test('v618 : Messages d erreur en liste groupée, détails dépliés sur place, 
 });
 
 test('v621 : recettes par catégories repliables avec flèche retour, et rafraîchissement qui affiche son état',()=>{
-  const dishes=read('dishes-ui.js'),app=read('app.js'),css=read('styles.css'),html=read('index.html');
+  const dishes=read('js/catalog/dishes-ui.js'),app=read('js/core/app.js'),css=read('css/styles.css'),html=read('index.html');
   assert.doesNotMatch(dishes,/recipe-dish-current|recipeCustomizationCurrent/);
   assert.match(dishes,/data-recipe-category="'\+escapeHtml\(category\)\+'"/);
   assert.match(dishes,/recipeCustomizationOpenCategory=recipeCustomizationOpenCategory===next\?'':next;\s*setRecipeCustomizationStep\(null,true\);/);
@@ -399,7 +399,7 @@ test('v621 : recettes par catégories repliables avec flèche retour, et rafraî
   assert.match(css,/#refreshBtn\.is-refreshing::after\{[^}]*animation:header-refresh-halo 1\.6s/);
 });
 test('statut de mise à jour de Réglages : style du sous-titre, pastille, puis retour au sous-titre',()=>{
-  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8'),css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(app,/const HEADER_STATUS_HOLD_MS=\{ok:3500,new:3500,error:6000\};/);
   assert.match(app,/status\.textContent=status\.dataset\.defaultText;/);
   assert.match(css,/#settingsHeaderStatus\[data-fading\]\{opacity:0\}/);

@@ -18,8 +18,8 @@ function javascriptFiles(dir=root){
   return files;
 }
 
-test('app.js expose un client Home Assistant partagé, figé et volontairement étroit',()=>{
-  const source=read('app.js');
+test('js/core/app.js expose un client Home Assistant partagé, figé et volontairement étroit',()=>{
+  const source=read('js/core/app.js');
   const start=source.indexOf('const COURSES_HA_CLIENT=Object.freeze({');
   const end=source.indexOf("Object.defineProperty(window,'COURSES_HA_CLIENT'",start);
   assert.ok(start>=0&&end>start,'client Home Assistant partagé introuvable');
@@ -33,7 +33,7 @@ test('app.js expose un client Home Assistant partagé, figé et volontairement �
 });
 
 test('le client partagé respecte verrouillage, mode test et fermeture du socket',()=>{
-  const source=read('app.js');
+  const source=read('js/core/app.js');
   const start=source.indexOf('async function haClientRequest(payload)');
   const end=source.indexOf('const COURSES_HA_CLIENT=Object.freeze({',start);
   const request=source.slice(start,end);
@@ -47,13 +47,13 @@ test('le client partagé respecte verrouillage, mode test et fermeture du socket
 });
 
 test('les consommateurs Home Assistant passent par le client partagé',()=>{
-  for(const file of ['missing-products-fixes.js','catalog-product-admin.js']){
+  for(const file of ['js/catalog/missing-products-fixes.js','js/admin/catalog-product-admin.js']){
     const source=read(file);
     assert.match(source,/window\.COURSES_HA_CLIENT/,file+' ne consomme pas le client partagé');
     assert.doesNotMatch(source,/\bhaSocket\b|\bhaSeq\b|\bhaPending\b/,file+' conserve un état WebSocket parallèle');
   }
-  const fixes=read('missing-products-fixes.js');
-  const admin=read('catalog-product-admin.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
+  const admin=read('js/admin/catalog-product-admin.js');
   assert.match(fixes,/sharedHaClient\(\)\.getStates\(\)/);
   assert.match(fixes,/sharedHaClient\(\)\.callService\(domain,service,serviceData\)/);
   assert.match(admin,/sharedHaClient\(\)\.getStates\(\)/);

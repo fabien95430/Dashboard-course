@@ -7,21 +7,21 @@ const px=value=>{const m=/^(\d+(?:\.\d+)?)px$/.exec(value.trim());return m?Numbe
 const FLOOR=13.5;
 
 function scale(){
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   const root=/:root\{(--fs-title:[^}]*)\}/.exec(css);
-  assert.ok(root,'échelle --fs-* absente de styles.css');
+  assert.ok(root,'échelle --fs-* absente de css/styles.css');
   const tokens={};
   for(const [,name,value] of root[1].matchAll(/--fs-([a-z]+):([^;]+)/g))tokens[name]=px(value);
   return tokens;
 }
 
 const SCOPES={
-  'styles.css':/\.settings-sheet|#missingProductsDialog|#preferencesDialog|\.settings-view|\.settings-copy|\.settings-section|\.settings-logout|\.connection-dialog|\.preference-toggle|\.security-setting|\.security-lock-select|\.missing-|\.dialog-intro|\.dialog-feedback/,
-  'settings-ui.js':/#preferencesNotificationsPanel|\.connection-dialog/,
-  'missing-products-popup-ui.js':/#missingProductsDialog/,
-  'error-center.js':/\.courses-error/,
-  'catalog-product-admin.js':/\.courses-product-admin|\.catalog-remove-panel/,
-  'missing-products-fixes.js':/\.courses-openai-feedback/
+  'css/styles.css':/\.settings-sheet|#missingProductsDialog|#preferencesDialog|\.settings-view|\.settings-copy|\.settings-section|\.settings-logout|\.connection-dialog|\.preference-toggle|\.security-setting|\.security-lock-select|\.missing-|\.dialog-intro|\.dialog-feedback/,
+  'js/ui/settings-ui.js':/#preferencesNotificationsPanel|\.connection-dialog/,
+  'js/catalog/missing-products-popup-ui.js':/#missingProductsDialog/,
+  'js/ui/error-center.js':/\.courses-error/,
+  'js/admin/catalog-product-admin.js':/\.courses-product-admin|\.catalog-remove-panel/,
+  'js/catalog/missing-products-fixes.js':/\.courses-openai-feedback/
 };
 // Titres (page et popups), glyphes (« + », « × ») et pastilles de compteur : hors règle texte.
 const EXEMPT=/(^|\s)\.settings-sheet h3|settings-sheet-title|\.connection-dialog h3|\.page-header h1|missing-products-close|missing-add-start>span:first-child|courses-error-badge|settings-count|missing-mode-count/;
@@ -64,7 +64,7 @@ test('Réglages : aucune déclaration ne dépasse le sous-titre (hors titre) ni 
 });
 
 test('Réglages : les boutons de popup et « Se déconnecter » héritent de l’échelle',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/\.settings-sheet\{\s*font-size:var\(--fs-text\);/);
   assert.match(css,/\.settings-sheet \.primary,[^{]*\{[^}]*font-size:var\(--fs-text\)!important/);
   assert.match(css,/\.settings-sheet \.secondary,[^{]*\{[^}]*font-size:var\(--fs-text\)!important/);
@@ -74,7 +74,7 @@ test('Réglages : les boutons de popup et « Se déconnecter » héritent de l�
 });
 
 test('Réglages : les textes de tuiles restent assez courts pour tenir sur une ligne',()=>{
-  const sources=['index.html','settings-ui.js','purchase-intelligence.js'].map(read).join('\n');
+  const sources=['index.html','js/ui/settings-ui.js','js/catalog/purchase-intelligence.js'].map(read).join('\n');
   const texts=[];
   for(const m of sources.matchAll(/<(strong|small)[^>]*>([^<{'+]{4,})<\/\1>/g))texts.push({tag:m[1],text:m[2].replace(/&amp;/g,'&').trim()});
   const tile=sources.match(/class="(?:settings-copy|security-setting-copy|preference-toggle-copy|notifications-management-summary)"/g);
@@ -85,7 +85,7 @@ test('Réglages : les textes de tuiles restent assez courts pour tenir sur une l
 });
 
 test('Catalogue : Annuler et Ajouter ont exactement la même taille et le même alignement',()=>{
-  const css=read('styles.css');
+  const css=read('css/styles.css');
   assert.match(css,/#missingProductsDialog \.missing-add-actions\{[^}]*grid-template-columns:1fr 1fr;[^}]*align-items:start/);
   const rule=/#missingProductsDialog \.missing-add-actions button\{([^}]*)\}/.exec(css);
   assert.ok(rule,'règle des boutons absente');
@@ -93,7 +93,7 @@ test('Catalogue : Annuler et Ajouter ont exactement la même taille et le même 
 });
 
 test('Catalogue : le message flottant du bas garde sa pose native (marges de 14 px, police système) et reste dans l’écran',()=>{
-  const css=read('styles.css'),fixes=read('missing-products-fixes.js');
+  const css=read('css/styles.css'),fixes=read('js/catalog/missing-products-fixes.js');
   assert.match(css,/\.settings-sheet > :where\(:not\(\.courses-openai-feedback\)\),/);
   const rule=/#missingProductsDialog \.courses-openai-feedback\{([^}]*)\}/.exec(fixes);
   assert.ok(rule,'règle du message flottant absente');
@@ -103,7 +103,7 @@ test('Catalogue : le message flottant du bas garde sa pose native (marges de 14 
 });
 
 test('Catalogue : les messages du bas tiennent sur une ligne (titres courts, détail limité au nom ou à un compteur)',()=>{
-  const source=['missing-products-fixes.js','missing-products-dishes.js'].map(read).join('\n');
+  const source=['js/catalog/missing-products-fixes.js','js/catalog/missing-products-dishes.js'].map(read).join('\n');
   const calls=[...source.matchAll(/appNotify\('([^']*)'(?:,([^;]*?))?\);/g)];
   assert.ok(calls.length>=8,'appels appNotify introuvables');
   const problems=[];
@@ -116,8 +116,8 @@ test('Catalogue : les messages du bas tiennent sur une ligne (titres courts, dé
 });
 
 test('recette : compteur sans « ingrédients sur », champs de quantité de largeur identique pour tous, ajout collé à la liste',()=>{
-  const dishes=readFileSync(new URL('../dishes-ui.js',import.meta.url),'utf8');
-  const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.doesNotMatch(dishes,/ sur '\+total/);
   assert.match(dishes,/recipeCustomizationStatus\.textContent='Quantités pour 2 personnes'/);
   assert.match(dishes,/\.recipe-customization-quantity\{box-sizing:border-box;width:112px;/);
@@ -129,8 +129,8 @@ test('recette : compteur sans « ingrédients sur », champs de quantité de lar
 });
 
 test('catalogue (Suppression) : Annuler rouge, ligne en retrait rouge franc sans rose, aucun balayage sur les plats',()=>{
-  const admin=readFileSync(new URL('../catalog-product-admin.js',import.meta.url),'utf8');
-  const dishes=readFileSync(new URL('../missing-products-dishes.js',import.meta.url),'utf8');
+  const admin=readFileSync(new URL('../js/admin/catalog-product-admin.js',import.meta.url),'utf8');
+  const dishes=readFileSync(new URL('../js/catalog/missing-products-dishes.js',import.meta.url),'utf8');
   assert.match(admin,/\.courses-product-admin-undo\{[^}]*color:#D32F2F;/);
   assert.match(admin,/\.is-deleting>\.courses-product-admin-row\{background:#FDECEA\}/);
   assert.match(admin,/\.is-deleting \.courses-product-admin-copy strong\{color:#B71C1C\}/);
@@ -140,7 +140,7 @@ test('catalogue (Suppression) : Annuler rouge, ligne en retrait rouge franc sans
 });
 
 test('catalogue (Suppression) : le panneau reste un bloc pour que la liste défile (pas de grille qui écrase la tuile)',()=>{
-  const admin=readFileSync(new URL('../catalog-product-admin.js',import.meta.url),'utf8');
+  const admin=readFileSync(new URL('../js/admin/catalog-product-admin.js',import.meta.url),'utf8');
   assert.match(admin,/\.catalog-remove-panel\{display:block\}/);
   assert.doesNotMatch(admin,/\.catalog-remove-panel\{display:grid/);
 });

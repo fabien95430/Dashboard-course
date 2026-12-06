@@ -20,7 +20,7 @@ function scrub(value,max=900){
     .trim()
     .slice(0,max);
 }
-// Copie volontaire de COURSES_TEXT.key (catalog.js) : le centre d'erreurs doit fonctionner même si catalog.js échoue.
+// Copie volontaire de COURSES_TEXT.key (js/catalog/catalog.js) : le centre d'erreurs doit fonctionner même si js/catalog/catalog.js échoue.
 function normalize(value){
   return String(value||'').toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
@@ -364,7 +364,7 @@ function updateBadge(entries=readEntries()){
   let badge=button.querySelector('.courses-error-badge');
   if(!badge&&icon){badge=document.createElement('span');badge.className='courses-error-badge';badge.setAttribute('aria-hidden','true');icon.appendChild(badge)}
   if(badge){badge.textContent=active>99?'99+':String(active);badge.style.display=active?'block':'none'}
-  // Même nombre compté dans la pastille de l'onglet Réglages (settings-tab-badge.js).
+  // Même nombre compté dans la pastille de l'onglet Réglages (js/ui/settings-tab-badge.js).
   if(active!==publishedErrorCount){
     publishedErrorCount=active;
     window.dispatchEvent(new CustomEvent('courses:error-count-changed',{detail:{count:active}}));

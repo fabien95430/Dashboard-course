@@ -18,7 +18,7 @@ function loadAdmin(extra={}){
   };
   sandbox.window=sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(read('family-admin.js'),sandbox);
+  vm.runInContext(read('js/admin/family-admin.js'),sandbox);
   return sandbox.COURSES_FAMILY_ADMIN;
 }
 
@@ -94,11 +94,11 @@ test('modifs : quantités pour 2 personnes changées par un foyer, comparées au
   assert.equal(both[0].detail,'+ Crème fraîche · Œufs 2 pièces → 3 pièces');
   assert.equal(admin.modifsFor([{recette_id:'Spaghetti carbonara',donnees:{quantites:{Spaghetti:200}}}],base,quantities).length,0);
   assert.deepEqual([...base['Spaghetti carbonara']],['Spaghetti','Lardons','Œufs','Parmesan'],'le plat de base ne change jamais');
-  assert.match(read('catalog-quantities.js'),/\n  formatNeed,\n/,'le format des quantités vient du module propriétaire');
+  assert.match(read('js/catalog/catalog-quantities.js'),/\n  formatNeed,\n/,'le format des quantités vient du module propriétaire');
 });
 
 test('Familles : demandes avec OpenAI, ChatGPT et refus confirmé, via les modules propriétaires',()=>{
-  const source=read('family-admin.js');
+  const source=read('js/admin/family-admin.js');
   assert.match(source,/data-tool="openai"/);
   assert.match(source,/data-tool="chatgpt"/);
   assert.match(source,/data-tool="ask-refuse"/);
@@ -106,14 +106,14 @@ test('Familles : demandes avec OpenAI, ChatGPT et refus confirmé, via les modul
   assert.match(source,/COURSES_CHATGPT_INTEGRATION\?\.start\(/);
   assert.match(source,/adminSetRequestStatus\(/);
   assert.doesNotMatch(source,/MutationObserver/);
-  assert.match(read('missing-products-fixes.js'),/window\.COURSES_OPENAI_INTEGRATION=Object\.freeze/);
-  assert.match(read('missing-products-dishes.js'),/window\.COURSES_CHATGPT_INTEGRATION=Object\.freeze/);
+  assert.match(read('js/catalog/missing-products-fixes.js'),/window\.COURSES_OPENAI_INTEGRATION=Object\.freeze/);
+  assert.match(read('js/catalog/missing-products-dishes.js'),/window\.COURSES_CHATGPT_INTEGRATION=Object\.freeze/);
   // Les demandes des familles n'alimentent jamais « À intégrer » de l'administrateur.
   assert.doesNotMatch(source,/writeProducts|writeDishes|COURSES_MISSING_REQUESTS/);
 });
 
 test('coffre : l’accès admin du service famille est chiffré avec le reste et préservé au changement de mot de passe',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/payload\.family_admin=\{email:/);
   assert.match(app,/storeSecureVault\(payload\.refresh_token,payload\.ha_url,next,payload\.family_admin\|\|null\)/);
   assert.match(app,/state\.familyAdmin=payload\.family_admin\|\|null/);
@@ -122,20 +122,20 @@ test('coffre : l’accès admin du service famille est chiffré avec le reste et
   // Pas de second mot de passe : le coffre est rescellé avec celui de l'ouverture, oublié au verrouillage.
   assert.match(app,/rememberVaultSeal\(password\)/);
   assert.match(app,/vaultSeal=null;/);
-  assert.doesNotMatch(read('family-admin.js'),/Mot de passe de l’application|familyAdminLocal/);
+  assert.doesNotMatch(read('js/admin/family-admin.js'),/Mot de passe de l’application|familyAdminLocal/);
 });
 
 test('demandes des familles : pastille sur la ligne Familles et sur l’onglet Réglages, en direct',()=>{
-  const source=read('family-admin.js');
+  const source=read('js/admin/family-admin.js');
   assert.match(source,/id="settingsFamiliesCount" class="settings-count"/);
   assert.match(source,/courses:family-requests-changed/);
   assert.match(source,/adminWatchRequests\?\.\(credentials,scheduleRefresh\)/);
-  const badge=read('settings-tab-badge.js');
+  const badge=read('js/ui/settings-tab-badge.js');
   assert.match(badge,/courses:family-requests-changed/);
   // v904 : la pastille de l'onglet additionne aussi Bureau et Messages d'erreur (comptes admin).
   assert.match(badge,/counts\?\.\(\)\.total\)\|\|0\)\+admin/);
   assert.match(badge,/const admin=isFamilyAccount\(\)\?0:adminCounts\.family\+adminCounts\.bureau\+adminCounts\.errors;/);
-  assert.match(read('family-service.js'),/table:'catalogue_perso'/);
+  assert.match(read('js/family/family-service.js'),/table:'catalogue_perso'/);
 });
 
 test('comptes famille depuis l’app : fonction Edge réservée à l’admin, clé secrète jamais dans le code',()=>{
@@ -145,7 +145,7 @@ test('comptes famille depuis l’app : fonction Edge réservée à l’admin, cl
   assert.match(fn,/email_confirm: true/);
   assert.match(fn,/Compte administrateur protégé/);
   assert.doesNotMatch(fn,/sb_secret_|eyJhbGciOi/);
-  const service=read('family-service.js'),ui=read('family-admin.js');
+  const service=read('js/family/family-service.js'),ui=read('js/admin/family-admin.js');
   assert.match(service,/functions\.invoke\('familles-admin'/);
   for(const action of ['add-family','create-family','password-family','save-password','delete-family'])assert.match(ui,new RegExp('data-action="'+action+'"'));
   assert.match(ui,/Confirmer la suppression/);
@@ -177,11 +177,11 @@ test('idées et corrections : envoi depuis Réglages (famille), table protégée
   assert.match(sql,/with check \(famille = auth\.uid\(\) and statut = 'nouveau'\)/);
   assert.match(sql,/for update to authenticated using \(public\.is_admin\(\)\)/);
   assert.match(sql,/alter publication supabase_realtime add table public\.retours/);
-  const service=read('family-service.js');
+  const service=read('js/family/family-service.js');
   assert.match(service,/from\('retours'\)\.insert\(/);
   assert.match(service,/table:'retours'/);
   assert.match(service,/adminSetFeedbackStatus/);
-  const html=read('index.html'),app=read('app.js'),ui=read('family-admin.js');
+  const html=read('index.html'),app=read('js/core/app.js'),ui=read('js/admin/family-admin.js');
   // v891 : Idées et corrections rejoint la section Contribuer (#settingsAdministratorSection, retitrée pour la famille).
   assert.match(html,/<section id="settingsAdministratorSection" class="settings-section">[\s\S]*?id="settingsFamilyFeedbackBtn" class="settings-row settings-family-only"/);
   assert.match(html,/id="familyFeedbackDialog" class="dialog connection-dialog family-feedback-dialog settings-sheet"/);
@@ -197,6 +197,6 @@ test('popup idées et corrections : titre « Propositions d’améliorations »'
 });
 
 test('Familles s ouvre sans afficher « Chargement… »',()=>{
-  assert.doesNotMatch(read('family-admin.js'),/Chargement…/);
-  assert.match(read('family-admin.js'),/if\(families\.length\)renderFamilies\(node\);/);
+  assert.doesNotMatch(read('js/admin/family-admin.js'),/Chargement…/);
+  assert.match(read('js/admin/family-admin.js'),/if\(families\.length\)renderFamilies\(node\);/);
 });

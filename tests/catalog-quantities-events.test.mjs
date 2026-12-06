@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('les quantités écoutent des événements propriétaires sans observer le DOM',()=>{
-  const quantities=read('catalog-quantities.js');
+  const quantities=read('js/catalog/catalog-quantities.js');
   assert.doesNotMatch(quantities,/new MutationObserver/);
   assert.match(quantities,/document\.addEventListener\('courses:products-updated',scheduleProductRefresh\)/);
   assert.match(quantities,/document\.addEventListener\('courses:list-rendered',scheduleShoppingListRefresh\)/);
@@ -16,8 +16,8 @@ test('les quantités écoutent des événements propriétaires sans observer le 
 });
 
 test('les propriétaires publient les changements après leurs rendus',()=>{
-  const app=read('app.js');
-  const dishes=read('dishes-ui.js');
+  const app=read('js/core/app.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   assert.match(app,/function notifyProductsUpdated\(\)[\s\S]*?new CustomEvent\('courses:products-updated'\)/);
   assert.match(app,/function notifyListRendered\(\)[\s\S]*?new CustomEvent\('courses:list-rendered'\)/);
   const productRender=app.slice(app.indexOf('function renderProducts(){'),app.indexOf('function setProductQuantity(',app.indexOf('function renderProducts(){')));
@@ -30,7 +30,7 @@ test('les propriétaires publient les changements après leurs rendus',()=>{
 });
 
 test('la synchronisation globale du catalogue ne publie qu après la mise à jour des cartes',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const start=app.indexOf('function syncProductSelection()');
   const end=app.indexOf('function renderSelectionAndList()',start);
   assert.ok(start>=0&&end>start,'syncProductSelection introuvable');
@@ -41,7 +41,7 @@ test('la synchronisation globale du catalogue ne publie qu après la mise à jou
 });
 
 test('un appui sur un ingrédient met à jour sa seule ligne sans reconstruire la fiche',()=>{
-  const dishes=readFileSync(new URL('../dishes-ui.js',import.meta.url),'utf8');
+  const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const start=dishes.indexOf('function syncDishSheetSummary(){'),end=dishes.indexOf('// Validation de la fiche plat',start);
   assert.ok(start>0&&end>start,'mise à jour de la sélection introuvable');
   const events=[];
@@ -63,12 +63,12 @@ test('un appui sur un ingrédient met à jour sa seule ligne sans reconstruire l
   assert.equal(check.textContent,'');
   assert.equal(context.dishSheetCount.textContent,'1 ingrédient');
   assert.deepEqual(events.map(event=>[event.type,event.detail.ingredient,event.detail.selected]),[['courses:dish-selection-changed','Lait',false]]);
-  // Une fois la quantité posée par catalog-quantities.js, la pastille « ×N » n'est plus touchée.
+  // Une fois la quantité posée par js/catalog/catalog-quantities.js, la pastille « ×N » n'est plus touchée.
   row.dataset.dishQuantity='2';check.textContent='×2';
   context.toggleDishIngredient(row);
   assert.equal(check.textContent,'×2');
   assert.equal(context.dishSheetCount.textContent,'2 ingrédients');
   assert.equal(label.textContent,'Ajouter à ma liste');
-  const marker=readFileSync(new URL('../dish-added-marker.js',import.meta.url),'utf8');
+  const marker=readFileSync(new URL('../js/catalog/dish-added-marker.js',import.meta.url),'utf8');
   assert.match(marker,/document\.addEventListener\('courses:dish-selection-changed',syncDialogGuard\)/);
 });

@@ -7,16 +7,16 @@ const read=file=>readFileSync(new URL(file,root),'utf8');
 const norm=value=>String(value||'').toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 
 test('les catégories du catalogue ne contiennent plus « Tous », placent Favoris en premier et le reste en ordre alphabétique',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/const CATALOG_CATEGORY_ORDER=\['Favoris','Boissons','Enfant','Épicerie','Frais','Fruits & Légumes','Hygiène & soins','Maison','Petit-déj & snacks','Viandes & poissons'\]/);
   assert.match(app,/const rankA=categoryA>=0&&productA\?\.category!=='Favoris'\?categoryA:999;/);
-  const requests=read('missing-requests-store.js');
+  const requests=read('js/core/missing-requests-store.js');
 assert.match(requests,/const PRODUCT_CATEGORIES=Object\.freeze\(\['','Boissons','Enfant','Épicerie','Frais','Fruits & Légumes','Hygiène & soins','Maison','Petit-déj & snacks','Viandes & poissons'\]\)/);
 assert.match(app,/const MISSING_PRODUCT_CATEGORIES=MISSING_REQUESTS\.productCategories;/);
 });
 
-test('chaque sous-catégorie de catalog.js est stockée en ordre alphabétique',()=>{
-  const source=read('catalog.js');
+test('chaque sous-catégorie de js/catalog/catalog.js est stockée en ordre alphabétique',()=>{
+  const source=read('js/catalog/catalog.js');
   const match=source.match(/groups:\s*(\{.*?\}),\s*\n\s*favorites:/s);
   assert.ok(match,'groups introuvable');
   const groups=JSON.parse(match[1]);
@@ -29,7 +29,7 @@ test('chaque sous-catégorie de catalog.js est stockée en ordre alphabétique',
 });
 
 test('Catalogue trie visuellement les catégories normales de A à Z, sans catégorie « Tous »',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/const sortProductsAlpha=products=>\[\.\.\.products\]\.sort\(\(a,b\)=>a\.name\.localeCompare\(b\.name,'fr',\{sensitivity:'base'\}\)\)/);
   assert.doesNotMatch(app,/state\.category==='Toutes'/);
   assert.match(app,/const DEFAULT_CATALOG_CATEGORY=CATALOG_CATEGORY_ORDER\[0\];/);
@@ -37,7 +37,7 @@ test('Catalogue trie visuellement les catégories normales de A à Z, sans caté
 });
 
 test('les noms longs ont un libellé automatique de 13 caractères maximum',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/const PRODUCT_DISPLAY_MAX=13;/);
   assert.match(app,/const productDisplayName=name=>CATALOG_DISPLAY_NAMES\[name\]\|\|autoProductDisplayName\(name\)/);
   assert.match(app,/remaining=PRODUCT_DISPLAY_MAX-label\.length-1/);
@@ -45,7 +45,7 @@ test('les noms longs ont un libellé automatique de 13 caractères maximum',()=>
 
 
 test('chaque produit appartient à une seule catégorie principale cohérente',()=>{
-  const source=read('catalog.js');
+  const source=read('js/catalog/catalog.js');
   const match=source.match(/groups:\s*(\{.*?\}),\s*\n\s*favorites:/s);
   assert.ok(match,'groups introuvable');
   const groups=JSON.parse(match[1]);
@@ -72,7 +72,7 @@ test('chaque produit appartient à une seule catégorie principale cohérente',(
 });
 
 test('les images unitaires suivent dynamiquement toutes les catégories du catalogue',()=>{
-  const images=read('product-item-images.js');
+  const images=read('js/catalog/product-item-images.js');
   assert.doesNotMatch(images,/const CATEGORIES=/);
   assert.match(images,/Object\.values\(window\.COURSES_CATALOG\?\.groups\|\|\{\}\)/);
 });

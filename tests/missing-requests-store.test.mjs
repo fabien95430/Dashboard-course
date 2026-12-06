@@ -8,7 +8,7 @@ import {COURSES_TEXT} from './courses-text.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const read=path=>readFileSync(resolve(root,path),'utf8');
-const source=read('missing-requests-store.js');
+const source=read('js/core/missing-requests-store.js');
 const plain=value=>JSON.parse(JSON.stringify(value));
 
 function loadStore(initial={}){
@@ -17,11 +17,11 @@ function loadStore(initial={}){
   let byte=0;
   const crypto={getRandomValues:array=>{for(let i=0;i<array.length;i++)array[i]=(byte++%255)+1;return array}};
   class CustomEvent{constructor(type,options={}){this.type=type;this.detail=options.detail}}
-  const catalog=JSON.parse(read('catalog.js').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
+  const catalog=JSON.parse(read('js/catalog/catalog.js').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
   const window={COURSES_TEXT,COURSES_CATALOG:{groups:catalog},dispatchEvent:event=>{events.push(event);return true}};
   const context={window,localStorage,crypto,CustomEvent,Uint8Array,globalThis:null,Date,Math};
   context.globalThis=context;
-  vm.runInNewContext(source,context,{filename:'missing-requests-store.js'});
+  vm.runInNewContext(source,context,{filename:'js/core/missing-requests-store.js'});
   return {store:window.COURSES_MISSING_REQUESTS,values,events};
 }
 
@@ -72,7 +72,7 @@ test('la précision image est liée au nom, limitée et nettoyée avec les produ
 });
 
 test('les modules actifs consomment le store sans dupliquer les clés métier',()=>{
-  const app=read('app.js'),dishes=read('missing-products-dishes.js'),fixes=read('missing-products-fixes.js');
+  const app=read('js/core/app.js'),dishes=read('js/catalog/missing-products-dishes.js'),fixes=read('js/catalog/missing-products-fixes.js');
   for(const consumer of [app,dishes,fixes]){
     assert.match(consumer,/COURSES_MISSING_REQUESTS/);
     assert.doesNotMatch(consumer,/courses-missing-products-v1|courses-missing-dishes-v1|courses-missing-product-image-hints-v1/);
@@ -81,11 +81,11 @@ test('les modules actifs consomment le store sans dupliquer les clés métier',(
   assert.doesNotMatch(dishes,/new MutationObserver\(\(\)=>queueMicrotask\(syncCombinedCount\)\)/);
 });
 
-test('le service partagé est chargé avant app.js et précaché',()=>{
+test('le service partagé est chargé avant js/core/app.js et précaché',()=>{
   const index=read('index.html'),sw=read('sw.js');
-  const storeAsset=index.match(/\.\/missing-requests-store\.js\?v=\d+/)?.[0]||'';
+  const storeAsset=index.match(/\.\/js\/core\/missing-requests-store\.js\?v=\d+/)?.[0]||'';
   const storeIndex=storeAsset?index.indexOf(storeAsset):-1;
-  const appAsset=index.match(/\.\/app\.js\?v=\d+/)?.[0]||'';
+  const appAsset=index.match(/\.\/js\/core\/app\.js\?v=\d+/)?.[0]||'';
   const appIndex=index.indexOf(appAsset);
   assert.ok(appAsset&&storeIndex>=0&&appIndex>storeIndex);
   assert.ok(sw.includes(appAsset));

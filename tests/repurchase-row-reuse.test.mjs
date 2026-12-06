@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 // v903 : « À prévoir » n'a plus d'écran à part ; ses suggestions « À racheter » sont fusionnées dans
-// Favoris (app.js). Ce fichier vérifie désormais les règles du moteur (repurchase-soon.js) et la fusion.
-const source=fs.readFileSync(new URL('../repurchase-soon.js',import.meta.url),'utf8');
-const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+// Favoris (js/core/app.js). Ce fichier vérifie désormais les règles du moteur (js/catalog/repurchase-soon.js) et la fusion.
+const source=fs.readFileSync(new URL('../js/catalog/repurchase-soon.js',import.meta.url),'utf8');
+const app=fs.readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 function extract(startMarker,endMarker){
@@ -80,7 +80,7 @@ test('À racheter : un produit acheté chaque samedi ressort le samedi suivant, 
 test('À racheter fusionné dans Favoris : en tête, mention et pastille ; plus d écran à part',()=>{
   assert.match(app,/function favorites\(\)\{\s*const due=dueProducts\(\);[\s\S]*?return \[\.\.\.due,\.\.\.out\];/);
   assert.match(app,/productCardCache\.forEach\(\(card,key\)=>card\.classList\.toggle\('is-due',active&&repurchaseDue\.has\(key\)\)\);/);
-  const quantities=fs.readFileSync(new URL('../catalog-quantities.js',import.meta.url),'utf8');
+  const quantities=fs.readFileSync(new URL('../js/catalog/catalog-quantities.js',import.meta.url),'utf8');
   assert.match(quantities,/const subcategory=card\.classList\.contains\('is-due'\)\?'À racheter':String\(meta\?\.sub\|\|meta\?\.category\|\|''\);/);
   assert.match(app,/const chip=\$\('#categories \.cat\[data-category="Favoris"\]'\);/);
   assert.match(app,/document\.addEventListener\('courses:repurchase-changed',\(\)=>\{/);
@@ -90,14 +90,14 @@ test('À racheter fusionné dans Favoris : en tête, mention et pastille ; plus 
 });
 
 test('les marques À racheter suivent le thème global',()=>{
-  const css=fs.readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(css,/--due:#c4621c;/);
   assert.match(css,/\.product\.is-due \.pcat\{color:var\(--due\);font-weight:700\}/);
   assert.match(css,/\.cat \.cat-count\{[^}]*background:var\(--danger\);[^}]*text-box:trim-both cap alphabetic/);
 });
 
 test('le rail des catégories laisse la place à la pastille Favoris (pas de rognage en haut)',()=>{
-  const css=fs.readFileSync(new URL('../product-item-first-paint.css',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../css/product-item-first-paint.css',import.meta.url),'utf8');
   const desktop=css.slice(css.indexOf('html .catalog-controls>.categories,'),css.indexOf('html .catalog-controls>.categories::-webkit-scrollbar'));
   assert.match(desktop,/align-self:end!important;[\s\S]*height:56px!important;[\s\S]*padding:8px 0 0!important/);
   const mobile=css.slice(css.indexOf('@media(max-width:520px){'));

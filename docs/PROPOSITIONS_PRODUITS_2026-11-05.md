@@ -1,6 +1,6 @@
 # Produits à envisager après l’audit du catalogue
 
-Les quinze propositions ont été validées par l’utilisateur et sont intégrées en v772. Les noms exacts ont été comparés à catalog.js ; certaines familles disposent déjà d’un produit générique. Éviter les doublons avant validation.
+Les quinze propositions ont été validées par l’utilisateur et sont intégrées en v772. Les noms exacts ont été comparés à js/catalog/catalog.js ; certaines familles disposent déjà d’un produit générique. Éviter les doublons avant validation.
 
 | Priorité | Produit proposé | Catégorie cible | Distinction avec l’existant |
 | --- | --- | --- | --- |

@@ -7,7 +7,7 @@ import {COURSES_TEXT} from './courses-text.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = name => readFileSync(new URL(name, root), 'utf8');
-const groups = JSON.parse(read('catalog.js').match(/groups:\s*(\{.*?\}),\s*\n\s*favorites:/s)[1]);
+const groups = JSON.parse(read('js/catalog/catalog.js').match(/groups:\s*(\{.*?\}),\s*\n\s*favorites:/s)[1]);
 const slugify = name => name.toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const sauces = [
   ...groups['Épicerie']['Sauces & condiments'].filter(name => name !== 'Cornichon' && !/^(Huile|Vinaigre)/.test(name)),
@@ -42,8 +42,8 @@ test('les deux références approuvées Mayonnaise et Paprika sont conservées �
 });
 
 test('les cadrages antérieurs sont recalculés pour les visuels renouvelés', () => {
-  const source = read('product-item-images.js');
-  const currentVersion = read('dish-local-images.js').match(/const APP_VERSION='(v\d+)'/)[1];
+  const source = read('js/catalog/product-item-images.js');
+  const currentVersion = read('js/catalog/dish-local-images.js').match(/const APP_VERSION='(v\d+)'/)[1];
   for (const version of ['v740',currentVersion]) {
     const items = Object.fromEntries([...slugs,'lait','riz-blanc'].map(slug => [asset(slug),[1.2,2,-3]]));
     const window = {COURSES_TEXT,COURSES_CATALOG:{groups:{}},COURSES_APP_VERSION:currentVersion};

@@ -3,10 +3,10 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const quantities=readFileSync(new URL('../catalog-quantities.js',import.meta.url),'utf8');
-const dishes=readFileSync(new URL('../dishes-ui.js',import.meta.url),'utf8');
-const catalog=readFileSync(new URL('../catalog.js',import.meta.url),'utf8');
-const settings=readFileSync(new URL('../settings-ui.js',import.meta.url),'utf8');
+const quantities=readFileSync(new URL('../js/catalog/catalog-quantities.js',import.meta.url),'utf8');
+const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
+const catalog=readFileSync(new URL('../js/catalog/catalog.js',import.meta.url),'utf8');
+const settings=readFileSync(new URL('../js/ui/settings-ui.js',import.meta.url),'utf8');
 
 function quantityApi(contributions={}){
   const storage=new Map([['courses-dish-contributions-v1',JSON.stringify(contributions)]]);

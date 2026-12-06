@@ -39,7 +39,7 @@ def find_product(groups: dict, requested: str):
 
 
 def recipe_usages(name: str) -> list[str]:
-    text = (ROOT / 'dishes-ui.js').read_text(encoding='utf-8')
+    text = (ROOT / 'js/catalog/dishes-ui.js').read_text(encoding='utf-8')
     wanted = base.normalize(name)
     used: list[str] = []
     pattern = re.compile(r"\{name:'((?:\\.|[^'])*)',photoId:.*?ingredients:\[([^\]]*)\]\}", re.S)
@@ -52,10 +52,10 @@ def recipe_usages(name: str) -> list[str]:
 
 
 def current_version() -> int:
-    text = (ROOT / 'dish-local-images.js').read_text(encoding='utf-8')
+    text = (ROOT / 'js/catalog/dish-local-images.js').read_text(encoding='utf-8')
     match = re.search(r"const APP_VERSION='v(\d+)'", text)
     if not match:
-        fail('Version globale introuvable dans dish-local-images.js')
+        fail('Version globale introuvable dans js/catalog/dish-local-images.js')
     return int(match.group(1))
 
 
@@ -157,7 +157,7 @@ def find_dish(text: str, requested: str):
 def remove_dish_record(text: str, requested: str) -> tuple[str, str]:
     found = find_dish(text, requested)
     if not found:
-        fail('Plat introuvable dans dishes-ui.js')
+        fail('Plat introuvable dans js/catalog/dishes-ui.js')
     name, match = found
     end = match.end()
     if end < len(text) and text[end:end + 1] == '\n':
@@ -186,7 +186,7 @@ def bump_common_versions(
         count=1,
     )
     if count != 1:
-        fail('Version globale introuvable dans dish-local-images.js')
+        fail('Version globale introuvable dans js/catalog/dish-local-images.js')
     sw_text, count = re.subn(
         r"const CACHE='courses-app-v\d+-r\d+'",
         f"const CACHE='courses-app-v{new_version}-r1'",
@@ -213,26 +213,26 @@ def bump_common_versions(
 
 
 def delete_product(requested: str) -> dict:
-    catalog_path = ROOT / 'catalog.js'
-    quantities_path = ROOT / 'catalog-quantities.js'
-    app_path = ROOT / 'app.js'
-    intelligence_path = ROOT / 'purchase-intelligence.js'
-    local_path = ROOT / 'dish-local-images.js'
+    catalog_path = ROOT / 'js/catalog/catalog.js'
+    quantities_path = ROOT / 'js/catalog/catalog-quantities.js'
+    app_path = ROOT / 'js/core/app.js'
+    intelligence_path = ROOT / 'js/catalog/purchase-intelligence.js'
+    local_path = ROOT / 'js/catalog/dish-local-images.js'
     sw_path = ROOT / 'sw.js'
     index_path = ROOT / 'index.html'
 
     catalog_text = catalog_path.read_text(encoding='utf-8')
     groups_match = re.search(r"groups:\s*(\{.*?\}),\s*\n\s*favorites:", catalog_text, flags=re.S)
     if not groups_match:
-        fail('Structure groups de catalog.js introuvable')
+        fail('Structure groups de js/catalog/catalog.js introuvable')
     try:
         groups = json.loads(groups_match.group(1))
     except json.JSONDecodeError as error:
-        fail(f'catalog.js illisible: {error}')
+        fail(f'js/catalog/catalog.js illisible: {error}')
 
     found = find_product(groups, requested)
     if not found:
-        fail('Produit introuvable dans catalog.js')
+        fail('Produit introuvable dans js/catalog/catalog.js')
     name, category, subgroup = found
 
     usages = recipe_usages(name)
@@ -286,9 +286,9 @@ def delete_product(requested: str) -> dict:
 
     if quantities_changed:
         catalog_text = re.sub(r"(catalog-quantities\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
-    catalog_quantities_match = re.search(r"['\"](\./catalog-quantities\.js\?v=\d+)['\"]", catalog_text)
+    catalog_quantities_match = re.search(r"['\"](\./js/catalog/catalog-quantities\.js\?v=\d+)['\"]", catalog_text)
     if not catalog_quantities_match:
-        fail('Révision active de catalog-quantities.js introuvable dans catalog.js')
+        fail('Révision active de js/catalog/catalog-quantities.js introuvable dans js/catalog/catalog.js')
     catalog_quantities_asset = catalog_quantities_match.group(1)
     catalog_text, local_text, sw_text, index_text = bump_common_versions(
         catalog_text,
@@ -296,7 +296,7 @@ def delete_product(requested: str) -> dict:
         sw_text,
         index_text,
         new_version,
-        [f'./catalog.js?v={new_version}', catalog_quantities_asset, f'./dish-local-images.js?v={new_version}'],
+        [f'./js/catalog/catalog.js?v={new_version}', catalog_quantities_asset, f'./js/catalog/dish-local-images.js?v={new_version}'],
     )
 
     filename = base.slugify(name) + '.webp'
@@ -327,10 +327,10 @@ def delete_product(requested: str) -> dict:
 
 
 def delete_dish(requested: str) -> dict:
-    catalog_path = ROOT / 'catalog.js'
-    dishes_path = ROOT / 'dishes-ui.js'
-    quantities_path = ROOT / 'catalog-quantities.js'
-    local_path = ROOT / 'dish-local-images.js'
+    catalog_path = ROOT / 'js/catalog/catalog.js'
+    dishes_path = ROOT / 'js/catalog/dishes-ui.js'
+    quantities_path = ROOT / 'js/catalog/catalog-quantities.js'
+    local_path = ROOT / 'js/catalog/dish-local-images.js'
     sw_path = ROOT / 'sw.js'
     index_path = ROOT / 'index.html'
 
@@ -344,9 +344,9 @@ def delete_dish(requested: str) -> dict:
 
     found = find_dish(dishes_text, requested)
     if not found:
-        fail('Plat introuvable dans dishes-ui.js')
+        fail('Plat introuvable dans js/catalog/dishes-ui.js')
     name, _ = found
-    # Les tables des noms de fichiers des plats vivent uniquement dans dishes-ui.js.
+    # Les tables des noms de fichiers des plats vivent uniquement dans js/catalog/dishes-ui.js.
     child = set_contains(dishes_text, 'CHILD_DISHES', name)
     special_slug = object_string_value(dishes_text, 'DISH_SPECIAL_SLUGS', name)
     filename = ('enfant-' if child else '') + (special_slug or base.slugify(name)) + '.png'
@@ -366,9 +366,9 @@ def delete_dish(requested: str) -> dict:
     catalog_text = re.sub(r"(dishes-ui\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
     if quantities_changed:
         catalog_text = re.sub(r"(catalog-quantities\.js\?v=)\d+", rf"\g<1>{new_version}", catalog_text, count=1)
-    catalog_quantities_match = re.search(r"['\"](\./catalog-quantities\.js\?v=\d+)['\"]", catalog_text)
+    catalog_quantities_match = re.search(r"['\"](\./js/catalog/catalog-quantities\.js\?v=\d+)['\"]", catalog_text)
     if not catalog_quantities_match:
-        fail('Révision active de catalog-quantities.js introuvable dans catalog.js')
+        fail('Révision active de js/catalog/catalog-quantities.js introuvable dans js/catalog/catalog.js')
     catalog_quantities_asset = catalog_quantities_match.group(1)
     catalog_text, local_text, sw_text, index_text = bump_common_versions(
         catalog_text,
@@ -377,10 +377,10 @@ def delete_dish(requested: str) -> dict:
         index_text,
         new_version,
         [
-            f'./catalog.js?v={new_version}',
-            f'./dishes-ui.js?v={new_version}',
+            f'./js/catalog/catalog.js?v={new_version}',
+            f'./js/catalog/dishes-ui.js?v={new_version}',
             catalog_quantities_asset,
-            f'./dish-local-images.js?v={new_version}',
+            f'./js/catalog/dish-local-images.js?v={new_version}',
         ],
     )
 

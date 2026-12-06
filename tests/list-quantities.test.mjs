@@ -4,8 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 // Run the real list service with deterministic storage/network adapters.
-const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
+const styles=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
 const start=source.indexOf('function productQuantity(name){');
 const end=source.indexOf('async function incrementProduct(name',start);
 assert.ok(start>=0&&end>start,'service de quantité introuvable');

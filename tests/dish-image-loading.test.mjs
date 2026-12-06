@@ -5,10 +5,10 @@ import test from 'node:test';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
 test('les cartes de plats utilisent leur vignette prête et leur warmup démarre hors du rendu critique',()=>{
-  const products=read('product-item-images.js');
-  const catalog=read('catalog.js');
-  const dishes=read('dishes-ui.js');
-  const images=read('dish-local-images.js');
+  const products=read('js/catalog/product-item-images.js');
+  const catalog=read('js/catalog/catalog.js');
+  const dishes=read('js/catalog/dishes-ui.js');
+  const images=read('js/catalog/dish-local-images.js');
   assert.match(dishes,/<img src="'\+dishCardPhotoUrl\(dish\.name\)\+'" alt="" loading="eager" decoding="sync"/);
   assert.match(dishes,/const dishCardPhotoUrl=name=>'\.\/www\/Plats\/cartes\/'\+dishFileName\(name\)\+'\.webp';/);
   assert.match(images,/function localDishCardImage\(name\)/);
@@ -27,7 +27,7 @@ test('les cartes de plats utilisent leur vignette prête et leur warmup démarre
 });
 
 test('le préchargement Plats reste événementiel et ne revient pas dans le démarrage critique',()=>{
-  const catalog=read('catalog.js');
+  const catalog=read('js/catalog/catalog.js');
   const start=catalog.indexOf('const bootstrap=()=>{');
   const end=catalog.indexOf("if(document.readyState==='loading')",start);
   const bootstrap=catalog.slice(start,end);
@@ -42,7 +42,7 @@ test('chaque plat a sa vignette de carte, sinon la carte reprend la photo d orig
   const photos=readdirSync(new URL('../www/Plats/',import.meta.url)).filter(f=>f.endsWith('.png')).map(f=>f.slice(0,-4)).sort();
   const cards=readdirSync(new URL('../www/Plats/cartes/',import.meta.url)).filter(f=>f.endsWith('.webp')).map(f=>f.slice(0,-5)).sort();
   for(const card of cards)assert.ok(photos.includes(card),'vignette sans photo d origine : '+card);
-  const dishes=read('dishes-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   assert.match(dishes,/if\(name&&current===dishCardPhotoUrl\(name\)\)\{\s*image\.dataset\.dishCardFallback='1';\s*image\.src=dishPhotoUrl\(name\);/);
 });
 
@@ -59,7 +59,7 @@ test('la fiche plat affiche sa photo WebP légère, avec la photo PNG en secours
   const sheets=readdirSync(new URL('../www/Plats/fiches/',import.meta.url)).filter(f=>f.endsWith('.webp')).map(f=>f.slice(0,-5)).sort();
   for(const sheet of sheets)assert.ok(photos.includes(sheet),'photo de fiche sans photo d origine : '+sheet);
   for(const sheet of sheets)assert.ok(statSync(new URL('../www/Plats/fiches/'+sheet+'.webp',import.meta.url)).size<400*1024,'photo de fiche trop lourde : '+sheet);
-  const dishes=read('dishes-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   assert.match(dishes,/image\.src=dishSheetPhotoUrl\(name\);/);
   assert.match(dishes,/if\(sheetName&&current===dishSheetPhotoUrl\(sheetName\)\)\{\s*image\.dataset\.dishPhotoFallback='1';\s*image\.src=dishPhotoUrl\(sheetName\);/);
   const sw=read('sw.js');

@@ -4,8 +4,8 @@ import test from 'node:test';
 
 const root=new URL('../',import.meta.url);
 const read=path=>readFileSync(new URL(path,root));
-const catalog=JSON.parse(read('catalog.js').toString('utf8').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
-const imageScript=read('product-item-images.js').toString('utf8');
+const catalog=JSON.parse(read('js/catalog/catalog.js').toString('utf8').match(/groups:\s*(\{.*?\}),\s*favorites:/s)[1]);
+const imageScript=read('js/catalog/product-item-images.js').toString('utf8');
 const products=[
   {name:'Céréales',slug:'cereales',category:'Petit-déj & snacks'},
   {name:'Petits pots',slug:'petits-pots',category:'Enfant'},

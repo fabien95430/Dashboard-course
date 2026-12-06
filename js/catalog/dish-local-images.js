@@ -1,14 +1,14 @@
 (() => {
 'use strict';
 
-const APP_VERSION='v928';
+const APP_VERSION='v929';
 window.COURSES_APP_VERSION=APP_VERSION;
 
 let warmQueue=[];
 let warmScheduled=false;
 let warmRunning=false;
 const warmedSources=new Set();
-// Adresses fournies par dishes-ui.js (source unique des noms de fichiers des plats).
+// Adresses fournies par js/catalog/dishes-ui.js (source unique des noms de fichiers des plats).
 // Adresses stables : le service worker garde les visuels tant que son cache n'est pas vidé,
 // et les rafraîchit en arrière-plan quand un fichier change.
 const dishFiles=()=>window.COURSES_DISH_FILES||null;
@@ -66,7 +66,7 @@ function sameImageSource(image,source){
   if(current===source)return true;
   try{return image.src===new URL(source,document.baseURI).href}catch(_){return false}
 }
-// dishes-ui.js pose les adresses et gère seul la chaîne de secours (WebP -> PNG -> visuel
+// js/catalog/dishes-ui.js pose les adresses et gère seul la chaîne de secours (WebP -> PNG -> visuel
 // « Photo indisponible »). Ici, seulement : au retour du réseau, réessayer les visuels restés sur le visuel de secours.
 function retryImage(image,name,primary){
   if(!image||!name||!primary)return;

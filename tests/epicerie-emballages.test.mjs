@@ -19,9 +19,9 @@ test('les treize visuels Épicerie sont des WebP individuels RGBA sans atlas',()
 });
 
 test('les riz et les pâtes existants restent des fichiers individuels du catalogue',()=>{
-  const catalog=readFileSync(new URL('../catalog.js',import.meta.url),'utf8');
+  const catalog=readFileSync(new URL('../js/catalog/catalog.js',import.meta.url),'utf8');
   assert.match(catalog,/"Riz basmati"/);
   assert.match(catalog,/"Spaghetti"/);
-  const source=readFileSync(new URL('../product-item-images.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../js/catalog/product-item-images.js',import.meta.url),'utf8');
   assert.match(source,/return '\.\/www\/Items\/'\+slugify\(name\)\+'\.webp';/);
 });

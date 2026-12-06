@@ -51,7 +51,7 @@ function sanitizeProduct(item,index=0){
   if(!name)return null;
   const previousCategory=item?.category;
   let raw=Object.prototype.hasOwnProperty.call(LEGACY_PRODUCT_CATEGORIES,previousCategory??'')?LEGACY_PRODUCT_CATEGORIES[previousCategory]:previousCategory;
-  // Les anciennes demandes « Hygiène & enfant » sont réattribuées suivant catalog.js.
+  // Les anciennes demandes « Hygiène & enfant » sont réattribuées suivant js/catalog/catalog.js.
   if(previousCategory==='Hygiène & enfant'){
     const childProducts=Object.values(window.COURSES_CATALOG?.groups?.Enfant||{}).flat();
     if(childProducts.some(product=>normalize(product)===normalize(name)))raw='Enfant';

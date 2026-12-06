@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('les images produit suivent les rendus propriétaires sans observer le DOM',()=>{
-  const source=read('product-item-images.js');
+  const source=read('js/catalog/product-item-images.js');
   assert.doesNotMatch(source,/new MutationObserver/);
   assert.match(source,/document\.addEventListener\('courses:products-updated',scheduleDecorateProducts\)/);
   assert.match(source,/document\.addEventListener\('courses:list-rendered',scheduleDecorateList\)/);
@@ -15,31 +15,31 @@ test('les images produit suivent les rendus propriétaires sans observer le DOM'
 });
 
 test('le marqueur des plats suit les événements métier sans observer le DOM',()=>{
-  const marker=read('dish-added-marker.js');
+  const marker=read('js/catalog/dish-added-marker.js');
   assert.doesNotMatch(marker,/new MutationObserver/);
   for(const event of ['courses:dishes-rendered','courses:list-rendered','courses:list-changed','courses:dish-quantities-updated','courses:dish-sheet-opened']){
     assert.ok(marker.includes("document.addEventListener('"+event+"'"),event+' absent du marqueur');
   }
   assert.match(marker,/new CustomEvent\('courses:dish-availability-updated'/);
-  // Le bouton « Ajouter » appartient à dishes-ui.js : le marqueur suit l'événement de demande d'ajout, sans intercepter le clic.
+  // Le bouton « Ajouter » appartient à js/catalog/dishes-ui.js : le marqueur suit l'événement de demande d'ajout, sans intercepter le clic.
   assert.match(marker,/document\.addEventListener\('courses:dish-add-requested'/);
   assert.doesNotMatch(marker,/stopImmediatePropagation|document\.addEventListener\('click'/);
-  const dishes=read('dishes-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   assert.match(dishes,/dishConfirmButton\.addEventListener\('click',confirmDishAdd\)/);
   assert.match(dishes,/new CustomEvent\('courses:dish-add-requested'/);
   assert.match(dishes,/new CustomEvent\('courses:dish-add-settled'/);
 });
 
 test('les propriétaires publient les rendus de plats et les quantités décorées',()=>{
-  const dishes=read('dishes-ui.js');
-  const quantities=read('catalog-quantities.js');
+  const dishes=read('js/catalog/dishes-ui.js');
+  const quantities=read('js/catalog/catalog-quantities.js');
   assert.match(dishes,/new CustomEvent\('courses:dishes-rendered',\{detail:\{count\}\}\)/);
   assert.match(dishes,/new CustomEvent\('courses:dish-sheet-opened',\{detail:\{dish:dish\.name\}\}\)/);
   assert.match(quantities,/new CustomEvent\('courses:dish-quantities-updated',\{detail:\{dish:currentDish\(\)\}\}\)/);
 });
 
 test('l historique des achats consomme les événements métier sans observer le DOM ni lire les toasts',()=>{
-  const history=read('purchase-intelligence.js');
+  const history=read('js/catalog/purchase-intelligence.js');
   assert.doesNotMatch(history,/new MutationObserver/);
   assert.doesNotMatch(history,/consumeToast|toastObserver|dishObserver|const WATCH_TTL=|undoRecords|undoRecorded|watchPurchase|cancelPurchase/);
   assert.match(history,/document\.addEventListener\('courses:purchase-settled',consumePurchaseSettled\)/);
@@ -50,7 +50,7 @@ test('l historique des achats consomme les événements métier sans observer le
 });
 
 test('Ma liste publie l achat accepté avec sa quantité et l état hors ligne',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   assert.match(app,/function publishPurchaseSettled\(name,quantity,queued=false\)/);
   assert.match(app,/new CustomEvent\('courses:purchase-settled',\{detail:\{/);
   assert.match(app,/quantity:Math\.max\(1,Number\(quantity\)\|\|1\)/);
@@ -60,9 +60,9 @@ test('Ma liste publie l achat accepté avec sa quantité et l état hors ligne',
 });
 
 test('P1 termine le découplage des états globaux et demandes manquantes',()=>{
-  const app=read('app.js');
-  const missing=read('missing-products-dishes.js');
-  const fixes=read('missing-products-fixes.js');
+  const app=read('js/core/app.js');
+  const missing=read('js/catalog/missing-products-dishes.js');
+  const fixes=read('js/catalog/missing-products-fixes.js');
   assert.match(app,/new CustomEvent\('courses:status-changed'/);
   assert.match(app,/new CustomEvent\('courses:lock-changed'/);
   assert.match(app,/new CustomEvent\('courses:dialog-opened'/);

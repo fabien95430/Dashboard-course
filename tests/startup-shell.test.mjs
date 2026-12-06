@@ -24,10 +24,10 @@ test('le lancement reprend le flux direct sans écran de transition supplémenta
   const sw=read('sw.js');
   // Plus de classe de lancement : l'écran de connexion est peint dès le premier rendu (v674-v675).
   assert.match(index,/<body>/);
-  assert.doesNotMatch(index+read('app.js'),/is-launching/);
-  // v674 : l'écran de connexion est peint dès le premier rendu, avant app.js (pas de fond vide au rechargement de mise à jour).
+  assert.doesNotMatch(index+read('js/core/app.js'),/is-launching/);
+  // v674 : l'écran de connexion est peint dès le premier rendu, avant js/core/app.js (pas de fond vide au rechargement de mise à jour).
   assert.match(index,/id="securityOverlay" class="overlay security-overlay is-visible"/);
-  assert.doesNotMatch(read('styles.css'),/body\.is-launching[^{]*\.security-(?:hero|modal)/);
+  assert.doesNotMatch(read('css/styles.css'),/body\.is-launching[^{]*\.security-(?:hero|modal)/);
   assert.doesNotMatch(index,/id="startupCover"/);
   assert.doesNotMatch(index,/startup\/app\.js/);
   assert.doesNotMatch(sw,/startup\/app\.js/);
@@ -37,8 +37,8 @@ test('le lancement reprend le flux direct sans écran de transition supplémenta
 test('la version courante reste cohérente entre le shell, le cache et les modules visuels',()=>{
   const index=read('index.html');
   const sw=read('sw.js');
-  const catalog=read('catalog.js');
-  const localImages=read('dish-local-images.js');
+  const catalog=read('js/catalog/catalog.js');
+  const localImages=read('js/catalog/dish-local-images.js');
   const version=appVersion(localImages);
   const number=version.slice(1);
   const escapedVersion=escapeRegExp(version);

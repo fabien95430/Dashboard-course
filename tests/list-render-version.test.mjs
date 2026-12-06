@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('la version globale visible, le cache et les visuels restent alignés',()=>{
-  const index=read('index.html'),sw=read('sw.js'),images=read('dish-local-images.js');
+  const index=read('index.html'),sw=read('sw.js'),images=read('js/catalog/dish-local-images.js');
   const versions=[...index.matchAll(/<span class="page-version">(v\d+)<\/span>/g)].map(match=>match[1]);
   assert.equal(versions.length,3);
   assert.equal(new Set(versions).size,1);

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('la grille Produits est montée une fois puis filtrée sans détacher ses cartes',()=>{
-  const app=read('app.js');
+  const app=read('js/core/app.js');
   const ensureStart=app.indexOf('function ensureProductGrid(');
   const syncStart=app.indexOf('function syncProductGrid(',ensureStart);
   const renderStart=app.indexOf('function renderProducts(){',syncStart);
@@ -19,7 +19,7 @@ test('la grille Produits est montée une fois puis filtrée sans détacher ses c
 });
 
 test('la bascule Produits Plats conserve la grille et ne simule pas une saisie vide',()=>{
-  const dishes=read('dishes-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   const start=dishes.indexOf('function setMode(next,initial=false){'),end=dishes.indexOf('function syncModeLens(',start),block=dishes.slice(start,end);
   assert.match(block,/if\(!initial&&searchInput\.value\)/);
   assert.match(block,/productsGrid\.classList\.toggle\('is-catalog-mode-hidden',dishes\)/);
@@ -28,23 +28,23 @@ test('la bascule Produits Plats conserve la grille et ne simule pas une saisie v
 });
 
 test('images et quantités ignorent les cartes Produits masquées',()=>{
-  const images=read('product-item-images.js'),quantities=read('catalog-quantities.js');
+  const images=read('js/catalog/product-item-images.js'),quantities=read('js/catalog/catalog-quantities.js');
   assert.match(images,/card\.hidden\|\|products\?\.classList\.contains\('is-catalog-mode-hidden'\)/);
   assert.match(images,/\.product\[data-name\]:not\(\[hidden\]\)/);
   assert.match(quantities,/\.product\[data-name\]:not\(\[hidden\]\)/);
 });
 
 test('la variante sûre garde content-visibility auto hors des cartes',()=>{
-  const css=read('product-item-first-paint.css');
+  const css=read('css/product-item-first-paint.css');
   assert.match(css,/#products\.is-catalog-mode-hidden\{[\s\S]*content-visibility:hidden!important/);
   assert.doesNotMatch(css,/\.product[^\{]*\{[^\}]*content-visibility\s*:\s*auto/i);
-  assert.doesNotMatch(read('styles.css'),/\.product[^\{]*\{[^\}]*content-visibility\s*:\s*auto/i,'aucune carte au rendu différé : pas de carte vide qui apparaît');
+  assert.doesNotMatch(read('css/styles.css'),/\.product[^\{]*\{[^\}]*content-visibility\s*:\s*auto/i,'aucune carte au rendu différé : pas de carte vide qui apparaît');
   assert.doesNotMatch(css,/\.catalog-view \.page-version\{[\s\S]*?transform:/);
 });
 
 
 test('la grille Plats se prépare en arrière-plan avant le premier affichage',()=>{
-  const dishes=read('dishes-ui.js');
+  const dishes=read('js/catalog/dishes-ui.js');
   const prepareStart=dishes.indexOf('function prepareDishGrid(){');
   const scheduleStart=dishes.indexOf('function scheduleDishGridWarmup(){',prepareStart);
   const renderStart=dishes.indexOf('function renderDishes(){',scheduleStart);
@@ -63,7 +63,7 @@ test('la grille Plats se prépare en arrière-plan avant le premier affichage',(
 });
 
 test('la lentille Produits Plats garde la même géométrie avant et après le module liquid',()=>{
-  const dishes=read('dishes-ui.js'),firstPaint=read('product-item-first-paint.css'),liquid=read('catalog-liquid.js');
+  const dishes=read('js/catalog/dishes-ui.js'),firstPaint=read('css/product-item-first-paint.css'),liquid=read('js/catalog/catalog-liquid.js');
   assert.match(firstPaint,/--catalog-lens-x:calc\(\(min\(100vw,560px\) - 24px\) \/ 4 - 54px\)/);
   assert.match(firstPaint,/--catalog-lens-w:108px/);
   assert.match(liquid,/const lensW=Math\.max\(48,Math\.min\(liquid\.w\*0\.5,108\)\);/);

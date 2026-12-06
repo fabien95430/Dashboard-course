@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 
-const source=readFileSync(new URL('../missing-products-fixes.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../js/catalog/missing-products-fixes.js',import.meta.url),'utf8');
 
 test('une intégration OpenAI réussie quitte immédiatement l état en cours',()=>{
   assert.match(source,/function markOpenAiSucceeded\(entry\)\{/);

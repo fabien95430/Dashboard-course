@@ -148,7 +148,7 @@ async function pullList(){
   publishList(rows.map(rowToItem));
   return true;
 }
-/* Appelé par app.js après chaque écriture locale de la liste en mode famille. */
+/* Appelé par js/core/app.js après chaque écriture locale de la liste en mode famille. */
 function listChanged(){
   if(!session)return;
   listRevision++;

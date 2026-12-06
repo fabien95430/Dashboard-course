@@ -46,7 +46,7 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 
 ## Notifications des familles
 
-- Clé Web Push **réservée aux familles** : la clé publique est dans `family-service.js`, la clé privée uniquement dans les secrets Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). L'administrateur garde sa propre clé (Home Assistant → GitHub).
+- Clé Web Push **réservée aux familles** : la clé publique est dans `js/family/family-service.js`, la clé privée uniquement dans les secrets Supabase (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). L'administrateur garde sa propre clé (Home Assistant → GitHub).
 - Fonction Edge `notifier` (`supabase/functions/notifier/index.ts`), « Verify JWT » désactivé : appelée par les déclencheurs de `08-notifications.sql` (qui remplacent ceux de `05-famille.sql`).
 - Article ajouté → les autres téléphones du foyer ; demande intégrée → tous les téléphones du foyer.
 
@@ -68,7 +68,7 @@ Le téléphone qui envoie une demande, une idée ou une correction est noté (`a
 Côté admin, sans contact entre les familles et Home Assistant : en ouvrant Réglages › Familles ou Bureau, l'iPhone admin recopie son abonnement Web Push (clé admin) dans `abonnements_admin`, lisible par lui seul et par le serveur. Une nouvelle demande déclenche `prevenir_admin()`, qui transmet titre, texte et abonnements au workflow GitHub `notify-courses` avec le jeton `github_bureau` du coffre Supabase ; la clé privée admin ne quitte pas les secrets GitHub (`COURSES_VAPID_PRIVATE_KEY`). Délai : environ 30 s à 1 min. « Désactiver » les notifications sur l'iPhone admin retire aussi son abonnement de `abonnements_admin`.
 - Chaque téléphone famille active les notifications dans Réglages › Préférences › Notifications.
 
-Seule la clé **publishable** figure dans le code (`family-service.js`). Ne jamais committer la clé secrète / `service_role`.
+Seule la clé **publishable** figure dans le code (`js/family/family-service.js`). Ne jamais committer la clé secrète / `service_role`.
 
 Le workflow `.github/workflows/supabase-keepalive.yml` appelle `ping()` le lundi et le jeudi pour éviter la mise en pause de l’offre gratuite (7 jours sans activité).
 

@@ -174,7 +174,7 @@ html,body{
 body{
   min-height:100dvh;
   overflow:hidden;
-  background:#f7f3ec url("./marble-ivory-sage-v852.jpg") center center / cover no-repeat;
+  background:#f7f3ec url("../marble-ivory-sage-v852.jpg") center center / cover no-repeat;
 }
 button,input,select{color:inherit}
 button{-webkit-tap-highlight-color:transparent}
@@ -2863,7 +2863,7 @@ body{
     height:154px;
     pointer-events:none;
     z-index:0;
-    background:url("./www/list-header-pomme-poire-v791.webp") right calc(-1 * min(9vw,36px)) / 100% auto no-repeat;
+    background:url("../www/list-header-pomme-poire-v791.webp") right calc(-1 * min(9vw,36px)) / 100% auto no-repeat;
     opacity:.7;
   }
   .app>.list-view.is-active{position:relative;z-index:1}
@@ -3370,14 +3370,14 @@ html[data-account="family"] #settingsBureauBtn{display:none!important}
 :root{--login-panel-width:calc(100vw - 80px)}
 html:has(#securityOverlay.is-visible),body:has(#securityOverlay.is-visible){
   overflow:hidden!important;overscroll-behavior:none!important;
-  background:#f4f0e8 url("./welcome-kitchen-sage-v887.webp") center top / auto var(--security-screen-height) no-repeat!important;
+  background:#f4f0e8 url("../welcome-kitchen-sage-v887.webp") center top / auto var(--security-screen-height) no-repeat!important;
 }
 .security-overlay{
   z-index:65;top:0!important;right:0!important;bottom:auto!important;left:0!important;
   height:calc(var(--security-screen-height) + env(safe-area-inset-bottom,0px))!important;
   min-height:0!important;padding:0!important;overflow:hidden!important;place-items:stretch!important;
   overscroll-behavior:none;
-  background:#f4f0e8 url("./welcome-kitchen-sage-v887.webp") center top / cover no-repeat!important;
+  background:#f4f0e8 url("../welcome-kitchen-sage-v887.webp") center top / cover no-repeat!important;
   background-position:center var(--security-viewport-offset,0px)!important;
 }
 .security-shell{

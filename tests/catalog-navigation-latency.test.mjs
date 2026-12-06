@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const nav=readFileSync(new URL('../bottom-nav-liquid.js',import.meta.url),'utf8');
-const images=readFileSync(new URL('../product-item-images.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
+const nav=readFileSync(new URL('../js/ui/bottom-nav-liquid.js',import.meta.url),'utf8');
+const images=readFileSync(new URL('../js/catalog/product-item-images.js',import.meta.url),'utf8');
 
 function harness(gridReady){
   const start=app.indexOf("let publishedView='';");
@@ -82,7 +82,7 @@ test('la navigation libère les travaux différés à l arrêt de la pastille',(
 });
 
 test('le Catalogue masqué garde sa mise en page sans être affiché ni cliquable',()=>{
-  const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+  const styles=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(styles,/\.app>\.view\{grid-row:1;grid-column:1\}/,'les vues partagent la même cellule');
   const rule=styles.match(/@supports \(content-visibility:hidden\)\{\s*\.app>#catalogView:not\(\.is-active\)\{([^}]*)\}/)?.[1]||'';
   assert.match(rule,/display:grid/);

@@ -4,14 +4,14 @@
 function installMissingProductsFixes(){
   if(!document.querySelector('script[data-missing-products-fixes]')){
     const script=document.createElement('script');
-    script.src='./missing-products-fixes.js?v=827';
+    script.src='./js/catalog/missing-products-fixes.js?v=827';
     script.defer=true;
     script.dataset.missingProductsFixes='1';
     document.head.appendChild(script);
   }
   if(!document.querySelector('script[data-missing-products-popup-ui]')){
     const script=document.createElement('script');
-    script.src='./missing-products-popup-ui.js?v=826';
+    script.src='./js/catalog/missing-products-popup-ui.js?v=826';
     script.defer=true;
     script.dataset.missingProductsPopupUi='1';
     document.head.appendChild(script);
@@ -20,7 +20,7 @@ function installMissingProductsFixes(){
 function installProductItemImages(){
   if(document.querySelector('script[data-product-item-images]'))return;
   const script=document.createElement('script');
-  script.src='./product-item-images.js?v=890';
+  script.src='./js/catalog/product-item-images.js?v=890';
   script.defer=true;
   script.dataset.productItemImages='1';
   document.head.appendChild(script);
@@ -28,7 +28,7 @@ function installProductItemImages(){
 function installPurchaseIntelligence(){
   if(document.querySelector('script[data-purchase-intelligence]'))return;
   const script=document.createElement('script');
-  script.src='./purchase-intelligence.js?v=903';
+  script.src='./js/catalog/purchase-intelligence.js?v=903';
   script.defer=true;
   script.dataset.purchaseIntelligence='1';
   document.head.appendChild(script);

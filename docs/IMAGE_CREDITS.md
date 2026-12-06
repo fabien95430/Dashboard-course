@@ -131,7 +131,7 @@ Les **30 visuels de ce lot** ont été générés spécialement pour le catalogu
 
 Les deux candidats Endives et Mâche provenaient de la préparation antérieure du chantier, inspectés et convertis en 400 × 400 px ; les 28 autres proviennent de rendus réalisés pour ce lot, redécoupés, nettoyés (retrait d'artefacts de fond) et exportés séparément en 320 × 320 px. Les planches de travail ne sont **pas** livrées dans l'application ; aucun collage, décor, logo ou texte inventé n'est inclus dans les fichiers WebP retenus.
 
-Ces visuels sont des représentations génériques, sans marque commerciale ni affiliation à un fabricant. Ils ont été contrôlés à 192 px et doivent rester liés aux slugs canoniques de `catalog.js`.
+Ces visuels sont des représentations génériques, sans marque commerciale ni affiliation à un fabricant. Ils ont été contrôlés à 192 px et doivent rester liés aux slugs canoniques de `js/catalog/catalog.js`.
 
 | Produit | Fichier WebP | Dimensions | Poids (octets) |
 | --- | --- | ---: | ---: |
@@ -195,7 +195,7 @@ Aucun partenariat ni approbation des auteurs n'est sous-entendu. Les autres asse
 <!-- IMAGE_CREDITS_V556.md -->
 ## Crédits images produits v556
 
-Les visuels suivants sont des fichiers WebP individuels inchangés depuis leurs dépôts d’origine. Seul leur chemin de destination est adapté au slug existant dans `catalog.js`. Ils ne sont ni recréés ni artificiellement agrandis. Aucune association ou approbation des auteurs n'est sous-entendue.
+Les visuels suivants sont des fichiers WebP individuels inchangés depuis leurs dépôts d’origine. Seul leur chemin de destination est adapté au slug existant dans `js/catalog/catalog.js`. Ils ne sont ni recréés ni artificiellement agrandis. Aucune association ou approbation des auteurs n'est sous-entendue.
 
 | Produit | Fichier source | Destination | Licence | Dimensions |
 | --- | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ Les visuels suivants sont des fichiers WebP individuels inchangés depuis leurs 
 
 **Source unique :** [SwisserDev — fivem-icons-photoreal](https://github.com/SwisserDev/fivem-icons-photoreal), révision source `0f2fd1a5389e52c4276a8826cc13c2a0a90e836d`. **Licence :** [Creative Commons CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [licence déclarée par l'auteur](https://github.com/SwisserDev/fivem-icons-photoreal/blob/main/LICENSE). Attribution facultative mais conservée pour la traçabilité. Il ne s'agit pas d'une collaboration avec l'auteur.
 
-Les fichiers sources ont été copiés individuellement en WebP **256 × 256 px**, **avec transparence**, à l'identique et sans upscaling, sous les slugs attendus par `product-item-images.js`. Les chiffres d'octets sont vérifiés avant création des blobs Git. Les illustrations sont prévues pour une vignette cible à 192 px.
+Les fichiers sources ont été copiés individuellement en WebP **256 × 256 px**, **avec transparence**, à l'identique et sans upscaling, sous les slugs attendus par `js/catalog/product-item-images.js`. Les chiffres d'octets sont vérifiés avant création des blobs Git. Les illustrations sont prévues pour une vignette cible à 192 px.
 
 | Catégorie | Produit | Fichier source | Destination | Taille (octets) |
 | --- | --- | --- | --- | ---: |
@@ -288,7 +288,7 @@ Les produits non sélectionnés ne reçoivent aucun nouveau visuel. Les licences
 
 **Provenance :** rendus originaux créés dans ChatGPT pour le chantier *Application Course* le 26 octobre 2026, et non téléchargés d'une banque d'images externe. Les rendus initiaux ont été générés sous forme de plusieurs pots distincts ; ils ont été recadrés et isolés **un seul pot par fichier final**. Il n'y a aucun collage ni aucun second objet sur les WebP publiés. Ces visuels ne font l'objet d'aucune licence tierce CC0 ou CC BY revendiquée. Aucun parrainage, logo, marque ou texte inventé, ni appel à l'API OpenAI payante du projet.
 
-**Traitement :** contrôle visuel de chaque sauce, extraction de l'objet unique sur transparence alpha réelle, nettoyage des poussières alpha extérieures, réduction descendante à **256 × 256 px**, encodage WebP qualité 22, aperçu final à **192 × 192 px** sur fond clair. Toutes les images ont un couvercle fermé visible ; tailles inférieures à 100 Ko et typiquement 7–13 Ko. Le contenu a été contrôlé par catégorie exacte dans `catalog.js`, sans nouvelle logique d'image.
+**Traitement :** contrôle visuel de chaque sauce, extraction de l'objet unique sur transparence alpha réelle, nettoyage des poussières alpha extérieures, réduction descendante à **256 × 256 px**, encodage WebP qualité 22, aperçu final à **192 × 192 px** sur fond clair. Toutes les images ont un couvercle fermé visible ; tailles inférieures à 100 Ko et typiquement 7–13 Ko. Le contenu a été contrôlé par catégorie exacte dans `js/catalog/catalog.js`, sans nouvelle logique d'image.
 
 | Produit (Cuisine) | Fichier | Avant (octets) | Après (octets) | Empreinte Git blob |
 | --- | --- | ---: | ---: | --- |
@@ -461,7 +461,7 @@ Le WebP est repris **bit pour bit**, sans nouvel agrandissement, marque ou texte
 | Cuisine | Chili | `www/Items/chili.webp` | 59028 | 8998 | 256 × 256 | `32f4b607dc0ba3b80b2d99206fa99648cf620b19` |
 | **Total** | **8 produits** | | **87658** | **207582** | | |
 
-**Contrôles effectués en préparation :** même nom de produit dans `catalog.js`, ancien visuel examiné, correspondance exacte du nouveau visuel, un seul type d'objet, pas de découpe, transparence réelle, poids ≤ 60 Ko, aperçu à 192 px, somme et empreintes Git des blobs source/destination identiques. Pour Merguez, variante crue épicée sans trace de grillade ni cuisson ; pour Chili, piment rouge, **pas** un plat préparé. La validation automatique CI sur PR et sur `main` est réussie et GitHub Pages a été déployé. Les tests sur un appareil iPhone physique et Home Assistant ne sont pas déclarés comme réalisés.
+**Contrôles effectués en préparation :** même nom de produit dans `js/catalog/catalog.js`, ancien visuel examiné, correspondance exacte du nouveau visuel, un seul type d'objet, pas de découpe, transparence réelle, poids ≤ 60 Ko, aperçu à 192 px, somme et empreintes Git des blobs source/destination identiques. Pour Merguez, variante crue épicée sans trace de grillade ni cuisson ; pour Chili, piment rouge, **pas** un plat préparé. La validation automatique CI sur PR et sur `main` est réussie et GitHub Pages a été déployé. Les tests sur un appareil iPhone physique et Home Assistant ne sont pas déclarés comme réalisés.
 
 **Rejets :** planches de produits ménagers et images avec fonds opaques/halos, sources de confitures ouvertes, vinaigres avec accessoires, pâte feuilletée cuite, saucisse fumée pour merguez et toutes sources de variante incorrecte. Les visuels déjà nets (dont Granola, Sirop d'érable, Papier cadeau, Lave-glace, Pâte brisée) sont conservés sans nouveau comptage.
 
@@ -488,7 +488,7 @@ Sept créations visuelles individuelles produites avec le générateur d'images 
 | Viandes & poissons | Saucisson | `www/Items/saucisson.webp` | 5450 | 18496 | 256 × 256 | `a535e1bc9bee5409b5db10430ad4bcce016a62da` |
 | **Total** | **8 produits** | | **26654** | **138400** | | |
 
-Contrôles individuels : WebP indépendant, transparence alpha réelle, marge autour du sujet, 192 px sur fond clair, poids inférieur à 60 Ko, nom dans `catalog.js`, aucun ancien fichier déjà renouvelé réécrit. La transparence de sept créations a été nettoyée par sélection du composant alpha principal sans ajouter d'objet. Aucun test sur iPhone physique/Home Assistant n'est revendiqué. Les planches composites et le baume lèvres avec damier incorporé ont été rejetés. Romarin frais (100 866 octets) est volontairement conservé : l'alternative 256 px examinée était moins détaillée ; une compression conservatrice reste à réaliser séparément sans compter de remplacement graphique.
+Contrôles individuels : WebP indépendant, transparence alpha réelle, marge autour du sujet, 192 px sur fond clair, poids inférieur à 60 Ko, nom dans `js/catalog/catalog.js`, aucun ancien fichier déjà renouvelé réécrit. La transparence de sept créations a été nettoyée par sélection du composant alpha principal sans ajouter d'objet. Aucun test sur iPhone physique/Home Assistant n'est revendiqué. Les planches composites et le baume lèvres avec damier incorporé ont été rejetés. Romarin frais (100 866 octets) est volontairement conservé : l'alternative 256 px examinée était moins détaillée ; une compression conservatrice reste à réaliser séparément sans compter de remplacement graphique.
 
 <!-- IMAGE_CREDITS_V594.md -->
 ## Crédits et conformité — 8 images v594
@@ -551,7 +551,7 @@ Les deux sources contiennent RIFF WEBP, chunk VP8X avec indicateur alpha, bloc A
 
 **Justification du lot réduit :** aucun des autres candidats examinés ne réunissait simultanément exactitude de l'article, alpha réel, netteté à 192 px et bon conditionnement. Aucun ajout artificiel de source inadéquate. L'API payante du dépôt n'a pas été utilisée.
 
-**Périmètre :** seul `www/Items/capsules-cafe.webp` est remplacé, avec la version visible v599 et les références `catalog.js`/`dish-local-images.js`/`sw.js` nécessaires à la fraîcheur des caches. Les tuiles, CSS, navigation, images des plats, chargement et mécanismes Home Assistant/OAuth/WebSocket/biométrie restent intacts. Validation complète des tests sur la branche, SHA publié sur main et Pages **à confirmer**. Le rendu physique iPhone, l'accès HA et le mode hors ligne réel ne sont pas testés.
+**Périmètre :** seul `www/Items/capsules-cafe.webp` est remplacé, avec la version visible v599 et les références `js/catalog/catalog.js`/`js/catalog/dish-local-images.js`/`sw.js` nécessaires à la fraîcheur des caches. Les tuiles, CSS, navigation, images des plats, chargement et mécanismes Home Assistant/OAuth/WebSocket/biométrie restent intacts. Validation complète des tests sur la branche, SHA publié sur main et Pages **à confirmer**. Le rendu physique iPhone, l'accès HA et le mode hors ligne réel ne sont pas testés.
 
 
 #### Statut final vérifié sur main — 27 octobre 2026
@@ -722,7 +722,7 @@ Base Git `05b812caad19136e5dcfeea7d6836affebbe38cc` (v613, validé CI main/Pages
 
 **Choix :** Miel en pot fermé sans cuillère ni couvercle séparé ; Papier cuisson en un rouleau ; Nettoyant sol en bouteille unique au pictogramme de sol ; Raviolis en boîte scellée ; Soupes en brique avec bouchon fermé ; Bicarbonate en bocal fermé avec le nom exact du produit (pas de marque fictive). Seules les références non renouvelées avant ce lot sont incluses.
 
-Périmètre strict : six `www/Items/`, `index.html`, `catalog.js`, `dish-local-images.js`, `sw.js`, suivi et crédits. Aucun autre comportement ou thème modifié. CI de PR obligatoire avant fusion, puis CI main/Pages vérifiées. Essais physiques iPhone et réseau hors ligne complet non revendiqués.
+Périmètre strict : six `www/Items/`, `index.html`, `js/catalog/catalog.js`, `js/catalog/dish-local-images.js`, `sw.js`, suivi et crédits. Aucun autre comportement ou thème modifié. CI de PR obligatoire avant fusion, puis CI main/Pages vérifiées. Essais physiques iPhone et réseau hors ligne complet non revendiqués.
 
 <!-- IMAGE_CREDITS_V615.md -->
 ## Crédits visuels produits — lot v615 (candidats soumis à validation)
@@ -825,7 +825,7 @@ Base Git: b5e7ad27989b56076a38b8ea553d9d38ff6572f2 (version v622). Quatre visuel
 - **Protections hygiéniques** — Paquet souple fermé de protections avec silhouette du produit, plutôt qu'une protection seule.
 - **Bière blanche** — Bouteille capsulée de bière de blé trouble avec épis graphiques, remplace un verre.
 
-**Portée limitée :** six WebP, `index.html`, `catalog.js`, `dish-local-images.js`, `sw.js` pour la version/cache v629, crédits et suivi uniquement. Ni les données du catalogue, ni le chargement des images, ni les composants UI, Home Assistant, coffre, clés, réseau ou logique hors ligne ne sont modifiés. Les tests physiques iPhone et les scénarios hors ligne réels ne sont pas revendiqués ; les tests automatisés CI doivent être réussis avant fusion.
+**Portée limitée :** six WebP, `index.html`, `js/catalog/catalog.js`, `js/catalog/dish-local-images.js`, `sw.js` pour la version/cache v629, crédits et suivi uniquement. Ni les données du catalogue, ni le chargement des images, ni les composants UI, Home Assistant, coffre, clés, réseau ou logique hors ligne ne sont modifiés. Les tests physiques iPhone et les scénarios hors ligne réels ne sont pas revendiqués ; les tests automatisés CI doivent être réussis avant fusion.
 
 <!-- IMAGE_CREDITS_V637.md -->
 ## Crédits et intégrité — Lot v637
@@ -876,7 +876,7 @@ Base Git: b5e7ad27989b56076a38b8ea553d9d38ff6572f2 (version v622). Quatre visuel
 
 **Contrôles :** les trois WebP ont été décodés en RGBA, dimensions 256 × 256 px, alpha minimum 0 maximum 255 et quatre coins entièrement transparents. Aperçu de chaque image à 192 px sur fond blanc et sauge vérifié contre la forme et le conditionnement des anciens fichiers sur GitHub. Le nouveau produit est autonome (un seul assemblage de feuilles ou un seul sachet), centré, sans fonds opaques. Ces visuels améliorent la résolution native mais ne sont pas revendiqués comme de véritables packshots de fabricants.
 
-**Périmètre :** trois nouveaux WebP, quatre fichiers de version/cache (`index.html`, `catalog.js`, `dish-local-images.js`, `sw.js`), le présent crédit et deux documents de suivi. Aucune logique applicative ou ressource produit déjà traitée n'a été modifiée. Les **41 images conservées** restent inchangées et distinctes des **373 renouvelées**.
+**Périmètre :** trois nouveaux WebP, quatre fichiers de version/cache (`index.html`, `js/catalog/catalog.js`, `js/catalog/dish-local-images.js`, `sw.js`), le présent crédit et deux documents de suivi. Aucune logique applicative ou ressource produit déjà traitée n'a été modifiée. Les **41 images conservées** restent inchangées et distinctes des **373 renouvelées**.
 
 **Validation requise :** `bash scripts/validate_repo.sh` et `node --test tests/*.test.mjs` via la CI de pull request avant fusion ; recontrôle du SHA de `main`, puis confirmation des workflows de validation et de GitHub Pages après fusion. Aucun test sur iPhone physique n'est revendiqué.
 
@@ -901,7 +901,7 @@ Le lot v657 a été fusionné sur `main` au SHA `5659453af41e90ae7d35be434aaf721
 
 **Contrôles prépublication :** trois WebP indépendants, 384 × 384 px, canal alpha de 0 à 255, quatre coins transparents, poids de chaque visuel inférieur au plafond de 150 Kio ; inspection comparative sur fonds blanc et sauge à 192 px. Empreintes des objets Git comparées aux fichiers locaux d'origine : identiques.
 
-**Portée :** remplacement des trois WebP et incrément des références de version et du service worker en `v708`. `catalog.js` reste la référence des noms et articles ; aucune modification de `todo.courses`, OAuth, WebSocket, stockage chiffré, biométrie ou mode test. La CI et le déploiement GitHub Pages doivent être vérifiés après publication. Les contrôles sur appareil physique ne sont pas revendiqués.
+**Portée :** remplacement des trois WebP et incrément des références de version et du service worker en `v708`. `js/catalog/catalog.js` reste la référence des noms et articles ; aucune modification de `todo.courses`, OAuth, WebSocket, stockage chiffré, biométrie ou mode test. La CI et le déploiement GitHub Pages doivent être vérifiés après publication. Les contrôles sur appareil physique ne sont pas revendiqués.
 
 <!-- IMAGE_CREDITS_V710.md -->
 ## Neuf bières harmonisées — v710
@@ -924,7 +924,7 @@ Le lot v657 a été fusionné sur `main` au SHA `5659453af41e90ae7d35be434aaf721
 
 **Contrôles :** neuf fichiers décodables, 256 × 256 pixels, alpha réel, coins transparents, bouteille entière et centrée, poids individuel très inférieur à 150 Kio. Les neuf empreintes SHA d'objets Git ont été comparées au résultat local `git hash-object` avant publication.
 
-**Régressions :** `catalog.js` reste l'unique source des produits. Aucun changement de Ma liste, de la priorité `todo.courses`, des flux WebSocket, de l'authentification OAuth, du coffre, du verrouillage, de la biométrie ou du mode test. Le mode de quantité existant « Bouteille » s'applique automatiquement. Invalidation des références de shell `v710` par service worker inchangé.
+**Régressions :** `js/catalog/catalog.js` reste l'unique source des produits. Aucun changement de Ma liste, de la priorité `todo.courses`, des flux WebSocket, de l'authentification OAuth, du coffre, du verrouillage, de la biométrie ou du mode test. Le mode de quantité existant « Bouteille » s'applique automatiquement. Invalidation des références de shell `v710` par service worker inchangé.
 
 **Réserve :** validation CI et déploiement Pages après commit ; pas de test physique sur iPhone revendiqué.
 
@@ -990,7 +990,7 @@ Les trois fichiers sont de vrais **WebP RGBA** à fond transparent, avec canal a
 
 - Version visible, service worker et références de shell incrémentés à `v719`.
 - Invalidation ciblée des trois chemins WebP dans le cache visuel persistant, sans effacer les autres images.
-- `catalog.js` reste la source des noms et catégories ; aucun changement de données de Ma liste, Home Assistant, de sécurité ou de mode test.
+- `js/catalog/catalog.js` reste la source des noms et catégories ; aucun changement de données de Ma liste, Home Assistant, de sécurité ou de mode test.
 - Tests du dépôt exécutés automatiquement par GitHub Actions à la publication.
 
 <!-- IMAGE_CREDITS_V721.md -->
@@ -1042,7 +1042,7 @@ La vérification finale du code revient à `bash scripts/validate_repo.sh` sur l
 
 Dépôt source : `fabien95430/Dashboard-course`, base `5dbf10fbf7c865501c4bfdf8e290b69527f5138c`.
 
-Seules trois images unitaires sont remplacées : `www/Items/poivrons.webp`, `www/Items/asperges.webp` et `www/Items/tomates.webp`. Les sept autres visuels vérifiés (fraises, myrtilles, framboises, mûres, avocat, mangue et mâche) restent inchangés. Le contenu de `catalog.js`, Ma liste et la synchronisation Home Assistant ne changent pas.
+Seules trois images unitaires sont remplacées : `www/Items/poivrons.webp`, `www/Items/asperges.webp` et `www/Items/tomates.webp`. Les sept autres visuels vérifiés (fraises, myrtilles, framboises, mûres, avocat, mangue et mâche) restent inchangés. Le contenu de `js/catalog/catalog.js`, Ma liste et la synchronisation Home Assistant ne changent pas.
 
 Provenance : créations individuelles originales ImageGen, sans emballage, sans marque, isolées sur fond transparent. Post-traitement Pillow/NumPy : suppression des pixels isolés et des ombres parasites par masque alpha, conservation de la principale composante, antialiasing léger, centrage, export WebP RGBA 384 × 384 px, qualité 77.
 
@@ -1098,7 +1098,7 @@ Validation du dépôt : workflow `bash scripts/validate_repo.sh` sur `main` apr�
 
 Source de vérité : `fabien95430/Dashboard-course`, branche `main`. Base : `ffcb4cbee0f56ff25a069f2cca4e9bd3a453af27` (v728).
 
-Les trois produits existaient déjà dans `catalog.js`. Leur nom, sous-catégorie et slug sont préservés. Les autres fichiers d'images du catalogue sont conservés.
+Les trois produits existaient déjà dans `js/catalog/catalog.js`. Leur nom, sous-catégorie et slug sont préservés. Les autres fichiers d'images du catalogue sont conservés.
 
 | Produit | Format | Octets | Marges G/H/D/B à alpha > 50 | SHA-256 |
 |---|---|---:|---|---|
@@ -1110,7 +1110,7 @@ Provenance : visuels originaux ImageGen à fond transparent, avec finition PIL/O
 
 Contrôles locaux : réouverture des trois WebP, dimensions, masque alpha réel, quatre bords alpha nuls, absence de troncature du produit, qualité à 192 px sur blanc et sauge, poids < 150 Kio. Aucun produit ni élément de catégorie n'est ajouté ou retiré.
 
-Cache : invalidation uniquement des trois images dans `sw.js` et des métriques visuelles correspondantes dans `product-item-images.js` pour les caches antérieurs à la v729. Les règles d'affichage des autres produits, Ma liste, Home Assistant, OAuth, WebSocket, coffre, verrouillage et biométrie sont inchangées.
+Cache : invalidation uniquement des trois images dans `sw.js` et des métriques visuelles correspondantes dans `js/catalog/product-item-images.js` pour les caches antérieurs à la v729. Les règles d'affichage des autres produits, Ma liste, Home Assistant, OAuth, WebSocket, coffre, verrouillage et biométrie sont inchangées.
 
 Validation CI : `bash scripts/validate_repo.sh` doit réussir sur `main` après publication. GitHub Pages doit aussi réussir.
 
@@ -1119,7 +1119,7 @@ Validation CI : `bash scripts/validate_repo.sh` doit réussir sur `main` après 
 
 Dépôt de référence : `fabien95430/Dashboard-course`, branche `main`, base `72f9465f3aa3f7e9c4fdf0485669d111a2736a31`.
 
-Remplacement ciblé des sept WebP existants de `www/Items/` : `butternut.webp`, `courge.webp`, `navets.webp`, `echalotes.webp`, `noisettes.webp`, `ail.webp`, `oignons-jaunes.webp`. Les 65 autres références de Fruits & Légumes, les noms et groupes de `catalog.js`, Ma liste, Home Assistant et la sécurité restent inchangés.
+Remplacement ciblé des sept WebP existants de `www/Items/` : `butternut.webp`, `courge.webp`, `navets.webp`, `echalotes.webp`, `noisettes.webp`, `ail.webp`, `oignons-jaunes.webp`. Les 65 autres références de Fruits & Légumes, les noms et groupes de `js/catalog/catalog.js`, Ma liste, Home Assistant et la sécurité restent inchangés.
 
 Provenance : composition originale ImageGen montrant les sept produits frais, recadrée en sources unitaires, puis détourage local OpenCV GrabCut avec corrections manuelles de masque (dont la haute lumière d'une noisette), suppression du fond, anti-crénelage léger, recentrage et conversion WebP RGBA qualité 78. Les fichiers finaux ne contiennent ni planche, ni emballage, ni décor. Ce lot n'utilise pas l'API OpenAI payante du projet.
 
@@ -1183,7 +1183,7 @@ Base de référence `main` : `5d7aec794264e6784994109d5142f083d239f837` (v732). 
 | ail | 16374 | 91 / 54 / 92 / 55 | `fdfe9e49fd701221d4ee73246bf2fa3cfe065360ad323c03d9f95d88d3f6eeb6` |
 | oignons-jaunes | 19564 | 57 / 54 / 57 / 55 | `9bc70d92f330c3f0002b3c56b5493c3a6276b5751ab87ca44cae684086f0b7cf` |
 
-Les 4 bords et coins des sept WebP ont un alpha nul. Tous les fichiers sont inférieurs à 150 Kio et les fruits/légumes sont entièrement dans le carré. Le rendu mobile ne doit ni recadrer ni suragrandir ces sept sources : dans `product-item-images.js`, elles ont un zoom de 1 et un décalage de 0, avec invalidation ciblée de leurs anciennes métriques locales avant v733. Le cache visuel persistant du service worker est renouvelé, tandis que les autres produits conservent leur logique et leurs métriques.
+Les 4 bords et coins des sept WebP ont un alpha nul. Tous les fichiers sont inférieurs à 150 Kio et les fruits/légumes sont entièrement dans le carré. Le rendu mobile ne doit ni recadrer ni suragrandir ces sept sources : dans `js/catalog/product-item-images.js`, elles ont un zoom de 1 et un décalage de 0, avec invalidation ciblée de leurs anciennes métriques locales avant v733. Le cache visuel persistant du service worker est renouvelé, tandis que les autres produits conservent leur logique et leurs métriques.
 
 Aucun changement du catalogue (noms/sous-catégories), de Ma liste, des listes Home Assistant, d'OAuth, du WebSocket, du coffre chiffré ou du verrouillage/biométrie. Suite Node et GitHub Pages à vérifier après publication du commit.
 
@@ -1221,4 +1221,4 @@ Base du lot : `fabien95430/Dashboard-course` sur `main` à partir de la v735. Tr
 | Basilic | `basilic.webp` | 27802 | 59 / 90 / 59 / 91 | `fb515aca759cf733fd30347c175489c91782d047f2f2a8daa9201ee02ddf9fb2` |
 | Carottes | `carottes.webp` | 39654 | 59 / 73 / 59 / 73 | `df5b97109a8138b71ae200cf720a9277a4e5e9abcf570a116c05112ec4f04b80` |
 
-Le cache visuel du service worker et les métriques locales des seuls trois WebP sont invalidés pour le lot. Aucun changement des produits dans `catalog.js`, de Ma liste, de la synchronisation Home Assistant, de l’authentification OAuth, du WebSocket, du coffre chiffré, du verrouillage ou de la biométrie. La validation de l’intégration repose sur `bash scripts/validate_repo.sh` et GitHub Pages. Aucun test sur iPhone physique n'est revendiqué.
+Le cache visuel du service worker et les métriques locales des seuls trois WebP sont invalidés pour le lot. Aucun changement des produits dans `js/catalog/catalog.js`, de Ma liste, de la synchronisation Home Assistant, de l’authentification OAuth, du WebSocket, du coffre chiffré, du verrouillage ou de la biométrie. La validation de l’intégration repose sur `bash scripts/validate_repo.sh` et GitHub Pages. Aucun test sur iPhone physique n'est revendiqué.

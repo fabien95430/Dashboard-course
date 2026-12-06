@@ -3,10 +3,10 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const catalog=read('catalog.js');
+const catalog=read('js/catalog/catalog.js');
 const context={window:{},document:{readyState:'loading',addEventListener(){}},localStorage:{getItem(){return null},setItem(){}}};
 vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
-vm.runInNewContext(read('catalog-quantities.js'),context);
+vm.runInNewContext(read('js/catalog/catalog-quantities.js'),context);
 
 test('Citron et Coco sont disponibles une seule fois dans les yaourts et achetés par pot',()=>{
   const groups=context.window.COURSES_CATALOG.groups;
