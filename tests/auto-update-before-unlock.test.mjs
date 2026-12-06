@@ -70,7 +70,7 @@ test('sans mise à jour ou si le contrôle échoue, le déverrouillage reste pos
 
 test('la vérification reste ponctuelle et la liste est relue après authentification',()=>{
   assert.match(app,/await connectWs\(token\);[\s\S]*?await subscribe\(\);\s*await refreshItems\(\)/);
-  assert.match(app,/const cacheNames=await caches.keys\(\);[\s\S]*?name\.startsWith\('courses-app-v'\+latest\+'-'\)/);
+  assert.match(app,/ensureCachedShellVersion\(registration.active,latest\)/);
   assert.match(app,/const timeout=setTimeout\(\(\)=>controller\.abort\(\),4000\)/);
 });
 
@@ -82,39 +82,26 @@ const page=version=>'<h1>Ma liste <span class="page-version">v'+version+'</span>
 function response(html,ok=true){
   return {ok,headers:{get:()=>'text/html; charset=utf-8'},text:async()=>html,clone(){return response(html,ok)}};
 }
-function shellHarness({cachedVersion=null,startVersion=null,networkVersion=620}={}){
+function shellHarness({version=620,complete=true,state='activated'}={}){
   const calls=[];
-  const store=new Map();
-  if(cachedVersion)store.set('./index.html',response(page(cachedVersion)));
-  if(startVersion)store.set('./',response(page(startVersion)));
-  const cache={
-    match:async key=>store.get(key),
-    put:async(key,value)=>{calls.push('put '+key);store.set(key,value)}
-  };
-  const ensure=vm.runInNewContext(shellSource+';ensureCachedShellVersion',{
-    Date,Response,AbortController,setTimeout,clearTimeout,
-    fetch:async()=>{calls.push('fetch');return response(page(networkVersion))}
-  });
-  return {ensure,cache,calls,store};
+  const worker={state,postMessage(message,ports){calls.push(message.type);ports[0].postMessage({version,complete})}};
+  const ensure=vm.runInNewContext(shellSource+';ensureCachedShellVersion',{MessageChannel,setTimeout,clearTimeout,currentAppVersion:()=>619});
+  return {ensure,worker,calls};
 }
-
-test('une page d accueil précachée à jour permet le rechargement immédiat',async()=>{
-  const {ensure,cache,calls}=shellHarness({cachedVersion:620});
-  assert.equal(await ensure(cache,620),true);
-  assert.deepEqual(calls,[]);
+test('seul un worker actif au shell complet et à la version exacte permet le rechargement',async()=>{
+  const {ensure,worker,calls}=shellHarness();
+  assert.equal(await ensure(worker,620),true);
+  assert.deepEqual(calls,['courses-shell-status']);
 });
-
-test('une page d accueil précachée périmée est remplacée avant le rechargement',async()=>{
-  const {ensure,cache,calls,store}=shellHarness({cachedVersion:619,networkVersion:620});
-  assert.equal(await ensure(cache,620),true);
-  assert.deepEqual(calls,['fetch','put ./index.html']);
-  assert.match(await store.get('./index.html').text(),/v620/);
+test('un HTML périmé, trop récent ou un cache incomplet ne sont jamais réparés par la page',async()=>{
+  for(const options of [{version:619},{version:621},{complete:false}]){
+    const {ensure,worker}=shellHarness(options);assert.equal(await ensure(worker,620),false);
+  }
+  assert.doesNotMatch(shellSource,/cache\.put|fetch\(/);
 });
-
-test('sans page à jour disponible, aucun rechargement inutile n est demandé',async()=>{
-  const {ensure,cache,calls}=shellHarness({cachedVersion:619,networkVersion:619});
-  assert.equal(await ensure(cache,620),false);
-  assert.deepEqual(calls,['fetch']);
+test('un worker encore en installation ne permet aucun rechargement',async()=>{
+  const {ensure,worker,calls}=shellHarness({state:'installing'});
+  assert.equal(await ensure(worker,620),false);assert.deepEqual(calls,[]);
 });
 
 test('un contrôle de version qui ne répond pas ne bloque plus le bouton Connexion',async()=>{
@@ -146,14 +133,9 @@ test('après un rechargement de mise à jour resté sur la même version, pas de
   assert.deepEqual(later.calls,['check']);
 });
 
-test('l adresse de démarrage précachée périmée est corrigée avec index.html',async()=>{
-  const {ensure,cache,calls,store}=shellHarness({cachedVersion:620,startVersion:619,networkVersion:620});
-  assert.equal(await ensure(cache,620),true);
-  assert.deepEqual(calls,['fetch','put ./']);
-  assert.match(await store.get('./').text(),/v620/);
-  const fresh=shellHarness({cachedVersion:620,startVersion:620});
-  assert.equal(await fresh.ensure(fresh.cache,620),true);
-  assert.deepEqual(fresh.calls,[]);
+test('les adresses de démarrage sont servies par le worker sans réécriture depuis la page',()=>{
+  assert.doesNotMatch(shellSource,/cache\.put/);
+  assert.match(app,/ensureCachedShellVersion\(registration.active,latest\)/);
 });
 
 const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');

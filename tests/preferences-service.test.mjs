@@ -78,6 +78,6 @@ test('le service est chargé avant js/core/app.js et reste dans le shell hors li
   const appIndex=index.indexOf('./js/core/app.js?');
   assert.ok(serviceIndex>=0&&appIndex>serviceIndex,'ordre de chargement incorrect');
   assert.match(sw,/\.\/js\/core\/preferences-service\.js\?v=\d+/);
-  assert.match(sw,/url\.pathname\.endsWith\('\/js\/core\/preferences-service\.js'\)/);
+  assert.match(sw,/if\(isPrecachedShellAsset\(url\)\)/);
   assert.match(source,/Object\.defineProperty\(window,'COURSES_PREFERENCES',[\s\S]*?configurable:false,[\s\S]*?enumerable:false,[\s\S]*?writable:false/);
 });

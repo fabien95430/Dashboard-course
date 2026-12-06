@@ -3776,27 +3776,16 @@ function htmlAppVersion(html){
   const versions=[...String(html||'').matchAll(/class=\"page-version\">v(\d+)/g)].map(match=>Number(match[1]));
   return versions.length?Math.max(...versions):0;
 }
-// Le nouveau service worker peut avoir précaché une ancienne page d'accueil (cache HTTP ou CDN) :
-// le rechargement afficherait alors toujours l'ancienne version. On vérifie et on corrige la copie
-// d'index.html et celle de l'adresse de démarrage './', servie en priorité au lancement.
-async function ensureCachedShellVersion(cache,latest){
-  const stale=[];
-  const index=await cache.match('./index.html');
-  if(!index||htmlAppVersion(await index.clone().text())<latest)stale.push('./index.html');
-  const start=await cache.match('./');
-  if(start&&htmlAppVersion(await start.clone().text())<latest)stale.push('./');
-  if(!stale.length)return true;
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),6000);
-  try{
-    const response=await fetch('./index.html?courses-shell-refresh='+Date.now(),{cache:'no-store',signal:controller.signal});
-    if(!response.ok)return false;
-    const html=await response.text();
-    if(htmlAppVersion(html)<latest)return false;
-    const headers={'Content-Type':response.headers.get('Content-Type')||'text/html; charset=utf-8'};
-    await Promise.all(stale.map(key=>cache.put(key,new Response(html,{headers}))));
-    return true;
-  }finally{clearTimeout(timeout)}
+// Le worker est l'unique propriétaire du shell ; la page ne répare jamais son cache.
+function ensureCachedShellVersion(worker,latest){
+  if(!worker||worker.state!=='activated')return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const channel=new MessageChannel();let settled=false;
+    const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);channel.port1.close();channel.port2.close();resolve(value)};
+    const timer=setTimeout(()=>finish(false),3000);
+    channel.port1.onmessage=event=>finish(event.data?.complete===true&&event.data.version===latest);
+    try{worker.postMessage({type:'courses-shell-status',pageVersion:currentAppVersion()},[channel.port2])}catch(_){finish(false)}
+  });
 }
 function waitForServiceWorkerActivation(worker,timeoutMs=15000){
   if(!worker||worker.state==='activated')return Promise.resolve(true);
@@ -3830,10 +3819,7 @@ async function latestAppVersionStatus(){
   const worker=registration.installing||registration.waiting;
   if(worker&&!await waitForServiceWorkerActivation(worker))return 'pending';
   try{
-    const cacheNames=await caches.keys();
-    const cacheName=cacheNames.find(name=>name.startsWith('courses-app-v'+latest+'-'));
-    if(!cacheName)return 'pending';
-    return await ensureCachedShellVersion(await caches.open(cacheName),latest)?'ready':'pending';
+    return await ensureCachedShellVersion(registration.active,latest)?'ready':'pending';
   }catch(_){return 'pending'}
 }
 async function installLatestAppVersion(){
@@ -4179,7 +4165,7 @@ window.addEventListener('pageshow',()=>{
 });
 
 ['gesturestart','gesturechange','gestureend'].forEach(name=>document.addEventListener(name,event=>event.preventDefault(),{passive:false}));
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));
+window.COURSES_APP_READY=true;
 // Demande au navigateur de ne pas purger le cache des visuels (accordé d'office à l'app installée sur iPhone).
 if(navigator.storage?.persist)window.addEventListener('load',()=>{navigator.storage.persisted?.().then(done=>done||navigator.storage.persist()).catch(()=>{})},{once:true});
 bindUiEvents();

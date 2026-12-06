@@ -14,7 +14,7 @@ function loadWorker({fetchImpl,visualEntries=new Map()}){
   const puts=[];
   const keyOf=request=>typeof request==='string'?new URL(request,origin).href:request.url;
   const makeCache=(store,name)=>({
-    async addAll(urls){for(const url of urls)store.set(new URL(url,origin).href,new Response(url));},
+    async addAll(urls){for(const request of urls){const url=new URL(request.url);store.set(url.href,new Response(readFileSync(new URL(url.pathname.replace('/Dashboard-course/',''),root))));}},
     async match(request){return store.get(keyOf(request))?.clone();},
     async keys(){return [];},
     async put(request,response){puts.push(name);store.set(keyOf(request),response);}
@@ -22,7 +22,7 @@ function loadWorker({fetchImpl,visualEntries=new Map()}){
   const shellCache=makeCache(shell,'shell'),visualCache=makeCache(visualEntries,'visual');
   vm.runInNewContext(sw,{
     URL,Request,Response,Headers,
-    self:{location:{origin:new URL(origin).origin},addEventListener:(type,handler)=>listeners.set(type,handler),skipWaiting:async()=>{},clients:{claim:async()=>{}}},
+    self:{location:new URL(origin+'sw.js'),addEventListener:(type,handler)=>listeners.set(type,handler),skipWaiting:async()=>{},clients:{claim:async()=>{}}},
     caches:{open:async name=>name===cacheName?shellCache:visualCache,keys:async()=>[],match:request=>shellCache.match(request)},
     fetch:fetchImpl
   });

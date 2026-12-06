@@ -42,7 +42,7 @@ test('aucune liste manuelle de visuels à invalider n est réintroduite',()=>{
   assert.doesNotMatch(sw,/UPDATED_ITEM_VISUALS/);
   assert.doesNotMatch(sw,/const [A-Z_]*(?:UPDATED|CHANGED|STALE|RENEWED|INVALIDATED)[A-Z_]*\s*=/);
   assert.doesNotMatch(sw,/www\/(?:Items|Plats)\/[^'"\s]+\.(?:webp|png)/,'aucun visuel ne doit être cité un par un dans sw.js');
-  assert.match(sw,/\.then\(\(\)=>pruneChangedVisuals\(\)\.catch\(\(\)=>\{\}\)\)/);
+  assert.match(sw,/await pruneChangedVisuals\(\)\.catch\(\(\)=>\{\}\)/);
   assert.match(sw,/if\(expectedHash\)\{\s*event\.respondWith\(serveHashedVisual\(event\.request,expectedHash\)\);/);
 });
 

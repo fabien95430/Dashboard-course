@@ -50,7 +50,7 @@ test('le service worker retire les anciennes photos de plats versionnées',()=>{
   const sw=read('sw.js');
   assert.match(sw,/async function pruneVersionedDishVisuals\(\)/);
   assert.match(sw,/url\.pathname\.includes\('\/www\/Plats\/'\)&&url\.search/);
-  assert.match(sw,/\.then\(\(\)=>pruneVersionedDishVisuals\(\)\.catch\(\(\)=>\{\}\)\)/);
+  assert.match(sw,/await pruneVersionedDishVisuals\(\)\.catch\(\(\)=>\{\}\)/);
 });
 
 test('la fiche plat affiche sa photo WebP légère, avec la photo PNG en secours',async()=>{

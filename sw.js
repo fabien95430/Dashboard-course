@@ -1,4 +1,4 @@
-const CACHE='courses-app-v929-r1';
+const CACHE='courses-app-v930-r1';
 const VISUAL_CACHE='courses-visuals-v2';
 const ERROR_INBOX_CACHE='courses-error-inbox-v1';
 // Empreintes du contenu des visuels persistants (www/Items, www/Plats/cartes, www/Plats/fiches).
@@ -12,7 +12,7 @@ const CORE_VISUALS=[
   './www/empty-list-premium-v4.webp?v=305',
   './www/list-header-pomme-poire-v791.webp'
 ];
-const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./css/styles.css?v=929","./css/product-item-first-paint.css?v=916","./js/catalog/catalog.js?v=929","./js/core/preferences-service.js?v=398","./js/core/missing-requests-store.js?v=824","./js/core/courses-notifications.js?v=924","./js/ui/bottom-nav-liquid.js?v=573","./js/family/family-service.js?v=928","./vendor/supabase.min.js?v=2119","./js/core/app.js?v=928","./js/ui/settings-tab-badge.js?v=904","./js/ui/settings-ui.js?v=929","./js/ui/error-center.js?v=904","./js/admin/family-admin.js?v=909","./js/admin/bureau-ui.js?v=904","./css/dishes.css?v=675","./css/catalog-liquid.css?v=675","./css/dish-detail.css?v=675","./js/catalog/catalog-liquid.js?v=635","./js/catalog/dishes-ui.js?v=926","./js/catalog/catalog-quantities.js?v=929","./js/catalog/repurchase-soon.js?v=903","./js/catalog/dish-local-images.js?v=929","./js/ui/app-ui.js?v=915","./js/core/runtime-features.js?v=929","./js/catalog/missing-products-fixes.js?v=827","./js/catalog/missing-products-popup-ui.js?v=826","./js/catalog/product-item-images.js?v=890","./js/admin/catalog-product-admin.js?v=820","./js/catalog/purchase-intelligence.js?v=903","./js/catalog/missing-products-dishes.js?v=902","./js/catalog/missing-products-modern.js?v=929","./js/catalog/dish-added-marker.js?v=927","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png","./docs/guide-fonctionnement-courses.pdf?v=908"];
+const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./css/styles.css?v=929","./css/product-item-first-paint.css?v=916","./js/catalog/catalog.js?v=930","./js/core/preferences-service.js?v=398","./js/core/missing-requests-store.js?v=824","./js/core/courses-notifications.js?v=924","./js/ui/bottom-nav-liquid.js?v=573","./js/family/family-service.js?v=928","./vendor/supabase.min.js?v=2119","./js/core/app.js?v=930","./js/ui/settings-tab-badge.js?v=904","./js/ui/settings-ui.js?v=929","./js/ui/error-center.js?v=904","./js/admin/family-admin.js?v=909","./js/admin/bureau-ui.js?v=904","./css/dishes.css?v=675","./css/catalog-liquid.css?v=675","./css/dish-detail.css?v=675","./js/catalog/catalog-liquid.js?v=635","./js/catalog/dishes-ui.js?v=926","./js/catalog/catalog-quantities.js?v=930","./js/catalog/repurchase-soon.js?v=903","./js/catalog/dish-local-images.js?v=930","./js/ui/app-ui.js?v=915","./js/core/runtime-features.js?v=929","./js/catalog/missing-products-fixes.js?v=827","./js/catalog/missing-products-popup-ui.js?v=826","./js/catalog/product-item-images.js?v=890","./js/admin/catalog-product-admin.js?v=820","./js/catalog/purchase-intelligence.js?v=903","./js/catalog/missing-products-dishes.js?v=902","./js/catalog/missing-products-modern.js?v=929","./js/catalog/dish-added-marker.js?v=927","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png","./docs/guide-fonctionnement-courses.pdf?v=908"];
 const refreshedVisuals=new Set();
 // Une page v928 déjà ouverte peut encore demander les anciens chemins différés après
 // l'activation du nouveau cache. Résoudre ces seuls chemins vers leur entrée SHELL,
@@ -102,17 +102,6 @@ async function pruneChangedVisuals(){
   }));
 }
 
-function isStartupShellAsset(url){
-  return url.pathname.endsWith('/css/styles.css')
-    ||url.pathname.endsWith('/js/catalog/catalog.js')
-    ||url.pathname.endsWith('/js/core/preferences-service.js')
-    ||url.pathname.endsWith('/js/core/missing-requests-store.js')
-    ||url.pathname.endsWith('/js/core/app.js')
-    ||url.pathname.endsWith('/js/ui/settings-tab-badge.js')
-    ||url.pathname.endsWith('/js/ui/settings-ui.js')
-    ||url.pathname.endsWith('/js/ui/error-center.js');
-}
-
 async function seedCoreVisuals(){
   const cache=await caches.open(VISUAL_CACHE);
   await Promise.all(CORE_VISUALS.map(async src=>{
@@ -179,11 +168,80 @@ function refreshVisual(cache,request,hit){
   });
 }
 
-function refreshShell(cache,request){
-  return fetch(new Request(request,{cache:'reload'})).then(async response=>{
-    if(response.ok)await cache.put(request,response.clone());
-    return response;
-  });
+// Le shell validé est immuable jusqu'à l'activation d'une autre version.
+async function validateShell(cache){
+  const base=self.registration?.scope||new URL('./',self.location.href).href;
+  const expectedURLs=new Set(SHELL.map(src=>new URL(src,base).href));
+  for(const src of SHELL){
+    const response=await cache.match(src);
+    if(!response||!response.ok)throw new Error('Shell incomplet : '+src);
+    if(/\.(?:js|css)\?/.test(src)){
+      const text=await response.clone().text();
+      if(/^\s*</.test(text))throw new Error('Réponse HTML à la place de '+src);
+      for(const match of text.matchAll(/["'](\.\/[^"'\s]+\.(?:js|css)(?:\?[^"'\s]*)?)["']/g)){
+        if(match[1]==='./sw.js'||match[1].includes('courses_catalog_admin='))continue;
+        const url=new URL(match[1],/\.css\?/.test(src)?new URL(src,base):base);
+        if(!expectedURLs.has(url.href))throw new Error('Révision absente du shell : '+match[1]);
+      }
+    }
+  }
+  const html=await (await cache.match('./index.html')).text();
+  const version=CACHE.match(/courses-app-v(\d+)-/)[1];
+  const badges=[...html.matchAll(/class="page-version">v(\d+)/g)].map(match=>match[1]);
+  if(badges.length!==3||badges.some(value=>value!==version))throw new Error('Version HTML incohérente');
+  for(const match of html.matchAll(/(?:src|href)=["'](\.\/[^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g)){
+    if(!SHELL.includes(match[1]))throw new Error('Ressource hors shell : '+match[1]);
+  }
+  const images=await (await cache.match(SHELL.find(src=>src.includes('/dish-local-images.js?')))).text();
+  if(!images.includes("const APP_VERSION='v"+version+"'"))throw new Error('Version JS incohérente');
+  return Number(version);
+}
+const SHELL_CLIENTS='./__courses_shell_clients__';
+async function pruneShellCaches(){
+  const cache=await caches.open(CACHE);
+  const record=await cache.match(SHELL_CLIENTS);
+  const retained=record?await record.json():{};
+  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const ids=new Set(clients.map(client=>client.id));
+  for(const name of Object.keys(retained)){
+    retained[name]=retained[name].filter(id=>ids.has(id));
+    if(!retained[name].length){await caches.delete(name);delete retained[name];}
+  }
+  await cache.put(SHELL_CLIENTS,new Response(JSON.stringify(retained)));
+}
+async function installShell(){
+  const cache=await caches.open(CACHE);
+  try{
+    await cache.addAll(SHELL.map(src=>new Request(new URL(src,self.location.href),{cache:'reload'})));
+    await validateShell(cache);
+  }catch(error){await caches.delete(CACHE);throw error;}
+  await self.skipWaiting();
+}
+async function activateShell(){
+  const cache=await caches.open(CACHE);await validateShell(cache);
+  // Les pages déjà ouvertes gardent leurs révisions exactes jusqu'à leur fermeture.
+  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const ids=clients.map(client=>client.id),retained={};
+  for(const name of await caches.keys()){
+    if(name===CACHE||!/^courses-app-v\d+-/.test(name))continue;
+    const record=await (await caches.open(name)).match(SHELL_CLIENTS);
+    if(record)Object.assign(retained,await record.json());
+  }
+  for(const name of await caches.keys()){
+    if(name!==CACHE&&/^courses-app-v\d+-/.test(name)&&!retained[name])retained[name]=ids;
+  }
+  await cache.put(SHELL_CLIENTS,new Response(JSON.stringify(retained)));
+  await pruneShellCaches();
+  await seedCoreVisuals().catch(()=>{});
+  await pruneVersionedDishVisuals().catch(()=>{});
+  await pruneChangedVisuals().catch(()=>{});
+  await self.clients.claim();
+}
+async function previousShellAsset(request){
+  for(const name of (await caches.keys()).filter(name=>name!==CACHE&&/^courses-app-v\d+-/.test(name)).reverse()){
+    const hit=await (await caches.open(name)).match(request);
+    if(hit)return hit;
+  }
 }
 
 async function storeErrorSignal(payload){
@@ -211,43 +269,49 @@ async function deliverErrorSignal(payload){
   if(!delivered)await storeErrorSignal(payload);
 }
 
-self.addEventListener('install',event=>event.waitUntil(
-  Promise.all([
-    caches.open(CACHE).then(cache=>cache.addAll(SHELL)),
-    seedCoreVisuals()
-  ]).then(()=>self.skipWaiting())
-));
-
-self.addEventListener('activate',event=>event.waitUntil(
-  caches.keys()
-    .then(keys=>Promise.all(keys.filter(key=>key!==CACHE&&key!==VISUAL_CACHE&&key!==ERROR_INBOX_CACHE).map(key=>caches.delete(key))))
-    .then(()=>pruneVersionedDishVisuals().catch(()=>{}))
-    .then(()=>pruneChangedVisuals().catch(()=>{}))
-    .then(()=>self.clients.claim())
-));
+self.addEventListener('install',event=>event.waitUntil(installShell()));
+self.addEventListener('activate',event=>event.waitUntil(activateShell()));
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='courses-shell-status'||!event.ports?.[0])return;
+  event.waitUntil((async()=>{
+    try{
+      const version=await validateShell(await caches.open(CACHE));
+      event.ports[0].postMessage({version,complete:true});
+      if(event.data.pageVersion===version&&event.source?.id){
+        const cache=await caches.open(CACHE),record=await cache.match(SHELL_CLIENTS);
+        if(record){const retained=await record.json();for(const name of Object.keys(retained))retained[name]=retained[name].filter(id=>id!==event.source.id);await cache.put(SHELL_CLIENTS,new Response(JSON.stringify(retained)));}
+      }
+    }catch(_){event.ports[0].postMessage({complete:false})}
+    await pruneShellCaches();
+  })());
+});
 
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);
   if(url.origin!==self.location.origin||event.request.method!=='GET')return;
   // Contrôles de version de l'application : toujours le réseau, jamais conservés dans le cache.
   if(url.searchParams.has('courses-version-check')||url.searchParams.has('courses-shell-refresh'))return;
+  // L'administration lit le catalogue publié comme texte, sans exécuter ce module
+  // ni remplacer la révision du shell actif.
+  if(url.searchParams.has('courses_catalog_admin')&&url.pathname.endsWith('/js/catalog/dishes-ui.js'))return;
 
-  const moved=movedShellAsset(url);
-  if(moved){
-    event.respondWith(caches.open(CACHE).then(async cache=>
-      await cache.match(moved)||fetch(new URL(moved,self.registration.scope))));
+  const scope=new URL(self.registration?.scope||'./',self.location.href||event.request.url);
+  if(event.request.mode==='navigate'||url.pathname===new URL('./index.html',scope).pathname||url.pathname===scope.pathname){
+    event.respondWith(caches.open(CACHE).then(async cache=>await cache.match('./index.html')||Response.error()));
     return;
   }
-
-  if(event.request.mode==='navigate'){
-    const cachePromise=caches.open(CACHE);
-    const networkPromise=cachePromise.then(cache=>refreshShell(cache,event.request));
-    event.waitUntil(networkPromise.catch(()=>{}));
-    event.respondWith(cachePromise.then(async cache=>{
-      const hit=await cache.match(event.request)||await cache.match('./index.html');
-      if(hit)return hit;
-      try{return await networkPromise}catch(_){return Response.error()}
-    }));
+  if(isPrecachedShellAsset(url)){
+    event.respondWith(caches.open(CACHE).then(async cache=>await cache.match(event.request)||Response.error()));
+    return;
+  }
+  const moved=movedShellAsset(url);
+  if(moved||/\.(?:js|css)$/.test(url.pathname)){
+    event.respondWith((async()=>{
+      const previous=await previousShellAsset(event.request);
+      if(previous)return previous;
+      if(moved)return await (await caches.open(CACHE)).match(moved)||Response.error();
+      return Response.error();
+    })());
     return;
   }
 
@@ -277,30 +341,6 @@ self.addEventListener('fetch',event=>{
         }
       })
     );
-    return;
-  }
-
-  if(isStartupShellAsset(url)){
-    const cachePromise=caches.open(CACHE);
-    const hitPromise=cachePromise.then(cache=>cache.match(event.request));
-    const networkPromise=cachePromise.then(cache=>refreshShell(cache,event.request));
-    event.waitUntil(networkPromise.catch(()=>{}));
-    event.respondWith(hitPromise.then(async hit=>{
-      if(hit)return hit;
-      try{return await networkPromise}catch(_){return Response.error()}
-    }));
-    return;
-  }
-
-  if(isPrecachedShellAsset(url)){
-    event.respondWith(caches.open(CACHE).then(cache=>cache.match(event.request)).then(hit=>{
-      if(hit)return hit;
-      return fetch(new Request(event.request,{cache:'reload'})).then(response=>{
-        const copy=response.clone();
-        if(response.ok)caches.open(CACHE).then(cache=>cache.put(event.request,copy));
-        return response;
-      }).catch(()=>Response.error());
-    }));
     return;
   }
 
