@@ -768,12 +768,20 @@ let productGridReady=false;
 let productEmptyState=null;
 function updateProductCardQuantity(card,name,quantity){
   const value=Math.max(0,Number(quantity)||0),active=value>0;
+  // Poids saisi au sélecteur : le badge affiche ce poids quand il est la seule quantité du produit.
+  const measured=active?manualGramsState(name):{grams:0,items:0};
+  const weighed=measured.grams>0&&measured.items===value;
   card.dataset.quantity=String(value);
   card.classList.toggle('is-selected',active);
   const badge=card.querySelector('.badge');
   if(badge){
-    badge.textContent=active?String(value):'+';
-    badge.setAttribute('aria-label','Ajouter une unité de '+name+'. Quantité '+value);
+    if(weighed){
+      // Badge rond sur deux lignes : la valeur puis l'unité (« 1,25 » / « kg », « 350 » / « g »).
+      const [amount,unit]=formatManualGrams(name,measured.grams).split(' ');
+      badge.innerHTML='<span class="badge-amount">'+esc(amount)+'</span><span class="badge-unit">'+esc(unit||'g')+'</span>';
+    }else badge.textContent=active?String(value):'+';
+    badge.classList.toggle('is-measured',weighed);
+    badge.setAttribute('aria-label',weighed?'Modifier le poids de '+name+'. '+formatManualGrams(name,measured.grams):'Ajouter une unité de '+name+'. Quantité '+value+(manualEntryUnit(name)==='g'?'. Appui long pour choisir le poids':''));
   }
   const media=card.querySelector('.media');
   if(media){
@@ -793,10 +801,151 @@ function productCard(product){
     '<button type="button" class="media">'+sprite(product)+'</button>'+
     '<span class="product-copy"><span class="pname">'+esc(productDisplayName(product.name))+'</span><small class="pcat">'+esc(product.sub||product.category)+'</small></span>';
   bindProductImageFallbacks(card);
-  const add=card.querySelector('.badge');if(add)add.onclick=()=>queueCatalogQuantityChange(product.name,1);
+  const add=card.querySelector('.badge');if(add)bindProductQuantityBadge(card,add,product.name);
   const remove=card.querySelector('.media');if(remove)remove.onclick=()=>queueCatalogQuantityChange(product.name,-1);
   productCardCache.set(key,card);
   return card;
+}
+/* Sélecteur de poids du Catalogue : un tap sur + ajoute une unité (compteur par défaut, pour tous les produits).
+   Seuls les produits vendus au poids (COURSES_QUANTITIES.getManualEntryUnit === 'g') ouvrent, par appui long,
+   un sélecteur − / + par 50 g dans la carte ; le poids se tape aussi au clavier et s'enregistre par setManualGrams.
+   Départ : poids déjà saisi, sinon unités ajoutées × poids de référence, sinon poids de référence (getManualStartGrams). */
+const PRODUCT_LONG_PRESS_MS=450;
+const MANUAL_GRAMS_STEP=50;
+const PRODUCT_EDITOR_KEYBOARD_MARGIN=12;
+let productQuantityEditor=null;
+function manualEntryUnit(name){
+  return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
+}
+function manualStartGrams(name){
+  const grams=Number(window.COURSES_QUANTITIES?.getManualStartGrams?.(name))||0;
+  return grams>0?Math.min(MANUAL_GRAMS_MAX,Math.round(grams)):0;
+}
+function bindProductQuantityBadge(card,badge,name){
+  let timer=null,pointerId=null,startX=0,startY=0,longPressed=false;
+  const clear=()=>{clearTimeout(timer);timer=null;pointerId=null};
+  badge.addEventListener('pointerdown',event=>{
+    if(event.button!==undefined&&event.button!==0)return;
+    longPressed=false;clearTimeout(timer);timer=null;
+    // Appui long réservé aux produits au poids : les autres gardent seulement le tap +1.
+    if(manualEntryUnit(name)!=='g')return;
+    pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;
+    timer=setTimeout(()=>{timer=null;longPressed=true;openProductQuantityEditor(card,name)},PRODUCT_LONG_PRESS_MS);
+  });
+  badge.addEventListener('pointermove',event=>{
+    if(event.pointerId!==pointerId||!timer)return;
+    if(Math.abs(event.clientX-startX)>10||Math.abs(event.clientY-startY)>10)clear();
+  },{passive:true});
+  ['pointerup','pointercancel','pointerleave'].forEach(type=>badge.addEventListener(type,clear));
+  badge.addEventListener('contextmenu',event=>{if(manualEntryUnit(name)==='g')event.preventDefault()});
+  badge.onclick=event=>{
+    if(longPressed){longPressed=false;event.preventDefault();return}
+    // Un poids déjà saisi se modifie dans le sélecteur plutôt que de mélanger poids et unités.
+    if(manualEntryUnit(name)==='g'&&manualGramsState(name).grams>0){openProductQuantityEditor(card,name);return}
+    void queueCatalogQuantityChange(name,1);
+  };
+}
+// Étincelles de l'ouverture (effet 5B) : décor seul, ignoré par les lecteurs d'écran.
+const PRODUCT_EDITOR_SPARKS=[[-70,6,0],[-52,-34,.04],[-18,-46,.02],[22,-30,.07],[30,12,.03],[-40,52,.06],[-88,70,.09],[6,60,.05]];
+function productEditorSparks(){
+  return '<span class="product-quantity-sparks" aria-hidden="true">'+PRODUCT_EDITOR_SPARKS.map(([x,y,delay],index)=>
+    '<i style="--spark-x:'+x+'px;--spark-y:'+y+'px;--spark-delay:'+delay+'s'+(index%2?';font-size:9px':'')+'">✦</i>').join('')+'</span>';
+}
+function openProductQuantityEditor(card,name){
+  if(state.locked||!card.isConnected||manualEntryUnit(name)!=='g')return;
+  closeProductQuantityEditor({commit:true});
+  const grams=manualGramsState(name).grams;
+  const count=catalogQuantityForDisplay(name);
+  const reference=manualStartGrams(name);
+  const editor=document.createElement('div');
+  editor.className='product-quantity-editor';
+  editor.setAttribute('role','group');
+  editor.setAttribute('aria-label','Poids de '+name);
+  editor.innerHTML=productEditorSparks()+
+    '<span class="product-quantity-name">'+esc(productDisplayName(name))+'</span>'+
+    '<label class="product-quantity-value is-grams"><input type="number" inputmode="numeric" min="0" max="'+MANUAL_GRAMS_MAX+'" step="1" placeholder="0" enterkeyhint="done" aria-label="Poids de '+esc(name)+' en grammes"><span aria-hidden="true">g</span></label>'+
+    '<span class="product-quantity-steps">'+
+      '<button type="button" class="product-quantity-step" data-step="-1">−</button>'+
+      '<button type="button" class="product-quantity-step is-plus" data-step="1">+</button>'+
+    '</span>';
+  // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
+  const start=grams||Math.min(MANUAL_GRAMS_MAX,count&&reference?count*reference:reference);
+  const session={card,name,editor,value:start,initial:grams};
+  const input=editor.querySelector('input');
+  const render=()=>{
+    if(document.activeElement!==input||Number(input.value)!==session.value)input.value=session.value?String(session.value):'';
+    const [minus,plus]=editor.querySelectorAll('.product-quantity-step');
+    minus.setAttribute('aria-label','Retirer '+MANUAL_GRAMS_STEP+' g de '+name);
+    plus.setAttribute('aria-label','Ajouter '+MANUAL_GRAMS_STEP+' g de '+name);
+    minus.disabled=session.value<=0;
+  };
+  editor.querySelectorAll('.product-quantity-step').forEach(button=>button.onclick=()=>{
+    const up=Number(button.dataset.step)>0,value=session.value;
+    // On se cale sur le multiple de 50 g suivant ou précédent (1 230 g → 1 250 g ou 1 200 g).
+    const next=up?Math.floor(value/MANUAL_GRAMS_STEP)*MANUAL_GRAMS_STEP+MANUAL_GRAMS_STEP:Math.ceil(value/MANUAL_GRAMS_STEP)*MANUAL_GRAMS_STEP-MANUAL_GRAMS_STEP;
+    session.value=Math.max(0,Math.min(MANUAL_GRAMS_MAX,next));
+    window.CoursesHaptics?.play('tick');
+    render();
+  });
+  input.addEventListener('input',()=>{
+    const digits=String(input.value||'').replace(/[^0-9]/g,'').slice(0,5);
+    session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
+    render();
+  });
+  // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
+  input.addEventListener('focus',()=>{
+    requestAnimationFrame(()=>{try{input.select()}catch{}});
+    keepProductEditorAboveKeyboard();
+  });
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();closeProductQuantityEditor({commit:true})}});
+  editor.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeProductQuantityEditor({commit:false})}});
+  session.outside=event=>{if(!editor.contains(event.target))closeProductQuantityEditor({commit:true})};
+  session.viewport=()=>keepProductEditorAboveKeyboard();
+  card.appendChild(editor);
+  card.classList.add('is-editing-quantity');
+  productQuantityEditor=session;
+  render();
+  document.addEventListener('pointerdown',session.outside,true);
+  window.visualViewport?.addEventListener('resize',session.viewport,{passive:true});
+  window.CoursesHaptics?.play('tick');
+  // Le clavier s'ouvre quand on touche le chiffre (iOS ne l'ouvre pas à la fin d'un appui long).
+  editor.querySelector('.is-plus').focus({preventScroll:true});
+}
+// Clavier ouvert : la carte remonte juste au-dessus si le clavier la recouvre (cartes du bas de l'écran).
+function keepProductEditorAboveKeyboard(){
+  const session=productQuantityEditor;
+  if(!session||document.activeElement!==session.editor.querySelector('input'))return;
+  clearTimeout(session.scrollTimer);
+  // Attend la fin de l'ouverture du clavier : visualViewport donne alors la hauteur réellement visible.
+  session.scrollTimer=setTimeout(()=>{
+    if(productQuantityEditor!==session||!session.card.isConnected)return;
+    const viewport=window.visualViewport;
+    const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
+    const overflow=session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-visibleBottom;
+    if(overflow<=0)return;
+    const scroller=productScrollParent(session.card);
+    const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollBy({top:overflow,behavior:reduce?'auto':'smooth'});
+  },120);
+}
+function productScrollParent(node){
+  for(let el=node.parentElement;el&&el!==document.body;el=el.parentElement){
+    const overflowY=getComputedStyle(el).overflowY;
+    if((overflowY==='auto'||overflowY==='scroll')&&el.scrollHeight>el.clientHeight)return el;
+  }
+  return document.scrollingElement||document.documentElement;
+}
+function closeProductQuantityEditor({commit=true}={}){
+  const session=productQuantityEditor;
+  if(!session)return;
+  productQuantityEditor=null;
+  clearTimeout(session.scrollTimer);
+  document.removeEventListener('pointerdown',session.outside,true);
+  window.visualViewport?.removeEventListener('resize',session.viewport);
+  session.editor.remove();
+  session.card.classList.remove('is-editing-quantity');
+  if(!commit||session.value===session.initial)return;
+  void setManualGrams(session.name,session.value);
 }
 function notifyProductsUpdated(){
   document.dispatchEvent(new CustomEvent('courses:products-updated'));
@@ -2523,6 +2672,92 @@ const DISH_NOTE_LINE=/^Plats? : (.*)$/m;
 const DISH_OWNER_LINE=/^Ajouté pour : (.*)$/m;
 const DISH_NEEDS_LINE=/^Besoins recettes v1 : (.*)$/m;
 const MANUAL_ORIGIN_LINE=/^Origine : manuelle$/m;
+// Poids saisi au sélecteur du Catalogue (produits au poids) : un seul article porte
+// « Quantité manuelle v1 : 1250 g ». Le compteur d'unités reste le comportement par défaut.
+const MANUAL_GRAMS_LINE=/^Quantité manuelle v1 : (\d{1,5}) g$/m;
+const MANUAL_GRAMS_MAX=10000;
+function manualGramsOf(description){
+  const value=Number(String(description||'').match(MANUAL_GRAMS_LINE)?.[1]);
+  return Number.isSafeInteger(value)&&value>0&&value<=MANUAL_GRAMS_MAX?value:0;
+}
+function manualGramsState(name){
+  const key=norm(name);
+  let grams=0,items=0;
+  state.items.forEach(item=>{
+    if(!isPendingItem(item)||norm(itemSummary(item))!==key)return;
+    const value=manualGramsOf(item.description);
+    if(value){grams+=value;items++}
+  });
+  return {grams,items};
+}
+function formatManualGrams(name,grams){
+  const format=window.COURSES_QUANTITIES?.formatNeed;
+  if(typeof format==='function')return format(name,grams);
+  return grams>=1000?String(Math.round(grams/10)/100).replace('.',',')+' kg':grams+' g';
+}
+// Remplace les unités manuelles du produit par un poids (0 = retire le poids).
+// Les articles liés à un plat ne sont jamais retirés : ils perdent seulement la ligne de poids.
+async function setManualGrams(name,grams){
+  const product=BY_NAME.get(norm(name));
+  const value=Math.round(Number(grams));
+  if(!product||!Number.isSafeInteger(value)||value<0||value>MANUAL_GRAMS_MAX)return false;
+  if(manualEntryUnit(product.name)!=='g')return false;
+  const item=product.name,key=norm(item);
+  if(state.locked||state.productBusy.has(key))return false;
+  await catalogQuantityQueue.get(key)?.promise;
+  const line=value?'Quantité manuelle v1 : '+value+' g':'';
+  const concerned=entry=>isPendingItem(entry)&&norm(itemSummary(entry))===key;
+  const linked=entry=>Boolean(dishNoteOwner(entry.description)||parseDishNote(entry.description).length);
+  // Plan commun aux trois modes : article conservé (poids mis à jour), articles retirés, notes nettoyées.
+  const plan=items=>{
+    const measured=items.filter(entry=>concerned(entry)&&manualGramsOf(entry.description));
+    const keep=value?measured[0]||null:null;
+    const drop=[],strip=[];
+    measured.filter(entry=>entry!==keep).forEach(entry=>(linked(entry)?strip:drop).push(entry));
+    if(value)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
+    return {keep,drop,strip};
+  };
+  const message=value?item+' · '+formatManualGrams(item,value):item+' retiré';
+  state.productBusy.add(key);
+  try{
+    if(state.demo){
+      let items=loadJson(DEMO_KEY,[])||[];
+      const {keep,drop,strip}=plan(items);
+      items=items.filter(entry=>!drop.includes(entry)).map(entry=>{
+        if(entry===keep||strip.includes(entry))return {...entry,description:setNoteLine(String(entry.description||''),MANUAL_GRAMS_LINE,entry===keep?line:'')};
+        return entry;
+      });
+      if(value&&!keep)items.push({uid:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2),summary:item,status:'needs_action',description:line});
+      saveLocalItems(items);state.items=items;
+      if(value)recordUsage(item);
+      window.CoursesHaptics?.play('add');toast(message);renderSelectionAndList();
+      return true;
+    }
+    if(!state.entity)throw new Error('Liste Home Assistant indisponible');
+    const {keep,drop,strip}=plan(state.items);
+    // Hors ligne, seul un premier poids peut être mis en file : modifier un article existant demande Home Assistant.
+    if(!socketReady()&&!keep&&!drop.length&&!strip.length&&value){
+      return await addItem(item,{description:line});
+    }
+    if(!socketReady())throw new Error('Connexion à Home Assistant nécessaire pour modifier le poids');
+    if([keep,...drop,...strip].some(entry=>entry&&!itemUid(entry)))throw new Error('Liste en cours de synchronisation, réessayez');
+    if(keep)await todoService('update_item',{item:itemUid(keep),description:setNoteLine(String(keep.description||''),MANUAL_GRAMS_LINE,line)});
+    else if(value)await todoService('add_item',{item,description:line});
+    for(const entry of strip)await todoService('update_item',{item:itemUid(entry),description:setNoteLine(String(entry.description||''),MANUAL_GRAMS_LINE,'')});
+    for(const entry of drop)await completeTodoItem(itemUid(entry));
+    if(value)recordUsage(item);
+    window.CoursesHaptics?.play('add');toast(message);
+    await refreshItems();
+    return true;
+  }catch(error){
+    toast('Poids non enregistré');
+    status('is-error','Erreur',error.message||'Poids non enregistré');
+    return false;
+  }finally{
+    state.productBusy.delete(key);
+    renderSelectionAndList();
+  }
+}
 function parseDishNeeds(description){
   const match=String(description||'').match(DISH_NEEDS_LINE);
   if(!match)return [];
@@ -2606,16 +2841,19 @@ function listRecipeState(name){
       else if(!previous||previous[0]!==amount||previous[1]!==unit)amounts.set(dish,null);
     });
   });
-  let manual=0,owned=0,unknown=0;
+  let manual=0,owned=0,unknown=0,measured=0,measuredItems=0;
   const pendingOwners=new Map();
   items.forEach(item=>{
+    // Un poids saisi au Catalogue est une quantité manuelle exacte, comptée à part des unités.
+    const grams=manualGramsOf(item.description);
+    if(grams){measured+=grams;measuredItems++;return}
     const notes=parseDishNote(item.description);
     const owner=dishNoteOwner(item.description);
     if(owner){owned++;if(!notes.length)pendingOwners.set(owner,(pendingOwners.get(owner)||0)+1);return}
     if(MANUAL_ORIGIN_LINE.test(String(item.description||''))||!notes.length||notes.some(note=>ownedLinks.has(note.name)))manual++;
     else unknown++;
   });
-  return {count:items.length,manual,owned,unknown,links:[...links],needs:Object.fromEntries(amounts),pendingOwners:Object.fromEntries(pendingOwners),
+  return {count:items.length,manual,owned,unknown,measured,measuredItems,links:[...links],needs:Object.fromEntries(amounts),pendingOwners:Object.fromEntries(pendingOwners),
     signature:JSON.stringify(items.map(item=>[itemUid(item),String(item.description||'')]).sort())};
 }
 function listItemUids(){
@@ -2837,7 +3075,7 @@ async function cancelDishItems(dish){
   }
   return result;
 }
-window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState});
+window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState,setManualGrams});
 async function incrementProduct(name,{deferRefresh=false}={}){
   const item=String(name||'').trim();
   if(!item)return;
