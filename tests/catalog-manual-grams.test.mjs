@@ -187,14 +187,14 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/function bindProductQuantityBadge\(card,badge,name\)/);
   assert.match(app,/const PRODUCT_LONG_PRESS_MS=450;/);
   assert.match(app,/if\(add\)bindProductQuantityBadge\(card,add,product\.name\)/);
-  // Pas d'appui long ni de sélecteur pour un produit compté à l'unité.
-  assert.match(app,/if\(manualEntryUnit\(name\)!=='g'\)return;\s*pointerId=/);
-  assert.match(app,/if\(state\.locked\|\|!card\.isConnected\|\|manualEntryUnit\(name\)!=='g'\)return;/);
+  // Pas d'appui long ni de sélecteur pour un produit compté à l'unité (v945 : poids ou volume).
+  assert.match(app,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
+  assert.match(app,/const config=manualUnitConfig\(name\);\s*if\(state\.locked\|\|!card\.isConnected\|\|!config\)return;/);
   assert.doesNotMatch(app,/queueCatalogQuantityTarget/);
   assert.match(app,/class="product-quantity-step" data-step="-1"/);
   assert.match(app,/class="product-quantity-step is-plus" data-step="1"/);
   // Départ : poids saisi, sinon unités × référence, sinon référence.
-  assert.match(app,/const start=grams\|\|Math\.min\(MANUAL_GRAMS_MAX,count&&reference\?count\*reference:reference\);/);
+  assert.match(app,/const start=grams\|\|Math\.min\(config\.max,count&&reference\?count\*reference:reference\);/);
   // Le tap court garde le compteur : +1 unité.
   assert.match(app,/void queueCatalogQuantityChange\(name,1\);/);
   // Clavier : la carte remonte au-dessus de la zone visible (visualViewport).
@@ -243,4 +243,36 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/session\.card\.classList\.add\('is-returning'\);/);
   assert.match(css,/\.is-closing \.product-quantity-sparks\{display:none\}/);
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\s*\.product-quantity-editor,/);
+});
+
+// v945 : crème fraîche au volume (ml enregistrés, saisis en cl), même sélecteur que le poids.
+test('crème fraîche : sélecteur en volume, démarre au pot de 20 cl ; les autres crèmes gardent le compteur',()=>{
+  const api=quantities(null);
+  assert.equal(api.getManualEntryUnit('Crème fraîche'),'ml');
+  assert.equal(api.getManualStartGrams('Crème fraîche'),200);
+  for(const name of ['Crème liquide','Crème épaisse','Lait','Sauce soja'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+});
+
+test('Ma liste : volume de crème fraîche saisi, seul ou cumulé avec un plat arrondi au pot',()=>{
+  assert.equal(quantities(row({measured:400})).getShoppingAmount('Crème fraîche'),'40 cl');
+  assert.equal(quantities(row({measured:1200})).getShoppingAmount('Crème fraîche'),'1,2 L');
+  // Besoin du plat arrondi au pot de 20 cl (règle des conditionnements), puis volume saisi ajouté.
+  assert.equal(quantities(row({measured:400,needs:{Lasagnes:[100,'ml']},owned:1})).getShoppingAmount('Crème fraîche'),'60 cl');
+  // Un volume sur un produit sans sélecteur reste à vérifier.
+  assert.equal(quantities(row({measured:400})).getShoppingAmount('Crème liquide'),'Quantité à vérifier');
+});
+
+test('crème fraîche : note « Quantité manuelle v1 : 400 ml », relue par Ma liste, bornée à 300 cl',async()=>{
+  const s=list({demo:true,unit:'ml',items:[carrot('a')]});
+  assert.equal(await s.api.setManualGrams('Carottes',400),true);
+  assert.deepEqual(s.stored().map(item=>item.description||''),['Quantité manuelle v1 : 400 ml']);
+  assert.equal(s.api.listRecipeState('Carottes').measured,400);
+  assert.equal(await s.api.setManualGrams('Carottes',3001),false);
+});
+
+test('Catalogue : le sélecteur affiche et lit les cl, enregistre des ml',()=>{
+  assert.match(app,/ml:Object\.freeze\(\{step:100,max:3000,factor:10,label:'cl'/);
+  assert.match(app,/session\.value=Math\.min\(config\.max,\(Number\(digits\)\|\|0\)\*config\.factor\);/);
+  assert.match(app,/const shown=Math\.round\(session\.value\/config\.factor\);/);
+  assert.match(app,/'Quantité manuelle v1 : '\+value\+' '\+manualEntryUnit\(product\.name\)/);
 });

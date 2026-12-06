@@ -378,6 +378,9 @@ const WHATS_NEW=Object.freeze({
   ]),
   939:Object.freeze([
     'Favoris partagés entre tes appareils'
+  ]),
+  945:Object.freeze([
+    'Appui long sur + pour choisir la crème fraîche en cl'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
