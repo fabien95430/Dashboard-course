@@ -375,6 +375,9 @@ const WHATS_NEW=Object.freeze({
   931:Object.freeze([
     'Appui long sur + pour choisir le poids exact',
     'Poids affiché dans Ma liste, ajouté à celui des recettes'
+  ]),
+  939:Object.freeze([
+    'Favoris partagés entre tes appareils'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
