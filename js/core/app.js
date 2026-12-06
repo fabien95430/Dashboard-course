@@ -812,7 +812,7 @@ function productCard(product){
    Départ : poids déjà saisi, sinon unités ajoutées × poids de référence, sinon poids de référence (getManualStartGrams). */
 const PRODUCT_LONG_PRESS_MS=450;
 const MANUAL_GRAMS_STEP=50;
-const PRODUCT_EDITOR_KEYBOARD_MARGIN=12;
+const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
 let productQuantityEditor=null;
 function manualEntryUnit(name){
   return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
@@ -892,6 +892,13 @@ function openProductQuantityEditor(card,name){
     session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
     render();
   });
+  // Toucher du chiffre : focus sans défilement automatique. iOS ne fait plus glisser toute la page
+  // (en-tête et catégories sous la barre d'état) : seule la grille défile ensuite, comme au doigt.
+  editor.querySelector('.product-quantity-value').addEventListener('touchend',event=>{
+    if(document.activeElement===input||!event.cancelable)return;
+    event.preventDefault();
+    input.focus({preventScroll:true});
+  },{passive:false});
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
@@ -919,6 +926,8 @@ function keepProductEditorAboveKeyboard(){
   // Attend la fin de l'ouverture du clavier : visualViewport donne alors la hauteur réellement visible.
   session.scrollTimer=setTimeout(()=>{
     if(productQuantityEditor!==session||!session.card.isConnected)return;
+    // Si iOS a malgré tout fait glisser la page, on la remet en place : seule la grille bouge.
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
     const viewport=window.visualViewport;
     const visibleBottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
     const overflow=session.card.getBoundingClientRect().bottom+PRODUCT_EDITOR_KEYBOARD_MARGIN-visibleBottom;

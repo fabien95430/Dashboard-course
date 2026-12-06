@@ -200,10 +200,16 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // Clavier : la carte remonte au-dessus de la zone visible (visualViewport).
   assert.match(app,/function keepProductEditorAboveKeyboard\(\)/);
   assert.match(app,/viewport\.offsetTop\+viewport\.height/);
+  // Seule la grille défile : focus sans glissement iOS de toute la page, glissement éventuel annulé.
+  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);/);
+  assert.match(app,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const viewport=window\.visualViewport;/);
   // Badge C : poids sur deux lignes dans le rond.
   assert.match(app,/<span class="badge-amount">/);
   const css=read('css/styles.css');
   assert.match(css,/\.product-quantity-editor\{/);
+  // Un seul contour : la bordure de la carte, pas de second trait intérieur dans le sélecteur.
+  assert.match(css,/\.product\.is-editing-quantity\{[^}]*border:2px solid #2c563c;/);
+  assert.doesNotMatch(css,/\.product-quantity-editor\{[^}]*inset 0 0 0/);
   assert.match(css,/\.product-quantity-step\{[^}]*width:44px;[^}]*height:44px;/);
   assert.match(css,/\.product \.badge\.is-measured\{[^}]*width:36px;[^}]*height:36px;[^}]*border-radius:50%;/);
   // Effet 5B, coupé si le téléphone réduit les animations.
