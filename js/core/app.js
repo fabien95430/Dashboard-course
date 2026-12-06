@@ -823,6 +823,8 @@ const PRODUCT_EDITOR_BLUR_GRACE_MS=400;
 // Repli si la zone visible ne rétrécit pas à l'ouverture du clavier (iPhone installé en app) :
 // part de l'écran couverte par le pavé numérique et sa barre ˄˅✓, mesurée sur iPhone.
 const PRODUCT_EDITOR_KEYBOARD_RATIO=.42;
+// Durée de l'ouverture du clavier iOS pendant laquelle la page est maintenue en place.
+const PRODUCT_EDITOR_KEYBOARD_HOLD_MS=700;
 let productQuantityEditor=null;
 function manualEntryUnit(name){
   return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
@@ -911,6 +913,7 @@ function openProductQuantityEditor(card,name){
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
+    holdProductPageDuringKeyboard(session);
     keepProductEditorAboveKeyboard();
   });
   input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();closeProductQuantityEditor({commit:true})}});
@@ -924,7 +927,10 @@ function openProductQuantityEditor(card,name){
   },0));
   editor.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeProductQuantityEditor({commit:false})}});
   session.outside=event=>{if(!editor.contains(event.target))closeProductQuantityEditor({commit:true})};
-  session.viewport=()=>keepProductEditorAboveKeyboard();
+  session.viewport=()=>{
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+    keepProductEditorAboveKeyboard();
+  };
   card.appendChild(editor);
   card.classList.remove('is-returning');
   card.classList.add('is-editing-quantity');
@@ -936,6 +942,19 @@ function openProductQuantityEditor(card,name){
   window.CoursesHaptics?.play('tick');
   // Le clavier s'ouvre quand on touche le chiffre (iOS ne l'ouvre pas à la fin d'un appui long).
   editor.querySelector('.is-plus').focus({preventScroll:true});
+}
+// Pendant l'ouverture du clavier, iOS fait glisser toute la page vers le champ puis la remet en place :
+// l'écran se déforme puis se rétablit. On la maintient à l'origine image par image pendant l'animation
+// du clavier (durée bornée), au lieu de la recaler 120 ms plus tard : seule la grille bouge.
+function holdProductPageDuringKeyboard(session){
+  cancelAnimationFrame(session.holdFrame);
+  const until=performance.now()+PRODUCT_EDITOR_KEYBOARD_HOLD_MS;
+  const hold=()=>{
+    if(productQuantityEditor!==session)return;
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+    if(performance.now()<until)session.holdFrame=requestAnimationFrame(hold);
+  };
+  hold();
 }
 // Clavier ouvert : la carte remonte juste au-dessus si le clavier la recouvre (cartes du bas de l'écran).
 // Deux mesures : pendant l'ouverture du clavier, puis une fois ouvert (iOS annule parfois un défilement en cours).
@@ -987,6 +1006,7 @@ function closeProductQuantityEditor({commit=true}={}){
   productQuantityEditor=null;
   clearTimeout(session.scrollTimer);
   clearTimeout(session.settleTimer);
+  cancelAnimationFrame(session.holdFrame);
   document.removeEventListener('pointerdown',session.outside,true);
   window.visualViewport?.removeEventListener('resize',session.viewport);
   window.visualViewport?.removeEventListener('scroll',session.viewport);
