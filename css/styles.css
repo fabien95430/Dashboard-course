@@ -596,7 +596,8 @@ svg{display:block}
 .cat .cat-count{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border:2px solid #fff;border-radius:999px;background:var(--danger);color:#fff;display:block;align-content:center;text-align:center;font:normal 800 10px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif;text-box:trim-both cap alphabetic;font-variant-numeric:tabular-nums;box-shadow:0 2px 7px rgba(223,64,64,.22);pointer-events:none}
 .cat .cat-count[hidden]{display:none}
 /* Favoris : produit à racheter (rythme d'achat atteint à la prochaine course). */
-.product.is-due{box-shadow:inset 0 0 0 1.5px var(--due-line),0 8px 22px rgba(39,60,45,.06)}
+/* Le trait orangé est porté par la bordure (bord extérieur de la tuile), complété à l'intérieur : aucune bande claire autour. */
+.product.is-due{border-color:var(--due-line);box-shadow:inset 0 0 0 .5px var(--due-line),0 8px 22px rgba(39,60,45,.06)}
 .product.is-due .pcat{color:var(--due);font-weight:700}
 .cat.is-active{
   background:#2c563c;

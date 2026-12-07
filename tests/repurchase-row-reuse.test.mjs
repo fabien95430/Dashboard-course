@@ -93,6 +93,8 @@ test('les marques À racheter suivent le thème global',()=>{
   const css=fs.readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(css,/--due:#c4621c;/);
   assert.match(css,/\.product\.is-due \.pcat\{color:var\(--due\);font-weight:700\}/);
+  // Le trait orangé est sur la bordure de la tuile (bord extérieur), pas en retrait à l'intérieur.
+  assert.match(css,/\.product\.is-due\{border-color:var\(--due-line\);box-shadow:inset 0 0 0 \.5px var\(--due-line\),/);
   assert.match(css,/\.cat \.cat-count\{[^}]*background:var\(--danger\);[^}]*text-box:trim-both cap alphabetic/);
 });
 

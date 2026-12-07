@@ -824,9 +824,11 @@ function tripsStyles(){
     .purchase-trips-dialog.has-undo .purchase-trips-body{min-height:calc(100% - 128px)}
     .purchase-trips-undo{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;display:flex;justify-content:center;padding-top:14px;pointer-events:none}
     .purchase-trips-undo[hidden]{display:none}
-    .purchase-trips-undo-pill{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 16px;border-radius:999px;background:#1f3326;color:#f4f1ea;box-shadow:0 10px 26px rgba(20,40,28,.22);font-size:var(--fs-text);pointer-events:auto;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+    /* Même aspect que le message de confirmation de l'app (#toast, css/styles.css) : pastille de verre, texte sombre. */
+    .purchase-trips-undo-pill{display:flex;align-items:center;gap:6px;padding:2px 4px 2px 14px;border:1px solid rgba(255,255,255,.7);border-radius:999px;background:rgba(255,255,255,.34);-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);box-shadow:0 10px 30px rgba(20,40,28,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);color:#12261a;font-size:12px;font-weight:600;pointer-events:auto;opacity:0;transform:translateY(8px);transition:opacity .18s,transform .18s}
+    .purchase-trips-undo-pill,.purchase-trips-undo-pill :is(span,button){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Roboto,Arial,sans-serif}
     .purchase-trips-undo.is-visible .purchase-trips-undo-pill{opacity:1;transform:none}
-    .purchase-trips-undo-pill button{min-height:36px;padding:0 12px;border:0;background:none;color:#9fe0b4;font-size:var(--fs-text);font-weight:700}`;
+    .purchase-trips-undo-pill button{min-height:32px;padding:0 10px;border:0;background:none;color:#2f7a4d;font-size:12px;font-weight:700}`;
   document.head.appendChild(style);
 }
 function tripThumbs(trip){

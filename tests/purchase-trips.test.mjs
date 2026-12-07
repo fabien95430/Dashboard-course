@@ -185,6 +185,10 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.doesNotMatch(merged,/shadow|outline|border/,'aucun halo autour de la course fusionnée');
   assert.doesNotMatch(source.match(/@keyframes purchaseTripMerged\{.*?\}\}/)[0],/shadow/);
   assert.match(source,/<span>Courses fusionnées<\/span><button type="button">Annuler<\/button>/);
+  // Le bandeau reprend l'aspect du message de confirmation de l'app (#toast) : verre clair, texte sombre.
+  const pill=source.match(/\.purchase-trips-undo-pill\{[^}]*\}/)[0];
+  assert.match(pill,/background:rgba\(255,255,255,\.34\);-webkit-backdrop-filter:blur\(28px\) saturate\(190%\)/);
+  assert.match(pill,/color:#12261a;font-size:12px;font-weight:600;/);
   assert.match(source,/\.purchase-trips-dialog\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none\}/,'aucun texte de l’Historique ne se sélectionne (jour, produits)');
   assert.match(source,/addEventListener\('touchmove',tripTouchMove,\{passive:false\}\)/);
   assert.match(source,/if\(event\.cancelable\)event\.preventDefault\(\);/);
