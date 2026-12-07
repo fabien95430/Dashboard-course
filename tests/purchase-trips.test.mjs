@@ -234,3 +234,10 @@ test('vignettes légèrement superposées, date entière, bouton de l’Historiq
   assert.ok(open.indexOf('tripsDialog.focus({preventScroll:true});')>open.indexOf('showModal()'),'le focus quitte la première course après l’ouverture');
   assert.match(source,/\.purchase-trips-dialog:focus\{outline:none\}/);
 });
+
+test('les étincelles de fusion entourent toute la date de la course',()=>{
+  const fn=slice('function tripSparkles(card){','function dropTrip(');
+  assert.match(fn,/card\.querySelector\('\.purchase-trip-copy strong'\)/);
+  assert.match(fn,/rx=text\.width\/2\+12,ry=text\.height\/2\+10/);
+  assert.match(fn,/prefers-reduced-motion: reduce/);
+});

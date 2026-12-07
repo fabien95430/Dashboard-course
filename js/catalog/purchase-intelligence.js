@@ -997,12 +997,18 @@ function endTripDrag(){
   drag.ghost?.remove();drag.card.classList.remove('is-drag-source');drag.target?.classList.remove('is-merge-target');
   if(tripsDeferred){tripsDeferred=false;scheduleTripsRender()}
 }
+// Étincelles autour de toute la date (titre de la course), réparties sur une ellipse qui l'entoure.
 function tripSparkles(card){
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-  for(let i=0;i<8;i++){
-    const angle=i/8*Math.PI*2,spark=document.createElement('i');
+  const title=card.querySelector('.purchase-trip-copy strong');if(!title)return;
+  const box=card.getBoundingClientRect(),text=title.getBoundingClientRect();
+  const cx=text.left+text.width/2-box.left,cy=text.top+text.height/2-box.top,rx=text.width/2+12,ry=text.height/2+10;
+  const count=14;
+  for(let i=0;i<count;i++){
+    const angle=i/count*Math.PI*2,x=Math.cos(angle)*rx,y=Math.sin(angle)*ry,spark=document.createElement('i');
     spark.className='purchase-trip-spark';spark.setAttribute('aria-hidden','true');
-    spark.style.cssText='left:calc(50% - 2px);top:calc(50% - 2px);--dx:'+Math.round(Math.cos(angle)*46)+'px;--dy:'+Math.round(Math.sin(angle)*18)+'px;animation-delay:'+(i%3)*40+'ms';
+    // Départ à mi-chemin du bord de l'ellipse, arrivée sur le bord : l'éclat s'ouvre autour du texte.
+    spark.style.cssText='left:'+Math.round(cx+x*.6-2.5)+'px;top:'+Math.round(cy+y*.6-2.5)+'px;--dx:'+Math.round(x*.4)+'px;--dy:'+Math.round(y*.4)+'px;animation-delay:'+(i%3)*40+'ms';
     card.appendChild(spark);
   }
 }
