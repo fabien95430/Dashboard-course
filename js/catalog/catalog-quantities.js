@@ -4,7 +4,7 @@
 // Références techniques utilisées uniquement pour convertir un besoin de recette
 // en nombre d'unités à ajouter. Dans Ma liste, le besoin des recettes est arrondi
 // à ce format de référence ; aucun grammage n'est affiché pour un ajout manuel seul,
-// sauf un poids saisi au sélecteur du Catalogue (« Quantité manuelle v1 », voir js/core/app.js).
+// sauf un poids ou un volume saisi au sélecteur du Catalogue (« Quantité manuelle v1 », voir js/core/app.js).
 const PURCHASE_REFERENCES=Object.freeze({
   'Spaghetti':{amount:500,unit:'g'},
   'Penne':{amount:500,unit:'g'},
@@ -752,14 +752,26 @@ function migrateLegacyQuantities(){
   });
 }
 // Produits au poids : le sélecteur du Catalogue accepte un poids libre en grammes.
+// Produits au volume (liste fermée, validée produit par produit) : un volume libre en ml, saisi en cl.
 // Les autres produits gardent le compteur d'unités.
+const MANUAL_VOLUME_PRODUCTS=new Set(['Crème fraîche']);
+// Produits choisis au nombre (liste fermée) : un tap sur + ouvre le sélecteur, nombre libre de pièces.
+const MANUAL_COUNT_PRODUCTS=new Set(['Œufs']);
 function manualEntryUnit(name){
+  if(MANUAL_VOLUME_PRODUCTS.has(name)&&recipeUnitFor(name)==='ml')return 'ml';
+  if(MANUAL_COUNT_PRODUCTS.has(name)&&recipeUnitFor(name)==='piece')return 'piece';
   return purchaseLabel(name)==='Poids'&&recipeUnitFor(name)==='g'?'g':'unit';
 }
 // Départ du sélecteur : poids d'une unité documentée, sinon format de référence en grammes,
 // sinon format moyen sourcé ; 0 (champ vide) si aucune valeur n'est documentée.
+// Volume : format de référence en ml (crème fraîche : pot de 20 cl). Nombre : pièces du format (boîte de 6 œufs).
 function manualStartGrams(name){
-  if(manualEntryUnit(name)!=='g')return 0;
+  const unit=manualEntryUnit(name);
+  if(unit==='ml'||unit==='piece'){
+    const pack=purchaseReferenceFor(name);
+    return pack&&pack.unit===unit?pack.amount:0;
+  }
+  if(unit!=='g')return 0;
   const unitWeight=Number(MANUAL_UNIT_GRAMS[name]);
   if(unitWeight>0)return unitWeight;
   const pack=purchaseReferenceFor(name);
@@ -769,15 +781,16 @@ function manualStartGrams(name){
 function shoppingAmount(name){
   const aggregate=aggregateContribution(name);
   if(Object.keys(aggregate.pendingOwners||{}).length)return 'Quantité à vérifier';
-  // Poids saisi au Catalogue : quantité manuelle exacte, additionnée aux besoins des plats.
+  // Poids ou volume saisi au Catalogue : quantité manuelle exacte, additionnée aux besoins des plats.
   const measured=Number(aggregate.measured)||0;
-  if(measured>0&&recipeUnitFor(name)!=='g')return 'Quantité à vérifier';
+  if(measured>0&&(manualEntryUnit(name)==='unit'||recipeUnitFor(name)!==manualEntryUnit(name)))return 'Quantité à vérifier';
   if(!aggregate.present&&!(measured>0))return '';
   if(aggregate.unresolved||aggregate.unknown)return 'Quantité à vérifier';
   if(aggregate.present&&!(aggregate.total>0))return 'Quantité à vérifier';
   const unit=recipeUnitFor(name);
   const pack=purchaseReferenceFor(name);
-  if(pack&&pack.unit===unit){
+  // Nombre choisi (œufs) : les besoins des plats s'y ajoutent à la pièce près, sans arrondi à la boîte.
+  if(pack&&pack.unit===unit&&!(measured>0&&unit==='piece')){
     const packs=aggregate.present?Math.ceil(aggregate.total/pack.amount):0;
     return formatNeed(name,(packs+aggregate.manual)*pack.amount+measured);
   }

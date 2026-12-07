@@ -938,7 +938,10 @@ function updateProductCardQuantity(card,name,quantity){
       badge.innerHTML='<span class="badge-amount">'+esc(amount)+'</span><span class="badge-unit">'+esc(unit||'g')+'</span>';
     }else badge.textContent=active?String(value):'+';
     badge.classList.toggle('is-measured',weighed);
-    badge.setAttribute('aria-label',weighed?'Modifier le poids de '+name+'. '+formatManualGrams(name,measured.grams):'Ajouter une unité de '+name+'. Quantité '+value+(manualEntryUnit(name)==='g'?'. Appui long pour choisir le poids':''));
+    const noun=manualUnitConfig(name)?.noun;
+    badge.setAttribute('aria-label',weighed?'Modifier '+noun+' de '+name+'. '+formatManualGrams(name,measured.grams):
+      manualEntryUnit(name)==='piece'?'Choisir le nombre de '+name+'. Quantité '+value:
+      'Ajouter une unité de '+name+'. Quantité '+value+(noun?'. Appui long pour choisir '+noun:''));
   }
   const media=card.querySelector('.media');
   if(media){
@@ -963,12 +966,13 @@ function productCard(product){
   productCardCache.set(key,card);
   return card;
 }
-/* Sélecteur de poids du Catalogue : un tap sur + ajoute une unité (compteur par défaut, pour tous les produits).
-   Seuls les produits vendus au poids (COURSES_QUANTITIES.getManualEntryUnit === 'g') ouvrent, par appui long,
-   un sélecteur − / + par 50 g dans la carte ; le poids se tape aussi au clavier et s'enregistre par setManualGrams.
-   Départ : poids déjà saisi, sinon unités ajoutées × poids de référence, sinon poids de référence (getManualStartGrams). */
+/* Sélecteur de quantité du Catalogue : un tap sur + ajoute une unité (compteur par défaut, pour tous les produits).
+   Seuls les produits dont COURSES_QUANTITIES.getManualEntryUnit renvoie une unité de MANUAL_UNITS ouvrent, par appui long,
+   un sélecteur − / + dans la carte : poids par 50 g (produits au poids), volume par 10 cl (crème fraîche).
+   Œufs (unité 'piece') : un tap ouvre le même sélecteur, au nombre d'œufs, par 1.
+   La valeur se tape aussi au clavier (en g ou en cl) et s'enregistre par setManualGrams, dans l'unité de base (g ou ml).
+   Départ : quantité déjà saisie, sinon unités ajoutées × référence, sinon référence (getManualStartGrams). */
 const PRODUCT_LONG_PRESS_MS=450;
-const MANUAL_GRAMS_STEP=50;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
 // Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles) sur fond uni, puis le contenu
 // de la carte (image, nom, +) réapparaît avec le même rebond (option A validée). Durée totale des animations .is-closing de css/styles.css.
@@ -984,11 +988,17 @@ const PRODUCT_EDITOR_KEYBOARD_RATIO=.42;
 const PRODUCT_EDITOR_KEYBOARD_HOLD_MS=700;
 let productQuantityEditor=null;
 function manualEntryUnit(name){
-  return window.COURSES_QUANTITIES?.getManualEntryUnit?.(name)==='g'?'g':'unit';
+  const unit=window.COURSES_QUANTITIES?.getManualEntryUnit?.(name);
+  return Object.hasOwn(MANUAL_UNITS,unit)?unit:'unit';
+}
+function manualUnitConfig(name){
+  const unit=manualEntryUnit(name);
+  return unit==='unit'?null:MANUAL_UNITS[unit];
 }
 function manualStartGrams(name){
   const grams=Number(window.COURSES_QUANTITIES?.getManualStartGrams?.(name))||0;
-  return grams>0?Math.min(MANUAL_GRAMS_MAX,Math.round(grams)):0;
+  const max=manualUnitConfig(name)?.max||MANUAL_GRAMS_MAX;
+  return grams>0?Math.min(max,Math.round(grams)):0;
 }
 function bindProductQuantityBadge(card,badge,name){
   let timer=null,pointerId=null,startX=0,startY=0,longPressed=false;
@@ -996,8 +1006,8 @@ function bindProductQuantityBadge(card,badge,name){
   badge.addEventListener('pointerdown',event=>{
     if(event.button!==undefined&&event.button!==0)return;
     longPressed=false;clearTimeout(timer);timer=null;
-    // Appui long réservé aux produits au poids : les autres gardent seulement le tap +1.
-    if(manualEntryUnit(name)!=='g')return;
+    // Appui long réservé aux produits au poids ou au volume : les autres gardent seulement le tap +1.
+    if(manualEntryUnit(name)==='unit')return;
     pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;
     timer=setTimeout(()=>{timer=null;longPressed=true;openProductQuantityEditor(card,name)},PRODUCT_LONG_PRESS_MS);
   });
@@ -1006,11 +1016,13 @@ function bindProductQuantityBadge(card,badge,name){
     if(Math.abs(event.clientX-startX)>10||Math.abs(event.clientY-startY)>10)clear();
   },{passive:true});
   ['pointerup','pointercancel','pointerleave'].forEach(type=>badge.addEventListener(type,clear));
-  badge.addEventListener('contextmenu',event=>{if(manualEntryUnit(name)==='g')event.preventDefault()});
+  badge.addEventListener('contextmenu',event=>{if(manualEntryUnit(name)!=='unit')event.preventDefault()});
   badge.onclick=event=>{
     if(longPressed){longPressed=false;event.preventDefault();return}
-    // Un poids déjà saisi se modifie dans le sélecteur plutôt que de mélanger poids et unités.
-    if(manualEntryUnit(name)==='g'&&manualGramsState(name).grams>0){openProductQuantityEditor(card,name);return}
+    // Œufs : le tap ouvre toujours le sélecteur du nombre.
+    if(manualEntryUnit(name)==='piece'){openProductQuantityEditor(card,name);return}
+    // Une quantité déjà saisie se modifie dans le sélecteur plutôt que de mélanger quantité et unités.
+    if(manualEntryUnit(name)!=='unit'&&manualGramsState(name).grams>0){openProductQuantityEditor(card,name);return}
     void queueCatalogQuantityChange(name,1);
   };
 }
@@ -1021,52 +1033,63 @@ function productEditorSparks(){
     '<i style="--spark-x:'+x+'px;--spark-y:'+y+'px;--spark-delay:'+delay+'s'+(index%2?';font-size:9px':'')+'">✦</i>').join('')+'</span>';
 }
 function openProductQuantityEditor(card,name){
-  if(state.locked||!card.isConnected||manualEntryUnit(name)!=='g')return;
+  const config=manualUnitConfig(name);
+  if(state.locked||!card.isConnected||!config)return;
   closeProductQuantityEditor({commit:true});
+  // L'appui long a pu laisser une sélection de texte iOS : le premier toucher du chiffre ne servait
+  // alors qu'à l'effacer et il fallait toucher deux fois pour ouvrir le clavier.
+  try{window.getSelection?.()?.removeAllRanges()}catch{}
   const grams=manualGramsState(name).grams;
   const count=catalogQuantityForDisplay(name);
   const reference=manualStartGrams(name);
   const editor=document.createElement('div');
   editor.className='product-quantity-editor';
   editor.setAttribute('role','group');
-  editor.setAttribute('aria-label','Poids de '+name);
+  const noun=config.noun.replace(/^l[ea] /,'');
+  editor.setAttribute('aria-label',noun.charAt(0).toUpperCase()+noun.slice(1)+' de '+name);
   editor.innerHTML=productEditorSparks()+
     '<span class="product-quantity-name">'+esc(productDisplayName(name))+'</span>'+
-    '<label class="product-quantity-value is-grams"><input type="number" inputmode="numeric" min="0" max="'+MANUAL_GRAMS_MAX+'" step="1" placeholder="0" enterkeyhint="done" aria-label="Poids de '+esc(name)+' en grammes"><span aria-hidden="true">g</span></label>'+
+    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="number" inputmode="numeric" min="0" max="'+config.max/config.factor+'" step="1" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
     '<span class="product-quantity-steps">'+
       '<button type="button" class="product-quantity-step" data-step="-1">−</button>'+
       '<button type="button" class="product-quantity-step is-plus" data-step="1">+</button>'+
     '</span>';
   // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
-  const start=grams||Math.min(MANUAL_GRAMS_MAX,count&&reference?count*reference:reference);
-  const session={card,name,editor,value:start,initial:grams,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
+  const start=grams||Math.min(config.max,count&&reference?count*reference:reference);
+  // Œufs encore comptés en boîtes : valider, même à 0, remplace ces boîtes par le nombre choisi.
+  const session={card,name,editor,value:start,initial:grams,replaceUnits:manualEntryUnit(name)==='piece'&&!grams&&count>0,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
   const input=editor.querySelector('input');
   const render=()=>{
-    if(document.activeElement!==input||Number(input.value)!==session.value)input.value=session.value?String(session.value):'';
+    // Le champ affiche l'unité tapée (g ou cl) ; la session garde l'unité enregistrée (g ou ml).
+    const shown=Math.round(session.value/config.factor);
+    if(document.activeElement!==input||Number(input.value)!==shown)input.value=shown?String(shown):'';
     const [minus,plus]=editor.querySelectorAll('.product-quantity-step');
-    minus.setAttribute('aria-label','Retirer '+MANUAL_GRAMS_STEP+' g de '+name);
-    plus.setAttribute('aria-label','Ajouter '+MANUAL_GRAMS_STEP+' g de '+name);
+    minus.setAttribute('aria-label','Retirer '+config.step/config.factor+' '+config.label+' de '+name);
+    plus.setAttribute('aria-label','Ajouter '+config.step/config.factor+' '+config.label+' de '+name);
     minus.disabled=session.value<=0;
   };
   editor.querySelectorAll('.product-quantity-step').forEach(button=>button.onclick=()=>{
     const up=Number(button.dataset.step)>0,value=session.value;
-    // On se cale sur le multiple de 50 g suivant ou précédent (1 230 g → 1 250 g ou 1 200 g).
-    const next=up?Math.floor(value/MANUAL_GRAMS_STEP)*MANUAL_GRAMS_STEP+MANUAL_GRAMS_STEP:Math.ceil(value/MANUAL_GRAMS_STEP)*MANUAL_GRAMS_STEP-MANUAL_GRAMS_STEP;
-    session.value=Math.max(0,Math.min(MANUAL_GRAMS_MAX,next));
+    // On se cale sur le pas suivant ou précédent (1 230 g → 1 250 g ou 1 200 g ; 25 cl → 30 cl ou 20 cl).
+    const step=config.step;
+    const next=up?Math.floor(value/step)*step+step:Math.ceil(value/step)*step-step;
+    session.value=Math.max(0,Math.min(config.max,next));
     window.CoursesHaptics?.play('tick');
     render();
   });
   input.addEventListener('input',()=>{
     const digits=String(input.value||'').replace(/[^0-9]/g,'').slice(0,5);
-    session.value=Math.min(MANUAL_GRAMS_MAX,Number(digits)||0);
+    session.value=Math.min(config.max,(Number(digits)||0)*config.factor);
     render();
   });
-  // Toucher du chiffre : focus sans défilement automatique, avant le toucher natif. Le toucher natif
-  // n'est pas annulé : il ouvre le clavier dès le premier toucher (l'annuler demandait un second toucher).
-  // Si iOS fait malgré tout glisser la page, alignProductEditorAboveKeyboard la remet en place.
-  editor.querySelector('.product-quantity-value').addEventListener('touchend',()=>{
-    if(document.activeElement!==input)input.focus({preventScroll:true});
-  },{passive:true});
+  // Toucher du chiffre : focus sans défilement automatique (méthode validée en v935, comme l'écran de
+  // connexion). Le toucher natif est annulé : iOS ne fait plus glisser la page à l'ouverture du clavier
+  // (à-coup visible en v942), seule la grille défile ensuite.
+  editor.querySelector('.product-quantity-value').addEventListener('touchend',event=>{
+    if(document.activeElement===input||!event.cancelable)return;
+    event.preventDefault();
+    input.focus({preventScroll:true});
+  },{passive:false});
   // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
   input.addEventListener('focus',()=>{
     requestAnimationFrame(()=>{try{input.select()}catch{}});
@@ -1178,7 +1201,7 @@ function closeProductQuantityEditor({commit=true}={}){
     setTimeout(()=>session.editor.remove(),PRODUCT_EDITOR_CLOSE_MS);
     setTimeout(()=>{if(!session.card.querySelector('.product-quantity-editor'))session.card.classList.remove('is-returning')},PRODUCT_CARD_RETURN_MS);
   }
-  if(!commit||session.value===session.initial)return;
+  if(!commit||(session.value===session.initial&&!session.replaceUnits))return;
   void setManualGrams(session.name,session.value);
 }
 function notifyProductsUpdated(){
@@ -2909,10 +2932,18 @@ const DISH_NOTE_LINE=/^Plats? : (.*)$/m;
 const DISH_OWNER_LINE=/^Ajouté pour : (.*)$/m;
 const DISH_NEEDS_LINE=/^Besoins recettes v1 : (.*)$/m;
 const MANUAL_ORIGIN_LINE=/^Origine : manuelle$/m;
-// Poids saisi au sélecteur du Catalogue (produits au poids) : un seul article porte
-// « Quantité manuelle v1 : 1250 g ». Le compteur d'unités reste le comportement par défaut.
-const MANUAL_GRAMS_LINE=/^Quantité manuelle v1 : (\d{1,5}) g$/m;
+// Quantité saisie au sélecteur du Catalogue (produits au poids ou au volume) : un seul article porte
+// « Quantité manuelle v1 : 1250 g », « Quantité manuelle v1 : 400 ml » ou « Quantité manuelle v1 : 12 pièces »
+// (unité de base du produit ; œufs au nombre). Le compteur d'unités reste le comportement par défaut.
+const MANUAL_GRAMS_LINE=/^Quantité manuelle v1 : (\d{1,5}) (?:g|ml|pièces)$/m;
 const MANUAL_GRAMS_MAX=10000;
+// Unités du sélecteur du Catalogue (voir openProductQuantityEditor). factor : unité affichée et tapée → unité enregistrée (1 cl = 10 ml).
+const MANUAL_UNITS=Object.freeze({
+  g:Object.freeze({step:50,max:MANUAL_GRAMS_MAX,factor:1,label:'g',noun:'le poids',field:'en grammes',error:'Poids non enregistré'}),
+  ml:Object.freeze({step:100,max:3000,factor:10,label:'cl',noun:'la quantité',field:'en centilitres',error:'Quantité non enregistrée'}),
+  // token : mot écrit dans la note (« 12 pièces ») quand il diffère de la clé de l'unité.
+  piece:Object.freeze({step:1,max:99,factor:1,label:'œufs',noun:'le nombre',field:'en nombre',error:'Nombre non enregistré',token:'pièces'})
+});
 function manualGramsOf(description){
   const value=Number(String(description||'').match(MANUAL_GRAMS_LINE)?.[1]);
   return Number.isSafeInteger(value)&&value>0&&value<=MANUAL_GRAMS_MAX?value:0;
@@ -2928,21 +2959,23 @@ function manualGramsState(name){
   return {grams,items};
 }
 function formatManualGrams(name,grams){
+  // Œufs : « 12 œufs » (badge sur deux lignes « 12 » / « œufs »).
+  if(manualEntryUnit(name)==='piece')return grams+' '+MANUAL_UNITS.piece.label;
   const format=window.COURSES_QUANTITIES?.formatNeed;
   if(typeof format==='function')return format(name,grams);
   return grams>=1000?String(Math.round(grams/10)/100).replace('.',',')+' kg':grams+' g';
 }
-// Remplace les unités manuelles du produit par un poids (0 = retire le poids).
-// Les articles liés à un plat ne sont jamais retirés : ils perdent seulement la ligne de poids.
+// Remplace les unités manuelles du produit par un poids ou un volume (0 = retire la quantité).
+// Les articles liés à un plat ne sont jamais retirés : ils perdent seulement la ligne de quantité.
 async function setManualGrams(name,grams){
   const product=BY_NAME.get(norm(name));
   const value=Math.round(Number(grams));
-  if(!product||!Number.isSafeInteger(value)||value<0||value>MANUAL_GRAMS_MAX)return false;
-  if(manualEntryUnit(product.name)!=='g')return false;
+  const config=product?MANUAL_UNITS[manualEntryUnit(product.name)]:null;
+  if(!config||!Number.isSafeInteger(value)||value<0||value>config.max)return false;
   const item=product.name,key=norm(item);
   if(state.locked||state.productBusy.has(key))return false;
   await catalogQuantityQueue.get(key)?.promise;
-  const line=value?'Quantité manuelle v1 : '+value+' g':'';
+  const line=value?'Quantité manuelle v1 : '+value+' '+(config.token||manualEntryUnit(product.name)):'';
   const concerned=entry=>isPendingItem(entry)&&norm(itemSummary(entry))===key;
   const linked=entry=>Boolean(dishNoteOwner(entry.description)||parseDishNote(entry.description).length);
   // Plan commun aux trois modes : article conservé (poids mis à jour), articles retirés, notes nettoyées.
@@ -2951,7 +2984,8 @@ async function setManualGrams(name,grams){
     const keep=value?measured[0]||null:null;
     const drop=[],strip=[];
     measured.filter(entry=>entry!==keep).forEach(entry=>(linked(entry)?strip:drop).push(entry));
-    if(value)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
+    // Œufs : 0 retire aussi les boîtes du compteur (jamais les œufs des plats).
+    if(value||config===MANUAL_UNITS.piece)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
     return {keep,drop,strip};
   };
   const message=value?item+' · '+formatManualGrams(item,value):item+' retiré';
@@ -2976,7 +3010,7 @@ async function setManualGrams(name,grams){
     if(!socketReady()&&!keep&&!drop.length&&!strip.length&&value){
       return await addItem(item,{description:line});
     }
-    if(!socketReady())throw new Error('Connexion à Home Assistant nécessaire pour modifier le poids');
+    if(!socketReady())throw new Error('Connexion à Home Assistant nécessaire pour modifier '+config.noun);
     if([keep,...drop,...strip].some(entry=>entry&&!itemUid(entry)))throw new Error('Liste en cours de synchronisation, réessayez');
     if(keep)await todoService('update_item',{item:itemUid(keep),description:setNoteLine(String(keep.description||''),MANUAL_GRAMS_LINE,line)});
     else if(value)await todoService('add_item',{item,description:line});
@@ -2987,8 +3021,8 @@ async function setManualGrams(name,grams){
     await refreshItems();
     return true;
   }catch(error){
-    toast('Poids non enregistré');
-    status('is-error','Erreur',error.message||'Poids non enregistré');
+    toast(config.error);
+    status('is-error','Erreur',error.message||config.error);
     return false;
   }finally{
     state.productBusy.delete(key);
@@ -3313,6 +3347,12 @@ async function cancelDishItems(dish){
   return result;
 }
 window.COURSES_LIST=Object.freeze({getQuantity:productQuantity,ensureQuantity:ensureProductQuantity,dishNotes:listDishNotes,listUids:listItemUids,tagDish:tagDishItems,cancelDish:cancelDishItems,recipeState:listRecipeState,setManualGrams});
+/* État des mises à jour pour la carte Nouveautés (js/ui/app-ui.js) : true si une version plus
+   récente est installée ou en passe de l'être, pour ne présenter qu'une seule carte regroupée. */
+Object.defineProperty(window,'COURSES_APP_UPDATE',{value:Object.freeze({
+  newerVersionReady:()=>appUpdateCheck||Promise.resolve(appUpdateReady)
+}),configurable:false,enumerable:false,writable:false});
+
 async function incrementProduct(name,{deferRefresh=false}={}){
   const item=String(name||'').trim();
   if(!item)return;
@@ -4363,6 +4403,7 @@ async function checkForUpdateBeforeUnlock(){
       return false;
     }
   })();
+  trackAppUpdate(install);
   const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),UNLOCK_UPDATE_TIMEOUT_MS)});
   const check=Promise.race([install,timeout]).then(ready=>{
     clearTimeout(timer);
@@ -4384,11 +4425,23 @@ async function checkForUpdateBeforeUnlock(){
    retour sur l'appli, puis l'appli redémarre dessus au retour suivant, seulement si rien n'est en
    cours (popup ouverte, saisie). Un seul rechargement par version : jamais de boucle. */
 const FAMILY_UPDATE_RELOAD_KEY='courses-family-update-reloaded-from';
+// Contrôle de version encore en cours (déverrouillage au-delà du délai, ou compte famille) : la carte
+// Nouveautés l'attend pour ne pas présenter une version sur le point d'être remplacée.
+let appUpdateCheck=null,appUpdateReady=false;
+function trackAppUpdate(promise){
+  const tracked=Promise.resolve(promise)
+    .then(ready=>{if(ready)appUpdateReady=true;return !!ready},()=>false)
+    .finally(()=>{if(appUpdateCheck===tracked)appUpdateCheck=null});
+  appUpdateCheck=tracked;
+  return tracked;
+}
 let familyUpdateReady=false,familyUpdateCheck=null;
 function prepareFamilyUpdate(){
   if(!state.family||familyUpdateReady||familyUpdateCheck)return familyUpdateCheck;
-  familyUpdateCheck=latestAppVersionStatus()
-    .then(status=>{familyUpdateReady=status==='ready'})
+  const status=latestAppVersionStatus();
+  trackAppUpdate(status.then(value=>value==='ready'));
+  familyUpdateCheck=status
+    .then(value=>{familyUpdateReady=value==='ready'})
     .catch(error=>console.warn('courses-app: mise à jour famille',error))
     .finally(()=>{familyUpdateCheck=null});
   return familyUpdateCheck;
