@@ -768,6 +768,9 @@ function tripsStyles(){
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
   style.textContent=`
     .purchase-trips-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    .catalog-view .page-header-actions .purchase-trips-button svg{width:22px!important;height:22px!important}
+    .purchase-trips-dialog .settings-sheet-icon.purchase-trips-icon svg{width:30px;height:30px}
+    .purchase-trips-dialog:focus{outline:none}
     .catalog-view .purchase-trips-button svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog .purchase-trips-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog[data-step="detail"] h3{display:flex!important;align-items:center;justify-content:center;min-height:44px!important;margin-bottom:18px!important;padding:0 58px!important}
@@ -777,10 +780,10 @@ function tripsStyles(){
     .purchase-trip{position:relative;display:flex;align-items:center;gap:10px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
     .purchase-trip:active{transform:scale(.985)}
     .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
-    .purchase-trip-thumbs{display:flex;gap:2px;flex:0 0 auto;width:106px}
-    .purchase-trip-thumbs>span{width:34px;height:34px;margin-left:0;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
+    .purchase-trip-thumbs{display:flex;flex:0 0 auto;width:96px}
+    .purchase-trip-thumbs>span{width:36px;height:36px;margin-left:-6px;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
     .purchase-trip-thumbs>span:first-child{margin-left:0}
-    .purchase-trip-thumbs img{width:26px;height:26px;object-fit:contain}
+    .purchase-trip-thumbs img{width:28px;height:28px;object-fit:contain}
     .purchase-trip-item-image img{width:30px;height:30px;object-fit:contain}
     .purchase-trip-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
     .purchase-trip-copy strong{overflow:hidden;color:#1d3a2a;font-size:16px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
@@ -1024,6 +1027,8 @@ function openTrips(){
   if(!tripsDialog)return;
   renderTripsList();
   if(!tripsDialog.open)tripsDialog.showModal();
+  // showModal place le focus sur la première course (contour bleu) : il revient à la fenêtre elle-même.
+  tripsDialog.focus({preventScroll:true});
   tripsDialog.scrollTop=0;
 }
 function installTrips(){
