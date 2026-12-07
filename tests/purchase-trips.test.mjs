@@ -202,10 +202,12 @@ test('la liste de l’Historique n’affiche plus de pastille de nombre à droit
 });
 
 test('vignettes légèrement superposées, date entière, icône ticket agrandie, aucun contour à l’ouverture',()=>{
-  // Ronds de 36 px superposés de 6 px : le produit reste visible et « Dimanche 27 septembre » tient dès 375 px.
+  // Ronds de 36 px superposés de 3 px : le produit reste visible et « Dimanche 27 septembre » tient dès 375 px.
   assert.match(source,/\.purchase-trip\{position:relative;display:flex;align-items:center;gap:10px;/);
-  assert.match(source,/\.purchase-trip-thumbs\{display:flex;flex:0 0 auto;width:96px\}/);
-  assert.match(source,/\.purchase-trip-thumbs>span\{width:36px;height:36px;margin-left:-6px;/);
+  assert.match(source,/\.purchase-trip-thumbs\{display:flex;flex:0 0 auto;width:102px\}/);
+  assert.match(source,/\.purchase-trip-thumbs>span\{width:36px;height:36px;margin-left:-3px;/);
+  // La date est centrée entre la dernière vignette et la flèche (lignes du détail non concernées).
+  assert.match(source,/\.purchase-trip>\.purchase-trip-copy\{align-items:center;text-align:center\}/);
   assert.match(source,/\.purchase-trip-thumbs img\{width:28px;height:28px;object-fit:contain\}/);
   assert.match(source,/\.purchase-trips-dialog \.settings-sheet-icon\.purchase-trips-icon svg\{width:30px;height:30px\}/);
   assert.match(source,/\.catalog-view \.page-header-actions \.purchase-trips-button svg\{width:22px!important;height:22px!important\}/);
