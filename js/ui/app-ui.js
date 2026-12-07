@@ -387,6 +387,11 @@ const WHATS_NEW=Object.freeze({
     'Une seule carte Nouveautés pour les versions non vues',
     'Appui long sur + pour choisir la crème fraîche en cl',
     'Œufs : touche + pour choisir le nombre exact'
+  ]),
+  948:Object.freeze([
+    'Appui long sur + : crèmes en cl, poissons et viandes en g',
+    'Jambon, pains, wraps et galettes : appui long pour le nombre',
+    'Raisin : appui long pour choisir le poids'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

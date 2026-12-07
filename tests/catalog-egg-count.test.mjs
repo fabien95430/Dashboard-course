@@ -21,7 +21,10 @@ test('seuls les œufs se choisissent au nombre, en démarrant à une boîte de 6
   const api=quantities(null);
   assert.equal(api.getManualEntryUnit('Œufs'),'piece');
   assert.equal(api.getManualStartGrams('Œufs'),6);
-  for(const name of ['Pains burger','Wraps','Avocat','Citrons','Lait'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+  // v948 : seuls les œufs s'ouvrent d'un tap ; tranches, pains, wraps et galettes passent au nombre par appui long.
+  assert.equal(api.getManualOpensOnTap('Œufs'),true);
+  assert.equal(api.getManualCountLabel('Œufs'),'œufs');
+  for(const name of ['Avocat','Citrons','Lait'])assert.equal(api.getManualEntryUnit(name),'unit',name);
   assert.equal(api.getManualEntryUnit('Carottes'),'g');
 });
 
@@ -83,7 +86,33 @@ test('0 retire le nombre choisi et les boîtes, jamais les œufs des plats ; plu
 });
 
 test('Catalogue : un tap sur + ouvre le sélecteur des œufs, l\'appui long reste réservé au poids',()=>{
-  assert.match(app,/if\(manualEntryUnit\(name\)==='piece'\)\{openProductQuantityEditor\(card,name\);return\}/);
+  assert.match(app,/if\(manualOpensOnTap\(name\)\)\{openProductQuantityEditor\(card,name\);return\}/);
+  assert.match(app,/getManualOpensOnTap\?\.\(name\)/);
   assert.match(app,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
   assert.match(app,/piece:Object\.freeze\(\{step:1,max:99,factor:1,label:'œufs'/);
+});
+
+// v948 : jambon, blanc de poulet, pains, wraps et galettes au nombre, par appui long, avec leur mot.
+test('produits au nombre : appui long, départ au paquet, mot propre au produit',()=>{
+  const api=quantities(null);
+  const expected={'Jambon blanc':[4,'tranches'],'Blanc de poulet':[4,'tranches'],'Pains burger':[4,'pains'],
+    'Pains hot-dog':[4,'pains'],'Wraps':[6,'wraps'],'Galettes de blé':[8,'galettes']};
+  for(const [name,[start,label]] of Object.entries(expected)){
+    assert.equal(api.getManualEntryUnit(name),'piece',name);
+    assert.equal(api.getManualStartGrams(name),start,name);
+    assert.equal(api.getManualCountLabel(name),label,name);
+    assert.equal(api.getManualOpensOnTap(name),false,name);
+  }
+  assert.equal(api.getManualCountLabel('Carottes'),'');
+  assert.equal(quantities(row({measured:8})).getShoppingAmount('Jambon blanc'),'8 pièces');
+  assert.equal(quantities(row({measured:8,needs:{'Croque-monsieur':[2,'piece']},owned:1})).getShoppingAmount('Jambon blanc'),'10 pièces');
+});
+
+test('le badge et le sélecteur affichent le mot du produit au nombre',()=>{
+  const context={window:{COURSES_QUANTITIES:{getManualCountLabel:name=>name==='Jambon blanc'?'tranches':''}},
+    manualEntryUnit:()=>'piece',console};
+  const start=app.indexOf('const MANUAL_GRAMS_LINE='),end=app.indexOf('function manualGramsOf(',start);
+  vm.runInNewContext(app.slice(start,end)+';this.label=manualUnitLabel;',context);
+  assert.equal(context.label('Jambon blanc'),'tranches');
+  assert.equal(context.label('Œufs'),'œufs');
 });

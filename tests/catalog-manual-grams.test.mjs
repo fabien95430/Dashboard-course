@@ -21,7 +21,25 @@ const row=({manual=0,measured=0,measuredItems=measured?1:0,needs={},owned=0})=>(
 test('seuls les produits affichés « Poids » et comptés en grammes ouvrent la saisie en grammes',()=>{
   const api=quantities(null);
   for(const name of ['Carottes','Aubergines','Bœuf','Viande hachée','Comté','Pommes de terre'])assert.equal(api.getManualEntryUnit(name),'g',name);
-  for(const name of ['Raisin','Pommes','Bananes','Basilic','Asperges','Avocat','Lait'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+  // v948 : le raisin (affiché « Poids ») passe en grammes ; les autres fruits à la pièce gardent le compteur.
+  assert.equal(api.getManualEntryUnit('Raisin'),'g');
+  for(const name of ['Pommes','Bananes','Basilic','Asperges','Avocat','Lait'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+});
+
+// v948 : poissons et viandes affichés « Pièce » mais comptés en grammes, liste fermée.
+test('poissons et viandes à la pièce : appui long en grammes, départ au poids unitaire ou à la barquette sourcée',()=>{
+  const api=quantities(null);
+  const starts={'Saumon':125,'Filets de poulet':150,'Escalopes de poulet':120,'Cabillaud':300,'Truite':250,'Thon frais':250,'Côtes de porc':300};
+  for(const [name,grams] of Object.entries(starts)){
+    assert.equal(api.getManualEntryUnit(name),'g',name);
+    assert.equal(api.getManualStartGrams(name),grams,name);
+    assert.equal(api.getManualOpensOnTap(name),false,name);
+  }
+  // Les autres produits « Pièce » gardent le compteur.
+  for(const name of ['Steaks hachés','Saucisses','Merguez','Camembert'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+  assert.equal(api.getManualStartGrams('Raisin'),250);
+  assert.equal(quantities(row({measured:600})).getShoppingAmount('Cabillaud'),'600 g');
+  assert.equal(quantities(row({measured:500})).getShoppingAmount('Raisin'),'500 g');
 });
 
 test('le sélecteur démarre au poids de référence sourcé, jamais à zéro pour un produit au poids',()=>{
@@ -35,7 +53,7 @@ test('le sélecteur démarre au poids de référence sourcé, jamais à zéro po
   assert.equal(api.getManualStartGrams('Crevettes'),200);
   assert.equal(api.getManualStartGrams('Comté'),250);
   // Les produits sans sélecteur n'ont pas de poids de départ.
-  for(const name of ['Raisin','Bananes','Lait'])assert.equal(api.getManualStartGrams(name),0,name);
+  for(const name of ['Bananes','Lait'])assert.equal(api.getManualStartGrams(name),0,name);
   const catalog=read('js/catalog/catalog.js');
   const names=[...new Set([...catalog.matchAll(/"([^"]+)"/g)].map(match=>match[1]))];
   const weighed=names.filter(name=>api.getManualEntryUnit(name)==='g');
@@ -250,11 +268,14 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
 });
 
 // v945 : crème fraîche au volume (ml enregistrés, saisis en cl), même sélecteur que le poids.
-test('crème fraîche : sélecteur en volume, démarre au pot de 20 cl ; les autres crèmes gardent le compteur',()=>{
+test('crèmes : sélecteur en volume, démarre au pot ou à la brique de 20 cl ; les autres liquides gardent le compteur',()=>{
   const api=quantities(null);
-  assert.equal(api.getManualEntryUnit('Crème fraîche'),'ml');
-  assert.equal(api.getManualStartGrams('Crème fraîche'),200);
-  for(const name of ['Crème liquide','Crème épaisse','Lait','Sauce soja'])assert.equal(api.getManualEntryUnit(name),'unit',name);
+  // v948 : crème liquide et crème épaisse rejoignent la crème fraîche.
+  for(const name of ['Crème fraîche','Crème liquide','Crème épaisse']){
+    assert.equal(api.getManualEntryUnit(name),'ml',name);
+    assert.equal(api.getManualStartGrams(name),200,name);
+  }
+  for(const name of ['Lait','Sauce soja'])assert.equal(api.getManualEntryUnit(name),'unit',name);
 });
 
 test('Ma liste : volume de crème fraîche saisi, seul ou cumulé avec un plat arrondi au pot',()=>{
@@ -262,8 +283,9 @@ test('Ma liste : volume de crème fraîche saisi, seul ou cumulé avec un plat a
   assert.equal(quantities(row({measured:1200})).getShoppingAmount('Crème fraîche'),'1,2 L');
   // Besoin du plat arrondi au pot de 20 cl (règle des conditionnements), puis volume saisi ajouté.
   assert.equal(quantities(row({measured:400,needs:{Lasagnes:[100,'ml']},owned:1})).getShoppingAmount('Crème fraîche'),'60 cl');
+  assert.equal(quantities(row({measured:400})).getShoppingAmount('Crème liquide'),'40 cl');
   // Un volume sur un produit sans sélecteur reste à vérifier.
-  assert.equal(quantities(row({measured:400})).getShoppingAmount('Crème liquide'),'Quantité à vérifier');
+  assert.equal(quantities(row({measured:400})).getShoppingAmount('Lait'),'Quantité à vérifier');
 });
 
 test('crème fraîche : note « Quantité manuelle v1 : 400 ml », relue par Ma liste, bornée à 300 cl',async()=>{

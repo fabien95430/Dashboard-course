@@ -935,12 +935,13 @@ function updateProductCardQuantity(card,name,quantity){
     if(weighed){
       // Badge rond sur deux lignes : la valeur puis l'unité (« 1,25 » / « kg », « 350 » / « g »).
       const [amount,unit]=formatManualGrams(name,measured.grams).split(' ');
-      badge.innerHTML='<span class="badge-amount">'+esc(amount)+'</span><span class="badge-unit">'+esc(unit||'g')+'</span>';
+      // Mot long (« tranches », « galettes ») : resserré pour tenir dans le rond de 36 px.
+      badge.innerHTML='<span class="badge-amount">'+esc(amount)+'</span><span class="badge-unit'+((unit||'').length>6?' is-long':'')+'">'+esc(unit||'g')+'</span>';
     }else badge.textContent=active?String(value):'+';
     badge.classList.toggle('is-measured',weighed);
     const noun=manualUnitConfig(name)?.noun;
     badge.setAttribute('aria-label',weighed?'Modifier '+noun+' de '+name+'. '+formatManualGrams(name,measured.grams):
-      manualEntryUnit(name)==='piece'?'Choisir le nombre de '+name+'. Quantité '+value:
+      manualOpensOnTap(name)?'Choisir le nombre de '+name+'. Quantité '+value:
       'Ajouter une unité de '+name+'. Quantité '+value+(noun?'. Appui long pour choisir '+noun:''));
   }
   const media=card.querySelector('.media');
@@ -968,8 +969,9 @@ function productCard(product){
 }
 /* Sélecteur de quantité du Catalogue : un tap sur + ajoute une unité (compteur par défaut, pour tous les produits).
    Seuls les produits dont COURSES_QUANTITIES.getManualEntryUnit renvoie une unité de MANUAL_UNITS ouvrent, par appui long,
-   un sélecteur − / + dans la carte : poids par 50 g (produits au poids), volume par 10 cl (crème fraîche).
-   Œufs (unité 'piece') : un tap ouvre le même sélecteur, au nombre d'œufs, par 1.
+   un sélecteur − / + dans la carte : poids par 50 g (produits au poids), volume par 10 cl (crèmes),
+   nombre par 1 (unité 'piece' : œufs, tranches, pains, wraps, galettes ; mot donné par getManualCountLabel).
+   Œufs seulement (getManualOpensOnTap) : un tap ouvre le même sélecteur, au nombre d'œufs.
    La valeur se tape aussi au clavier (en g ou en cl) et s'enregistre par setManualGrams, dans l'unité de base (g ou ml).
    Départ : quantité déjà saisie, sinon unités ajoutées × référence, sinon référence (getManualStartGrams). */
 const PRODUCT_LONG_PRESS_MS=450;
@@ -995,6 +997,9 @@ function manualUnitConfig(name){
   const unit=manualEntryUnit(name);
   return unit==='unit'?null:MANUAL_UNITS[unit];
 }
+function manualOpensOnTap(name){
+  return manualEntryUnit(name)==='piece'&&Boolean(window.COURSES_QUANTITIES?.getManualOpensOnTap?.(name));
+}
 function manualStartGrams(name){
   const grams=Number(window.COURSES_QUANTITIES?.getManualStartGrams?.(name))||0;
   const max=manualUnitConfig(name)?.max||MANUAL_GRAMS_MAX;
@@ -1006,7 +1011,7 @@ function bindProductQuantityBadge(card,badge,name){
   badge.addEventListener('pointerdown',event=>{
     if(event.button!==undefined&&event.button!==0)return;
     longPressed=false;clearTimeout(timer);timer=null;
-    // Appui long réservé aux produits au poids ou au volume : les autres gardent seulement le tap +1.
+    // Appui long réservé aux produits au poids, au volume ou au nombre : les autres gardent seulement le tap +1.
     if(manualEntryUnit(name)==='unit')return;
     pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;
     timer=setTimeout(()=>{timer=null;longPressed=true;openProductQuantityEditor(card,name)},PRODUCT_LONG_PRESS_MS);
@@ -1020,7 +1025,7 @@ function bindProductQuantityBadge(card,badge,name){
   badge.onclick=event=>{
     if(longPressed){longPressed=false;event.preventDefault();return}
     // Œufs : le tap ouvre toujours le sélecteur du nombre.
-    if(manualEntryUnit(name)==='piece'){openProductQuantityEditor(card,name);return}
+    if(manualOpensOnTap(name)){openProductQuantityEditor(card,name);return}
     // Une quantité déjà saisie se modifie dans le sélecteur plutôt que de mélanger quantité et unités.
     if(manualEntryUnit(name)!=='unit'&&manualGramsState(name).grams>0){openProductQuantityEditor(card,name);return}
     void queueCatalogQuantityChange(name,1);
@@ -1049,14 +1054,14 @@ function openProductQuantityEditor(card,name){
   editor.setAttribute('aria-label',noun.charAt(0).toUpperCase()+noun.slice(1)+' de '+name);
   editor.innerHTML=productEditorSparks()+
     '<span class="product-quantity-name">'+esc(productDisplayName(name))+'</span>'+
-    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
+    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+esc(manualUnitLabel(name))+'</span></label>'+
     '<span class="product-quantity-steps">'+
       '<button type="button" class="product-quantity-step" data-step="-1">−</button>'+
       '<button type="button" class="product-quantity-step is-plus" data-step="1">+</button>'+
     '</span>';
   // Départ : poids saisi, sinon unités déjà ajoutées × poids de référence, sinon poids de référence.
   const start=grams||Math.min(config.max,count&&reference?count*reference:reference);
-  // Œufs encore comptés en boîtes : valider, même à 0, remplace ces boîtes par le nombre choisi.
+  // Produit au nombre encore compté en paquets : valider, même à 0, remplace ces paquets par le nombre choisi.
   const session={card,name,editor,value:start,initial:grams,replaceUnits:manualEntryUnit(name)==='piece'&&!grams&&count>0,baseHeight:Math.round(window.visualViewport?.height||window.innerHeight)};
   const input=editor.querySelector('input');
   const render=()=>{
@@ -1064,8 +1069,8 @@ function openProductQuantityEditor(card,name){
     const shown=Math.round(session.value/config.factor);
     if(document.activeElement!==input||Number(input.value)!==shown)input.value=shown?String(shown):'';
     const [minus,plus]=editor.querySelectorAll('.product-quantity-step');
-    minus.setAttribute('aria-label','Retirer '+config.step/config.factor+' '+config.label+' de '+name);
-    plus.setAttribute('aria-label','Ajouter '+config.step/config.factor+' '+config.label+' de '+name);
+    minus.setAttribute('aria-label','Retirer '+config.step/config.factor+' '+manualUnitLabel(name)+' de '+name);
+    plus.setAttribute('aria-label','Ajouter '+config.step/config.factor+' '+manualUnitLabel(name)+' de '+name);
     minus.disabled=session.value<=0;
   };
   editor.querySelectorAll('.product-quantity-step').forEach(button=>button.onclick=()=>{
@@ -2948,8 +2953,15 @@ const MANUAL_UNITS=Object.freeze({
   g:Object.freeze({step:50,max:MANUAL_GRAMS_MAX,factor:1,label:'g',noun:'le poids',field:'en grammes',error:'Poids non enregistré'}),
   ml:Object.freeze({step:100,max:3000,factor:10,label:'cl',noun:'la quantité',field:'en centilitres',error:'Quantité non enregistrée'}),
   // token : mot écrit dans la note (« 12 pièces ») quand il diffère de la clé de l'unité.
+  // label : mot par défaut ; chaque produit au nombre a le sien (manualUnitLabel).
   piece:Object.freeze({step:1,max:99,factor:1,label:'œufs',noun:'le nombre',field:'en nombre',error:'Nombre non enregistré',token:'pièces'})
 });
+// Mot affiché après la valeur : g, cl, ou le mot du produit au nombre (« œufs », « tranches »…).
+function manualUnitLabel(name){
+  const unit=manualEntryUnit(name);
+  if(unit!=='piece')return MANUAL_UNITS[unit]?.label||'';
+  return window.COURSES_QUANTITIES?.getManualCountLabel?.(name)||MANUAL_UNITS.piece.label;
+}
 function manualGramsOf(description){
   const value=Number(String(description||'').match(MANUAL_GRAMS_LINE)?.[1]);
   return Number.isSafeInteger(value)&&value>0&&value<=MANUAL_GRAMS_MAX?value:0;
@@ -2965,8 +2977,8 @@ function manualGramsState(name){
   return {grams,items};
 }
 function formatManualGrams(name,grams){
-  // Œufs : « 12 œufs » (badge sur deux lignes « 12 » / « œufs »).
-  if(manualEntryUnit(name)==='piece')return grams+' '+MANUAL_UNITS.piece.label;
+  // Produits au nombre : « 12 œufs », « 8 tranches » (badge sur deux lignes « 12 » / « œufs »).
+  if(manualEntryUnit(name)==='piece')return grams+' '+manualUnitLabel(name);
   const format=window.COURSES_QUANTITIES?.formatNeed;
   if(typeof format==='function')return format(name,grams);
   return grams>=1000?String(Math.round(grams/10)/100).replace('.',',')+' kg':grams+' g';
@@ -2990,7 +3002,7 @@ async function setManualGrams(name,grams){
     const keep=value?measured[0]||null:null;
     const drop=[],strip=[];
     measured.filter(entry=>entry!==keep).forEach(entry=>(linked(entry)?strip:drop).push(entry));
-    // Œufs : 0 retire aussi les boîtes du compteur (jamais les œufs des plats).
+    // Produits au nombre : 0 retire aussi les paquets du compteur (jamais les pièces des plats).
     if(value||config===MANUAL_UNITS.piece)items.filter(entry=>concerned(entry)&&!manualGramsOf(entry.description)&&!linked(entry)).forEach(entry=>drop.push(entry));
     return {keep,drop,strip};
   };
