@@ -392,6 +392,11 @@ const WHATS_NEW=Object.freeze({
     'Appui long sur + : crèmes en cl, poissons et viandes en g',
     'Jambon, pains, wraps et galettes : appui long pour le nombre',
     'Raisin : appui long pour choisir le poids'
+  ]),
+  949:Object.freeze([
+    'Catalogue : bouton ticket pour revoir tes courses passées',
+    'Une course regroupe les produits cochés à moins de 2 h',
+    'Les grammes, cl et pièces sont gardés dans l’historique'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

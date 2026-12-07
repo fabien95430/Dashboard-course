@@ -341,6 +341,16 @@ Toute évolution de ce moteur doit conserver les invariants suivants :
 - les débits d’un cycle ne doivent pas contaminer un nouveau cycle d’achat ;
 - mobile-first et safe areas iOS restent inchangés.
 
+## Historique des courses (v949)
+
+Le bouton ticket en haut à droite du **Catalogue** ouvre l’historique des courses, construit à l’affichage à partir des achats du journal (aucun nouveau stockage) :
+
+- une course regroupe les produits cochés chacun à moins de 2 h du précédent (`TRIP_GAP`) et compte au moins deux produits (`TRIP_MIN_PRODUCTS`) ;
+- la course dont le dernier produit date de moins de 2 h est « En cours » (point vert clignotant, sans animation si le téléphone réduit les animations), avec l’heure de début et l’heure de chaque produit ; les courses passées n’affichent que le jour ;
+- toucher une course affiche ses produits dans la même fenêtre ; la flèche retour remplace l’icône.
+
+Chaque achat garde aussi, dans `amount`, la quantité affichée dans **Ma liste** au moment où il est coché (« 450 g », « 40 cl », « 12 œufs »), lue par `js/core/app.js` avant le retrait de l’article et publiée dans `courses:purchase-settled`. Le champ est facultatif : les achats antérieurs et ceux venant d’un appareil pas encore à jour restent valides, affichés « ×N », et la fusion Home Assistant conserve la quantité connue d’un côté ou de l’autre.
+
 ## Fichiers liés
 
 La logique principale se trouve dans :
