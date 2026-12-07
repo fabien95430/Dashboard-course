@@ -10,6 +10,9 @@ const HOUSEHOLD_KEYS=['courses-dish-preferred-servings-v1','courses-dish-serving
 const HISTORY_DAYS=400;
 const DAY=86400000;
 const SAME_TRIP=18*60*60*1000;
+// Historique des courses : un produit coché moins de 2 h après le précédent rejoint la même course.
+const TRIP_GAP=2*60*60*1000;
+const TRIP_MIN_PRODUCTS=2;
 const DISH_WATCH_TTL=90000;
 const LABEL='Acheté récemment';
 const SHARED_ENTITY='todo.courses_demandes';
@@ -118,6 +121,15 @@ function sharedEventId(type,key,event){
   for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619)}
   return type[0]+'-'+Math.max(0,Math.floor(at)).toString(36)+'-'+(hash>>>0).toString(36);
 }
+// Quantité affichée dans Ma liste lors de l'achat (g, cl, pièces…). Absente des anciens achats.
+function cleanAmount(value){
+  const text=String(value||'').replace(/\s+/g,' ').trim();
+  return text&&text.length<=40&&text!=='Quantité à vérifier'?text:'';
+}
+function withAmount(event,amount){
+  const text=cleanAmount(amount);
+  return text?{...event,amount:text}:event;
+}
 function newSharedEventId(){
   const bytes=new Uint8Array(12);
   crypto.getRandomValues(bytes);
@@ -191,7 +203,7 @@ function prune(){
       .map(event=>{
         const at=Number(event.at);
         const firstAt=Math.min(at,Number(event.firstAt)||at);
-        return {id:String(event.id||sharedEventId('purchases',key,event)),at,firstAt,qty:Math.max(1,Number(event.qty)||1),household:Math.max(1,Math.min(12,Math.round(Number(event.household)||readHousehold())))};
+        return withAmount({id:String(event.id||sharedEventId('purchases',key,event)),at,firstAt,qty:Math.max(1,Number(event.qty)||1),household:Math.max(1,Math.min(12,Math.round(Number(event.household)||readHousehold())))},event.amount);
       }).sort((a,b)=>a.at-b.at);
     if(events.length)state.purchases[key]=events;else delete state.purchases[key];
   });
@@ -315,12 +327,12 @@ function ensureModel(){
   const household=readHousehold();
   if(state.household!==household){rebuild(household);writeState()}
 }
-function record(name,qty=1,at=Date.now()){
+function record(name,qty=1,at=Date.now(),amount=''){
   if(!isEnabled())return null;
   const meta=META.get(norm(name));if(!meta)return null;
   const key=norm(meta.name),events=Array.isArray(state.purchases[key])?state.purchases[key]:[];
-  events.push({id:newSharedEventId(),at,firstAt:at,qty:Math.max(1,Number(qty)||1),household:readHousehold()});
-  state.purchases[key]=events;persist();scheduleDish();return true;
+  events.push(withAmount({id:newSharedEventId(),at,firstAt:at,qty:Math.max(1,Number(qty)||1),household:readHousehold()},amount));
+  state.purchases[key]=events;persist();scheduleDish();scheduleTripsRender();return true;
 }
 function recordFeedback(name,at=Date.now()){
   if(!isEnabled())return;
@@ -397,7 +409,7 @@ function consumePurchaseSettled(event){
   const detail=event?.detail||{};
   const name=String(detail.name||'').trim();
   if(!name)return;
-  record(name,Math.max(1,Number(detail.quantity)||1));
+  record(name,Math.max(1,Number(detail.quantity)||1),Date.now(),detail.amount);
 }
 function consumeDishAddSettled(event){
   if(!dishPending)return;
@@ -506,7 +518,7 @@ function sharedCanonicalEvent(type,key,raw){
   const household=Math.max(1,Math.min(12,Math.round(Number(raw.household)||readHousehold())));
   if(type==='purchases'){
     const firstAt=Math.min(at,Number(raw.firstAt)||at);
-    return {id,at,firstAt,qty:Math.max(1,Math.min(1000,Number(raw.qty)||1)),household};
+    return withAmount({id,at,firstAt,qty:Math.max(1,Math.min(1000,Number(raw.qty)||1)),household},raw.amount);
   }
   if(type==='feedback'){
     const days=Number(raw.days);
@@ -538,13 +550,13 @@ function decodeSharedHistory(row){
 }
 function preferredSharedEvent(type,left,right){
   if(type!=='purchases')return left;
-  return {
-    ...left,
+  return withAmount({
+    id:left.id,
     at:Math.max(left.at,right.at),
     firstAt:Math.min(left.firstAt,right.firstAt),
     qty:Math.max(left.qty,right.qty),
     household:left.at>=right.at?left.household:right.household
-  };
+  },left.amount||right.amount);
 }
 function mergeSharedRows(rows){
   const local=sharedSnapshot();
@@ -656,9 +668,182 @@ async function connectShared({newConnection=false}={}){
   finally{if(sharedConnecting===job)sharedConnecting=null}
 }
 
+// Historique des courses (Catalogue, bouton ticket) : les achats du journal partagé, regroupés par passage.
+// Une course = au moins deux produits cochés, chacun à moins de TRIP_GAP du précédent.
+function purchaseTrips(now=Date.now()){
+  const events=[];
+  Object.entries(state.purchases).forEach(([key,rows])=>{
+    const meta=META.get(key);if(!meta||!Array.isArray(rows))return;
+    rows.forEach(event=>{const at=Number(event?.at);if(Number.isFinite(at)&&at>0)events.push({at,meta,qty:Math.max(1,Number(event.qty)||1),amount:cleanAmount(event.amount)})});
+  });
+  events.sort((a,b)=>a.at-b.at);
+  const groups=[];
+  events.forEach(event=>{
+    const last=groups.at(-1);
+    if(last&&event.at-last.at<=TRIP_GAP){last.at=event.at;last.events.push(event)}
+    else groups.push({firstAt:event.at,at:event.at,events:[event]});
+  });
+  return groups.map(group=>{
+    const items=new Map();
+    group.events.forEach(event=>{
+      const item=items.get(event.meta.name)||{name:event.meta.name,sub:event.meta.sub,qty:0,amounts:[],at:event.at};
+      item.qty+=event.qty;if(event.amount)item.amounts.push(event.amount);
+      items.set(event.meta.name,item);
+    });
+    const list=[...items.values()].map(item=>({name:item.name,sub:item.sub,qty:item.qty,amount:item.amounts.join(' + '),at:item.at}));
+    return {firstAt:group.firstAt,lastAt:group.at,live:now-group.at<=TRIP_GAP&&group.at<=now+DAY,items:list};
+  }).filter(trip=>trip.items.length>=TRIP_MIN_PRODUCTS).reverse();
+}
+const TRIP_DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const TRIP_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.2 7.6 4.4 9.7 3.2 11.8 4.4 13.9 3.2 16 4.4 18.5 3.2V20.8L16.4 19.6 14.3 20.8 12.2 19.6 10.1 20.8 8 19.6 5.5 20.8Z"/><path d="M8.6 8.4h4.2M15 8.4h.6M8.6 11.6h4.2M15 11.6h.6"/><path d="M8.6 15.2h7" stroke-width="2.2"/></svg>';
+const tripEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const tripImage=name=>'./www/Items/'+window.COURSES_TEXT.slug(name)+'.webp';
+function tripDay(at){const date=new Date(at);return TRIP_DAYS[date.getDay()]+' '+(date.getDate()===1?'1er':date.getDate())+' '+TRIP_MONTHS[date.getMonth()]}
+function tripTime(at){const date=new Date(at);return date.getHours()+' h '+String(date.getMinutes()).padStart(2,'0')}
+function tripSection(trip,now){
+  if(trip.live)return 'Aujourd’hui';
+  const today=new Date(now);today.setHours(0,0,0,0);
+  if(trip.firstAt>=today.getTime()-6*DAY)return 'Cette semaine';
+  const date=new Date(trip.firstAt),month=TRIP_MONTHS[date.getMonth()];
+  return month[0].toUpperCase()+month.slice(1)+(date.getFullYear()!==today.getFullYear()?' '+date.getFullYear():'');
+}
+let tripsDialog=null,tripsBody=null,tripsBack=null,tripsTitle=null,tripsIntro=null,tripsList=[],tripsOpenIndex=-1,tripsFrame=0;
+function tripsStyles(){
+  if(document.getElementById('courses-purchase-trips-style'))return;
+  const style=document.createElement('style');style.id='courses-purchase-trips-style';
+  style.textContent=`
+    .catalog-view .purchase-trips-button svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .purchase-trips-dialog .purchase-trips-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .purchase-trips-dialog[data-step="detail"] h3{display:flex!important;align-items:center;justify-content:center;min-height:44px!important;margin-bottom:18px!important;padding:0 58px!important}
+    .purchase-trips-dialog[data-step="detail"] .settings-sheet-title{text-align:center;width:100%}
+    .purchase-trips-dialog[data-step="detail"] .dialog-intro{padding-left:0!important;text-align:center;margin-top:8px!important}
+    .purchase-trips-section{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+    .purchase-trip{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
+    .purchase-trip:active{transform:scale(.985)}
+    .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
+    .purchase-trip-thumbs{display:flex;flex:0 0 auto;width:86px}
+    .purchase-trip-thumbs>span{width:38px;height:38px;margin-left:-14px;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
+    .purchase-trip-thumbs>span:first-child{margin-left:0}
+    .purchase-trip-thumbs img,.purchase-trip-item-image img{width:30px;height:30px;object-fit:contain}
+    .purchase-trip-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+    .purchase-trip-copy strong{overflow:hidden;color:#1d3a2a;font-size:16px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+    .purchase-trip-copy small{color:var(--sheet-muted);font-size:var(--fs-note)}
+    .purchase-trip-live{display:inline-flex;align-items:center;gap:6px;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+    .purchase-trip-live i{width:7px;height:7px;border-radius:50%;background:#2f7a4d;animation:purchaseTripBlink 1.3s ease-in-out infinite}
+    @keyframes purchaseTripBlink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(47,122,77,.45)}50%{opacity:.35;box-shadow:0 0 0 6px rgba(47,122,77,0)}}
+    @media (prefers-reduced-motion:reduce){.purchase-trip-live i{animation:none}}
+    .purchase-trip-count{flex:0 0 auto;min-width:30px;height:30px;padding:0 9px;display:grid;place-items:center;border-radius:15px;background:#eef2ec;color:#2b4a37;font-size:var(--fs-text);font-weight:700}
+    .purchase-trip-chevron{flex:0 0 auto;width:16px;height:16px;color:#a3aaa5;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .purchase-trips-summary{display:flex;gap:8px;margin:4px 0}
+    .purchase-trips-summary>div{flex:1;padding:10px 12px;border:1px solid rgba(20,45,31,.07);border-radius:16px;background:rgba(255,255,255,.75)}
+    .purchase-trips-summary b{display:block;color:#1d3a2a;font-size:20px}
+    .purchase-trips-summary small{color:var(--sheet-muted);font-size:var(--fs-note)}
+    .purchase-trip-item{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid rgba(20,45,31,.07)}
+    .purchase-trip-item:last-child{border-bottom:0}
+    .purchase-trip-item-image{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:#fbfaf6}
+    .purchase-trip-item-image img{width:36px;height:36px}
+    .purchase-trip-qty{flex:0 0 auto;padding:4px 10px;border-radius:12px;background:#eef2ec;color:#2b4a37;font-size:var(--fs-text);font-weight:700;white-space:nowrap}
+    .purchase-trip-time{flex:0 0 auto;min-width:44px;color:#8c948f;font-size:var(--fs-note);text-align:right}
+    .purchase-trips-empty{margin:26px 4px;color:var(--sheet-muted);font-size:var(--fs-text);text-align:center}
+    .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}`;
+  document.head.appendChild(style);
+}
+function tripThumbs(trip){
+  const shown=trip.items.slice(0,2).map(item=>'<span><img src="'+tripEsc(tripImage(item.name))+'" alt="" loading="lazy" decoding="async"></span>').join('');
+  const rest=trip.items.length-2;
+  return '<span class="purchase-trip-thumbs" aria-hidden="true">'+shown+(rest>0?'<span>+'+rest+'</span>':'')+'</span>';
+}
+function renderTripsList(){
+  const now=Date.now();
+  tripsList=purchaseTrips(now);tripsOpenIndex=-1;
+  tripsDialog.dataset.step='list';
+  tripsDialog.querySelector('h3').classList.remove('has-back');tripsBack.hidden=true;
+  tripsTitle.textContent='Historique';
+  tripsIntro.textContent='Vos courses validées, regroupées par passage.';tripsIntro.hidden=false;
+  if(!tripsList.length){
+    tripsBody.innerHTML='<p class="purchase-trips-empty">'+(isEnabled()?'Aucune course pour l’instant.':'L’historique des achats est désactivé dans Réglages.')+'</p>';
+    return;
+  }
+  let section='',html='';
+  tripsList.forEach((trip,index)=>{
+    const next=tripSection(trip,now);
+    if(next!==section){section=next;html+='<h4 class="purchase-trips-section">'+tripEsc(section)+'</h4>'}
+    html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'">'+tripThumbs(trip)+
+      '<span class="purchase-trip-copy">'+(trip.live?'<span class="purchase-trip-live"><i aria-hidden="true"></i>En cours</span><strong>Course en cours</strong><small>depuis '+tripEsc(tripTime(trip.firstAt))+'</small>':'<strong>'+tripEsc(tripDay(trip.firstAt))+'</strong>')+'</span>'+
+      '<span class="purchase-trip-count" aria-label="'+trip.items.length+' produits">'+trip.items.length+'</span><svg class="purchase-trip-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
+  });
+  html+='<p class="purchase-trips-note">Une course regroupe les produits cochés à moins de 2 h d’intervalle.</p>';
+  tripsBody.innerHTML=html;
+}
+function renderTripDetail(index){
+  const trip=tripsList[index];if(!trip){renderTripsList();return}
+  tripsOpenIndex=index;
+  tripsDialog.dataset.step='detail';
+  tripsDialog.querySelector('h3').classList.add('has-back');tripsBack.hidden=false;
+  tripsTitle.textContent=trip.live?'Course en cours':tripDay(trip.firstAt);
+  if(trip.live){tripsIntro.innerHTML='<span class="purchase-trip-live"><i aria-hidden="true"></i>En cours</span> · depuis '+tripEsc(tripTime(trip.firstAt));tripsIntro.hidden=false}
+  else{tripsIntro.textContent='';tripsIntro.hidden=true}
+  const aisles=new Set(trip.items.map(item=>item.sub)).size;
+  tripsBody.innerHTML='<div class="purchase-trips-summary"><div><b>'+trip.items.length+'</b><small>produits</small></div><div><b>'+aisles+'</b><small>rayon'+(aisles>1?'s':'')+'</small></div></div>'+
+    '<h4 class="purchase-trips-section">Produits</h4>'+
+    trip.items.map(item=>'<div class="purchase-trip-item"><span class="purchase-trip-item-image" aria-hidden="true"><img src="'+tripEsc(tripImage(item.name))+'" alt="" loading="lazy" decoding="async"></span>'+
+      '<span class="purchase-trip-copy"><strong>'+tripEsc(item.name)+'</strong><small>'+tripEsc(item.sub)+'</small></span>'+
+      '<span class="purchase-trip-qty">'+tripEsc(item.amount||'×'+item.qty)+'</span>'+(trip.live?'<span class="purchase-trip-time">'+tripEsc(tripTime(item.at))+'</span>':'')+'</div>').join('');
+  tripsDialog.scrollTop=0;
+}
+function renderTrips(){
+  if(!tripsDialog?.open)return;
+  if(tripsOpenIndex>=0){
+    const current=tripsList[tripsOpenIndex];
+    tripsList=purchaseTrips();
+    const index=current?tripsList.findIndex(trip=>trip.firstAt===current.firstAt):-1;
+    if(index>=0){renderTripDetail(index);return}
+  }
+  renderTripsList();
+}
+function scheduleTripsRender(){
+  if(tripsFrame||!tripsDialog?.open)return;
+  tripsFrame=requestAnimationFrame(()=>{tripsFrame=0;renderTrips()});
+}
+function openTrips(){
+  if(!tripsDialog)return;
+  renderTripsList();
+  if(!tripsDialog.open)tripsDialog.showModal();
+  tripsDialog.scrollTop=0;
+}
+function installTrips(){
+  const actions=document.querySelector('#catalogView .page-header-actions');
+  if(!actions||document.getElementById('purchaseTripsButton'))return;
+  tripsStyles();
+  const button=document.createElement('button');
+  button.id='purchaseTripsButton';button.type='button';button.className='icon-btn purchase-trips-button';
+  button.setAttribute('aria-label','Historique des courses');button.innerHTML=TRIP_ICON;
+  actions.appendChild(button);
+  tripsDialog=document.createElement('dialog');
+  tripsDialog.id='purchaseTripsDialog';tripsDialog.className='dialog purchase-trips-dialog settings-sheet';tripsDialog.tabIndex=-1;
+  tripsDialog.innerHTML='<h3><button class="settings-sheet-back" type="button" aria-label="Retour à l’historique" hidden><svg aria-hidden="true"><use href="#i-chevron"></use></svg></button><span class="settings-sheet-icon purchase-trips-icon" aria-hidden="true">'+TRIP_ICON+'</span><span class="settings-sheet-title">Historique</span></h3>'+
+    '<p class="dialog-intro"></p><div class="purchase-trips-body"></div>';
+  document.body.appendChild(tripsDialog);
+  tripsBody=tripsDialog.querySelector('.purchase-trips-body');tripsBack=tripsDialog.querySelector('.settings-sheet-back');
+  tripsTitle=tripsDialog.querySelector('.settings-sheet-title');tripsIntro=tripsDialog.querySelector('.dialog-intro');
+  button.addEventListener('click',openTrips);
+  tripsBack.addEventListener('click',renderTripsList);
+  tripsDialog.addEventListener('click',event=>{
+    if(event.target===tripsDialog){tripsDialog.close();return}
+    const row=event.target.closest?.('[data-trip]');
+    if(row)renderTripDetail(Number(row.dataset.trip));
+  });
+  tripsDialog.addEventListener('cancel',event=>{
+    if(tripsOpenIndex<0)return;
+    event.preventDefault();renderTripsList();
+  });
+  document.addEventListener('courses:purchase-history-changed',scheduleTripsRender);
+}
+
 function init(){
   try{const p=navigator.storage?.persist?.();if(p&&typeof p.catch==='function')p.catch(()=>{})}catch(_){}
-  prune();rebuild();writeState();styles();installPreferenceToggle();bindHistoryEvents();bindDishEvents();bindHousehold();
+  prune();rebuild();writeState();styles();installPreferenceToggle();installTrips();bindHistoryEvents();bindDishEvents();bindHousehold();
   window.COURSES_PURCHASE_INTELLIGENCE=Object.freeze({
     retentionDays:HISTORY_DAYS,
     profileFor:name=>profile(name),
@@ -666,6 +851,7 @@ function init(){
     isRecent:(name,qty=1)=>Boolean(recent(name,Date.now(),qty)),
     explain:(name,qty=1)=>recent(name,Date.now(),qty)||stockEstimate(name)||profile(name),
     summary:(limit=3)=>historySummary(limit),
+    trips:(now=Date.now())=>purchaseTrips(now),
     connectShared,
     isEnabled,setEnabled
   });

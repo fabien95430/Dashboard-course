@@ -843,13 +843,22 @@ function status(kind,title,detail=''){
   document.dispatchEvent(new CustomEvent('courses:status-changed',{detail:{kind,title,detail}}));
 }
 function toast(message){window.CoursesHaptics?.forMessage(message);const el=$('#toast');el.textContent=message;el.classList.add('is-visible');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('is-visible'),1700)}
-function publishPurchaseSettled(name,quantity,queued=false){
+// Quantité affichée dans Ma liste au moment de l'achat (« 1,25 kg », « 40 cl », « 12 œufs »),
+// lue avant le retrait de l'article : l'historique des courses la conserve telle quelle.
+function purchaseAmountLabel(name){
+  try{
+    const text=String(window.COURSES_QUANTITIES?.getShoppingAmount?.(name)||'').trim();
+    return text&&text!=='Quantité à vérifier'?text:'';
+  }catch(_){return ''}
+}
+function publishPurchaseSettled(name,quantity,queued=false,amount=''){
   const item=String(name||'').trim();
   if(!item)return;
   document.dispatchEvent(new CustomEvent('courses:purchase-settled',{detail:{
     name:item,
     quantity:Math.max(1,Number(quantity)||1),
-    queued:Boolean(queued)
+    queued:Boolean(queued),
+    amount:String(amount||'')
   }}));
 }
 function clearDialogFeedback(target){
@@ -3546,6 +3555,7 @@ async function removeGroup(name,row=null,intent='purchase'){
   }
 
   state.pendingRemoval.add(key);
+  const purchaseAmount=isPurchase?purchaseAmountLabel(item):'';
   const keepOtherItems=entry=>!isPendingItem(entry)||norm(itemSummary(entry))!==key;
   const previousItems=state.items;
   state.items=state.items.filter(keepOtherItems);
@@ -3558,7 +3568,7 @@ async function removeGroup(name,row=null,intent='purchase'){
       const items=(loadJson(DEMO_KEY,[])||[]).filter(keepOtherItems);
       saveLocalItems(items);
       state.items=items;
-      if(isPurchase)publishPurchaseSettled(item,group.count,false);
+      if(isPurchase)publishPurchaseSettled(item,group.count,false,purchaseAmount);
       toast(successMessage);
       return;
     }
@@ -3569,20 +3579,20 @@ async function removeGroup(name,row=null,intent='purchase'){
     if(!socketReady()){
       await queueOfflineCompletion(item,uids);
       queuedOffline=true;
-      if(isPurchase)publishPurchaseSettled(item,group.count,true);
+      if(isPurchase)publishPurchaseSettled(item,group.count,true,purchaseAmount);
       toast(successMessage);
       return;
     }
     if(hasQueuedAdds)await queueOfflineCompletion(item,[]);
     try{
       if(uids.length)await Promise.all(uids.map(completeTodoItem));
-      if(isPurchase)publishPurchaseSettled(item,group.count,false);
+      if(isPurchase)publishPurchaseSettled(item,group.count,false,purchaseAmount);
       toast(successMessage);
     }catch(error){
       if(!isTransientHaError(error))throw error;
       await queueOfflineCompletion(item,uids);
       queuedOffline=true;
-      if(isPurchase)publishPurchaseSettled(item,group.count,true);
+      if(isPurchase)publishPurchaseSettled(item,group.count,true,purchaseAmount);
       toast(successMessage);
     }
   }catch(error){

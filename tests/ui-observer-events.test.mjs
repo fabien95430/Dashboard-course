@@ -51,12 +51,14 @@ test('l historique des achats consomme les événements métier sans observer le
 
 test('Ma liste publie l achat accepté avec sa quantité et l état hors ligne',()=>{
   const app=read('js/core/app.js');
-  assert.match(app,/function publishPurchaseSettled\(name,quantity,queued=false\)/);
+  // v949 : l'achat publie aussi la quantité affichée dans Ma liste (g, cl, pièces) pour l'historique des courses.
+  assert.match(app,/function publishPurchaseSettled\(name,quantity,queued=false,amount=''\)/);
   assert.match(app,/new CustomEvent\('courses:purchase-settled',\{detail:\{/);
   assert.match(app,/quantity:Math\.max\(1,Number\(quantity\)\|\|1\)/);
   assert.match(app,/queued:Boolean\(queued\)/);
-  assert.match(app,/publishPurchaseSettled\(item,group\.count,false\)/);
-  assert.match(app,/publishPurchaseSettled\(item,group\.count,true\)/);
+  assert.match(app,/amount:String\(amount\|\|''\)/);
+  assert.match(app,/publishPurchaseSettled\(item,group\.count,false,purchaseAmount\)/);
+  assert.match(app,/publishPurchaseSettled\(item,group\.count,true,purchaseAmount\)/);
 });
 
 test('P1 termine le découplage des états globaux et demandes manquantes',()=>{
