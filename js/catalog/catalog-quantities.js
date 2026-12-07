@@ -366,6 +366,9 @@ const MANUAL_UNIT_GRAMS=Object.freeze({
 const MANUAL_FORMAT_GRAMS=Object.freeze({
   'Viande hachée':500,'Poulet':1300,'Bœuf':340,'Veau':260,'Dinde':240,'Porc':200,'Agneau':185,
   'Crevettes':200,'Moules':1000,
+  // Poissons et viandes vendus à la pièce, choisis au poids (v948) : barquette courante.
+  // Saumon, filets et escalopes de poulet partent de leur poids unitaire (MANUAL_UNIT_GRAMS).
+  'Cabillaud':300,'Truite':250,'Thon frais':250,'Côtes de porc':300,
   'Brie':200,'Comté':250,'Emmental':250,'Gouda':300,'Roquefort':100,
   'Cerises':500,'Haricots verts':500,'Petits pois':1000,'Gingembre':150,'Noix':125,'Noisettes':125
 });
@@ -400,7 +403,9 @@ const RECIPE_UNITS=Object.freeze({
   'Crème fraîche':'ml','Crème liquide':'ml','Crème épaisse':'ml','Sauce soja':'ml','Sauce César':'ml','Lait de coco':'ml','Lait':'ml','Lait entier':'ml','Vin blanc':'ml',
   'Œufs':'piece','Steaks hachés':'piece','Saucisses':'piece','Merguez':'piece','Jambon blanc':'piece',
   'Blanc de poulet':'piece','Pains burger':'piece','Pains hot-dog':'piece','Wraps':'piece','Pâte brisée':'piece','Gélatine':'piece','Piments':'piece',
-  'Galettes de blé':'piece','Salade verte':'piece','Avocat':'piece','Concombres':'piece','Citrons':'piece','Ail':'piece','Vanille':'piece'
+  'Galettes de blé':'piece','Salade verte':'piece','Avocat':'piece','Concombres':'piece','Citrons':'piece','Ail':'piece','Vanille':'piece',
+  // Raisin : affiché « Poids », choisi en grammes (grappe de 250 g) malgré sa sous-catégorie de fruits à la pièce.
+  'Raisin':'g'
 });
 
 const DISH_NEEDS_FOR_TWO=Object.freeze({
@@ -754,13 +759,30 @@ function migrateLegacyQuantities(){
 // Produits au poids : le sélecteur du Catalogue accepte un poids libre en grammes.
 // Produits au volume (liste fermée, validée produit par produit) : un volume libre en ml, saisi en cl.
 // Les autres produits gardent le compteur d'unités.
-const MANUAL_VOLUME_PRODUCTS=new Set(['Crème fraîche']);
-// Produits choisis au nombre (liste fermée) : un tap sur + ouvre le sélecteur, nombre libre de pièces.
-const MANUAL_COUNT_PRODUCTS=new Set(['Œufs']);
+const MANUAL_VOLUME_PRODUCTS=new Set(['Crème fraîche','Crème liquide','Crème épaisse']);
+// Poissons et viandes affichés « Pièce » mais comptés en grammes dans les plats (liste fermée, v948) :
+// appui long, poids libre comme les produits « Poids ».
+const MANUAL_WEIGHT_PRODUCTS=new Set(['Saumon','Cabillaud','Truite','Thon frais','Filets de poulet','Escalopes de poulet','Côtes de porc']);
+// Produits choisis au nombre (liste fermée) : nombre libre de pièces, avec le mot affiché dans le sélecteur et le badge.
+// Seuls les œufs s'ouvrent d'un tap sur + ; les autres par appui long, le tap ajoutant toujours un paquet.
+const MANUAL_COUNT_PRODUCTS=new Map([
+  ['Œufs','œufs'],['Jambon blanc','tranches'],['Blanc de poulet','tranches'],
+  ['Pains burger','pains'],['Pains hot-dog','pains'],['Wraps','wraps'],['Galettes de blé','galettes']
+]);
+const MANUAL_TAP_PRODUCTS=new Set(['Œufs']);
 function manualEntryUnit(name){
   if(MANUAL_VOLUME_PRODUCTS.has(name)&&recipeUnitFor(name)==='ml')return 'ml';
   if(MANUAL_COUNT_PRODUCTS.has(name)&&recipeUnitFor(name)==='piece')return 'piece';
+  if(MANUAL_WEIGHT_PRODUCTS.has(name)&&recipeUnitFor(name)==='g')return 'g';
   return purchaseLabel(name)==='Poids'&&recipeUnitFor(name)==='g'?'g':'unit';
+}
+// Mot du nombre choisi (« œufs », « tranches »…) ; vide hors produits au nombre.
+function manualCountLabel(name){
+  return manualEntryUnit(name)==='piece'?MANUAL_COUNT_PRODUCTS.get(name)||'':'';
+}
+// Le tap sur + ouvre le sélecteur au lieu d'ajouter une unité (œufs seulement).
+function manualOpensOnTap(name){
+  return MANUAL_TAP_PRODUCTS.has(name)&&manualEntryUnit(name)==='piece';
 }
 // Départ du sélecteur : poids d'une unité documentée, sinon format de référence en grammes,
 // sinon format moyen sourcé ; 0 (champ vide) si aucune valeur n'est documentée.
@@ -1121,6 +1143,8 @@ window.COURSES_QUANTITIES=Object.freeze({
   getCatalogDisplayLabel:catalogDisplayLabel,
   getManualEntryUnit:manualEntryUnit,
   getManualStartGrams:manualStartGrams,
+  getManualCountLabel:manualCountLabel,
+  getManualOpensOnTap:manualOpensOnTap,
   forgetDish,
   addSelected:addSelectedQuantities,
   setServings,
