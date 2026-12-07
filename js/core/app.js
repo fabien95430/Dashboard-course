@@ -1049,7 +1049,7 @@ function openProductQuantityEditor(card,name){
   editor.setAttribute('aria-label',noun.charAt(0).toUpperCase()+noun.slice(1)+' de '+name);
   editor.innerHTML=productEditorSparks()+
     '<span class="product-quantity-name">'+esc(productDisplayName(name))+'</span>'+
-    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="number" inputmode="numeric" min="0" max="'+config.max/config.factor+'" step="1" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
+    '<label class="product-quantity-value is-grams'+(manualEntryUnit(name)==='piece'?' is-count':'')+'"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="0" enterkeyhint="done" aria-label="'+esc(noun.charAt(0).toUpperCase()+noun.slice(1))+' de '+esc(name)+' '+config.field+'"><span aria-hidden="true">'+config.label+'</span></label>'+
     '<span class="product-quantity-steps">'+
       '<button type="button" class="product-quantity-step" data-step="-1">−</button>'+
       '<button type="button" class="product-quantity-step is-plus" data-step="1">+</button>'+
@@ -1077,8 +1077,11 @@ function openProductQuantityEditor(card,name){
     window.CoursesHaptics?.play('tick');
     render();
   });
-  input.addEventListener('input',()=>{
-    const digits=String(input.value||'').replace(/[^0-9]/g,'').slice(0,5);
+  input.addEventListener('input',event=>{
+    // Premier chiffre tapé après le toucher : il remplace la valeur de départ (sans la surligner).
+    const typed=session.fresh&&event.inputType==='insertText'&&/^[0-9]+$/.test(event.data||'')?event.data:'';
+    session.fresh=false;
+    const digits=(typed||String(input.value||'')).replace(/[^0-9]/g,'').slice(0,5);
     session.value=Math.min(config.max,(Number(digits)||0)*config.factor);
     render();
   });
@@ -1090,9 +1093,12 @@ function openProductQuantityEditor(card,name){
     event.preventDefault();
     input.focus({preventScroll:true});
   },{passive:false});
-  // Le texte est sélectionné au toucher : la première touche remplace le poids de départ.
+  // Champ texte à pavé numérique (comme l'écran de connexion) : iOS ouvre le clavier dès le premier toucher,
+  // ce qu'il ne faisait pas pour un champ « nombre » activé par le code. Aucun surlignage : le curseur se
+  // place à la fin et le premier chiffre tapé remplace le poids de départ.
   input.addEventListener('focus',()=>{
-    requestAnimationFrame(()=>{try{input.select()}catch{}});
+    session.fresh=true;
+    requestAnimationFrame(()=>{try{const end=input.value.length;input.setSelectionRange(end,end)}catch{}});
     holdProductPageDuringKeyboard(session);
     keepProductEditorAboveKeyboard();
   });

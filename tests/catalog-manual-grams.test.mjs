@@ -206,6 +206,10 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:false\}\);/);
   // Un seul toucher : aucune sélection iOS laissée par l'appui long.
   assert.match(app,/window\.getSelection\?\.\(\)\?\.removeAllRanges\(\)/);
+  // Un seul toucher, sans surlignage : champ texte à pavé numérique, curseur en fin, 1er chiffre remplace.
+  assert.match(app,/<input type="text" inputmode="numeric" pattern="\[0-9\]\*"/);
+  assert.doesNotMatch(app,/input\.select\(\)/);
+  assert.match(app,/const typed=session\.fresh&&event\.inputType==='insertText'/);
   assert.match(app,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
   // Ouverture fluide : la page est maintenue à l'origine image par image pendant l'animation du clavier.
   assert.match(app,/function holdProductPageDuringKeyboard\(session\)/);
