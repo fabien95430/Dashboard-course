@@ -201,7 +201,7 @@ test('la liste de l’Historique n’affiche plus de pastille de nombre à droit
   assert.match(list,/'<span class="purchase-trip-copy">'/);
 });
 
-test('vignettes légèrement superposées, date entière, icône ticket agrandie, aucun contour à l’ouverture',()=>{
+test('vignettes légèrement superposées, date entière, bouton ticket agrandi, aucun contour à l’ouverture',()=>{
   // Ronds de 36 px superposés de 3 px : le produit reste visible et « Dimanche 27 septembre » tient dès 375 px.
   assert.match(source,/\.purchase-trip\{position:relative;display:flex;align-items:center;gap:10px;/);
   assert.match(source,/\.purchase-trip-thumbs\{display:flex;flex:0 0 auto;width:102px\}/);
@@ -209,8 +209,9 @@ test('vignettes légèrement superposées, date entière, icône ticket agrandie
   // La date est centrée entre la dernière vignette et la flèche (lignes du détail non concernées).
   assert.match(source,/\.purchase-trip>\.purchase-trip-copy\{align-items:center;text-align:center\}/);
   assert.match(source,/\.purchase-trip-thumbs img\{width:28px;height:28px;object-fit:contain\}/);
-  assert.match(source,/\.purchase-trips-dialog \.settings-sheet-icon\.purchase-trips-icon svg\{width:30px;height:30px\}/);
-  assert.match(source,/\.catalog-view \.page-header-actions \.purchase-trips-button svg\{width:22px!important;height:22px!important\}/);
+  // Seul le bouton ticket du Catalogue est agrandi ; l'icône de la fenêtre garde la taille des autres fenêtres.
+  assert.match(source,/\.catalog-view \.page-header-actions \.purchase-trips-button svg\{width:24px!important;height:24px!important\}/);
+  assert.doesNotMatch(source,/\.purchase-trips-icon svg\{width:/);
   const open=slice('function openTrips(){','function installTrips(){');
   assert.ok(open.indexOf('tripsDialog.focus({preventScroll:true});')>open.indexOf('showModal()'),'le focus quitte la première course après l’ouverture');
   assert.match(source,/\.purchase-trips-dialog:focus\{outline:none\}/);

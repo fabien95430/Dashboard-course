@@ -768,8 +768,7 @@ function tripsStyles(){
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
   style.textContent=`
     .purchase-trips-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-    .catalog-view .page-header-actions .purchase-trips-button svg{width:22px!important;height:22px!important}
-    .purchase-trips-dialog .settings-sheet-icon.purchase-trips-icon svg{width:30px;height:30px}
+    .catalog-view .page-header-actions .purchase-trips-button svg{width:24px!important;height:24px!important}
     .purchase-trips-dialog:focus{outline:none}
     .catalog-view .purchase-trips-button svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog .purchase-trips-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
