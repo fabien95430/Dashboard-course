@@ -28,7 +28,7 @@ function installProductItemImages(){
 function installPurchaseIntelligence(){
   if(document.querySelector('script[data-purchase-intelligence]'))return;
   const script=document.createElement('script');
-  script.src='./js/catalog/purchase-intelligence.js?v=959';
+  script.src='./js/catalog/purchase-intelligence.js?v=960';
   script.defer=true;
   script.dataset.purchaseIntelligence='1';
   document.head.appendChild(script);
