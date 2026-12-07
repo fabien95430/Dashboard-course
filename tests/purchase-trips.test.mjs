@@ -227,7 +227,7 @@ test('vignettes légèrement superposées, date entière, bouton de l’Historiq
   assert.match(source,/\.purchase-trip>\.purchase-trip-copy\{align-items:center;text-align:center\}/);
   assert.match(source,/\.purchase-trip-thumbs img\{width:28px;height:28px;object-fit:contain\}/);
   // Seul le bouton de l'Historique du Catalogue est agrandi ; l'icône de la fenêtre garde la taille des autres fenêtres.
-  assert.match(source,/\.catalog-view \.page-header-actions \.purchase-trips-button svg\{width:25px!important;height:25px!important\}/);
+  assert.match(source,/\.catalog-view \.page-header-actions \.purchase-trips-button svg\{width:30px!important;height:30px!important\}/);
   assert.match(source,/const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11\.6 20\.6H7\.6a2 2 0 0 1-2-1\.8L4\.8 10\.6/,'icône sac de courses et horloge');
   assert.doesNotMatch(source,/\.purchase-trips-icon svg\{width:/);
   const open=slice('function openTrips(){','function installTrips(){');

@@ -3080,8 +3080,8 @@ body{
 
 /* v489 — Ma liste : boutons d'en-tête en pastilles voilées */
 .list-view .page-header-actions,.catalog-view .page-header-actions,.settings-view .page-header-actions{gap:8px!important}
-.list-view .page-header-actions .icon-btn,.catalog-view .page-header-actions .icon-btn,.settings-view .page-header-actions .icon-btn{width:38px!important;height:38px!important;padding:0!important;border:0!important;background:rgba(7,62,44,.055)!important;box-shadow:none!important;color:#073e2c!important;transition:background-color .16s ease,transform .16s ease}
-.list-view .page-header-actions .icon-btn svg,.catalog-view .page-header-actions .icon-btn svg,.settings-view .page-header-actions .icon-btn svg{width:17px!important;height:17px!important;stroke-width:1.7!important}
+.list-view .page-header-actions .icon-btn,.catalog-view .page-header-actions .icon-btn,.settings-view .page-header-actions .icon-btn{width:46px!important;height:46px!important;padding:0!important;border:0!important;background:rgba(7,62,44,.055)!important;box-shadow:none!important;color:#073e2c!important;transition:background-color .16s ease,transform .16s ease}
+.list-view .page-header-actions .icon-btn svg,.catalog-view .page-header-actions .icon-btn svg,.settings-view .page-header-actions .icon-btn svg{width:22px!important;height:22px!important;stroke-width:1.7!important}
 .list-view .page-header-actions .icon-btn:active,.list-view .page-header-actions .icon-btn[aria-expanded="true"],.catalog-view .page-header-actions .icon-btn:active,.settings-view .page-header-actions .icon-btn:active{background:rgba(7,62,44,.11)!important}
 .list-view .page-header-actions .icon-btn:active,.catalog-view .page-header-actions .icon-btn:active,.settings-view .page-header-actions .icon-btn:active{transform:scale(.94)}
 
