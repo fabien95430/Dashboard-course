@@ -808,7 +808,6 @@ function tripsStyles(){
     .purchase-trips-empty{margin:26px 4px;color:var(--sheet-muted);font-size:var(--fs-text);text-align:center}
     .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}
     .purchase-trips-body{position:relative}
-    .purchase-trips-dialog.is-dragging{overflow-y:hidden!important}
     .purchase-trip.is-drag-source{opacity:.35}
     .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 10px 22px rgba(43,61,50,.16);will-change:transform}
     .purchase-trip-drag{background:#fcfbf8}
@@ -833,8 +832,9 @@ function tripsStyles(){
     .purchase-trips-undo-pill button{min-height:32px;padding:0 10px;border:0;background:none;color:#2f7a4d;font-size:12px;font-weight:700}`;
   document.head.appendChild(style);
 }
+// Vignettes de la liste décodées tout de suite : la copie soulevée à l'appui long s'affiche sans clignoter.
 function tripThumbs(trip){
-  const shown=trip.items.slice(0,2).map(item=>'<span><img src="'+tripEsc(tripImage(item.name))+'" alt="" loading="lazy" decoding="async"></span>').join('');
+  const shown=trip.items.slice(0,2).map(item=>'<span><img src="'+tripEsc(tripImage(item.name))+'" alt="" decoding="sync"></span>').join('');
   const rest=trip.items.length-2;
   return '<span class="purchase-trip-thumbs" aria-hidden="true">'+shown+(rest>0?'<span>+'+rest+'</span>':'')+'</span>';
 }
@@ -915,14 +915,11 @@ function startTripDrag(){
   hideTripsUndo();
   const bodyRect=tripsBody.getBoundingClientRect(),rect=drag.card.getBoundingClientRect();
   const ghost=drag.card.cloneNode(true);
-  // Vignettes déjà chargées : affichées dans la même image que la course soulevée, sans clignotement.
-  ghost.querySelectorAll('img').forEach(img=>{img.loading='eager';img.decoding='sync'});
   ghost.classList.add('purchase-trip-drag');ghost.removeAttribute('data-trip');ghost.removeAttribute('data-trip-key');
   ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
   ghost.style.top=(rect.top-bodyRect.top)+'px';ghost.style.left=(rect.left-bodyRect.left)+'px';ghost.style.width=rect.width+'px';
   tripsBody.appendChild(ghost);
   drag.card.classList.add('is-drag-source');
-  const scrollTop=tripsDialog.scrollTop;tripsDialog.classList.add('is-dragging');tripsDialog.scrollTop=scrollTop;
   Object.assign(drag,{active:true,ghost,scroll:tripsDialog.scrollTop,maxScroll:Math.max(0,tripsDialog.scrollHeight-tripsDialog.clientHeight)});
   try{drag.card.setPointerCapture?.(drag.pointerId)}catch(_){}
   window.CoursesHaptics?.vibrate(10);
@@ -998,7 +995,6 @@ function endTripDrag(){
   if(drag.timer)clearTimeout(drag.timer);
   if(drag.frame)cancelAnimationFrame(drag.frame);
   drag.ghost?.remove();drag.card.classList.remove('is-drag-source');drag.target?.classList.remove('is-merge-target');
-  if(drag.active){const scrollTop=tripsDialog.scrollTop;tripsDialog.classList.remove('is-dragging');tripsDialog.scrollTop=scrollTop}
   if(tripsDeferred){tripsDeferred=false;scheduleTripsRender()}
 }
 function tripSparkles(card){

@@ -183,7 +183,7 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   // L'étiquette « Lâcher pour fusionner » passe au-dessus du trait (z-index 5).
   assert.match(source,/\.purchase-trip\.is-merge-target::before\{content:'Lâcher pour fusionner';position:absolute;z-index:5;/);
   // Appui long : la course soulevée garde ses vignettes sans clignoter.
-  assert.match(source,/ghost\.querySelectorAll\('img'\)\.forEach\(img=>\{img\.loading='eager';img\.decoding='sync'\}\);/);
+  assert.match(slice('function tripThumbs(trip){','function renderTripsList(){'),/alt="" decoding="sync"><\/span>/);
   const merged=source.match(/\.purchase-trip\.is-merged\{[^}]*\}/)[0];
   assert.doesNotMatch(merged,/shadow|outline|border/,'aucun halo autour de la course fusionnée');
   assert.doesNotMatch(source.match(/@keyframes purchaseTripMerged\{.*?\}\}/)[0],/shadow/);
@@ -198,7 +198,8 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   // Au doigt, iOS peut envoyer pointercancel en bas d'une liste qui défile : la fin du glissement vient de touchend.
   assert.match(source,/if\(drag\.touch\)return;\n  finishTripDrag\(event\.type==='pointerup'\);/);
   assert.match(source,/addEventListener\('touchend',tripTouchEnd\)/);
-  assert.match(source,/\.purchase-trips-dialog\.is-dragging\{overflow-y:hidden!important\}/);
+  // Aucun changement de défilement de la fenêtre à l'appui long : sur iOS, il faisait reclignoter toutes les vignettes.
+  assert.doesNotMatch(source,/is-dragging/);
   assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip\.is-merged,\.purchase-trip-merged\{animation:none\}\.purchase-trip-spark\{display:none\}\}/);
 });
 
