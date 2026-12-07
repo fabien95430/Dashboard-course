@@ -4402,12 +4402,19 @@ function setUnlockGate(locked){
     if(!locked)unlockGateLabel='';
   }
 }
+// Remplissage automatique : champ vide qui reçoit plusieurs caractères d'un coup, hors frappe,
+// seulement à la connexion ou au déverrouillage (pas à la création du mot de passe).
+function securityPasswordFilledAtOnce(before,after,inputType,mode){
+  if(mode!=='unlock'&&mode!=='login')return false;
+  return !before&&String(after||'').length>1&&inputType!=='insertText';
+}
 function focusSecurityPassword(){
   setTimeout(()=>{
     if(!UI.securityOverlay?.classList?.contains('is-visible'))return;
     // Connexion : l'identifiant d'abord s'il n'est pas encore mémorisé.
-    if(!UI.securityIdentifierWrap?.hidden&&!UI.securityIdentifier?.value)UI.securityIdentifier?.focus?.();
-    else UI.securityPassword?.focus?.();
+    // Sans défilement automatique d'iOS : la carte ne saute plus à l'ouverture du clavier.
+    if(!UI.securityIdentifierWrap?.hidden&&!UI.securityIdentifier?.value)UI.securityIdentifier?.focus?.({preventScroll:true});
+    else UI.securityPassword?.focus?.({preventScroll:true});
   },80);
 }
 async function gateUnlockOnUpdate(){
@@ -4608,7 +4615,16 @@ function bindUiEvents(){
   });
   passwordToggle.onclick=()=>setSecurityPasswordVisible(UI.securityPassword.type==='password');
   UI.securityPassword.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submitSecurity()}};
-  UI.securityIdentifier.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();UI.securityPassword.focus()}};
+  // Mot de passe rempli d'un coup (Face ID, trousseau) : le clavier ne s'ouvre pas pour rien,
+  // il reste à toucher « Se connecter ».
+  let securityPasswordBefore='';
+  UI.securityPassword.addEventListener('focus',()=>{securityPasswordBefore=UI.securityPassword.value});
+  UI.securityPassword.addEventListener('input',event=>{
+    if(securityPasswordFilledAtOnce(securityPasswordBefore,UI.securityPassword.value,event.inputType,state.securityMode))
+      requestAnimationFrame(()=>UI.securityPassword.blur());
+    securityPasswordBefore=UI.securityPassword.value;
+  });
+  UI.securityIdentifier.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();UI.securityPassword.focus({preventScroll:true})}};
   UI.securityConfirm.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submitSecurity()}};
   UI.refreshBtn.onclick=event=>refreshFromHeader(UI.refreshBtn,event.isTrusted);
   $('#settingsConnectionBtn').onclick=openConnectionSettings;
