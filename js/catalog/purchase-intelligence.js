@@ -774,13 +774,14 @@ function tripsStyles(){
     .purchase-trips-dialog[data-step="detail"] .settings-sheet-title{text-align:center;width:100%}
     .purchase-trips-dialog[data-step="detail"] .dialog-intro{padding-left:0!important;text-align:center;margin-top:8px!important}
     .purchase-trips-section{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-    .purchase-trip{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
+    .purchase-trip{position:relative;display:flex;align-items:center;gap:10px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
     .purchase-trip:active{transform:scale(.985)}
     .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
-    .purchase-trip-thumbs{display:flex;gap:3px;flex:0 0 auto;width:120px}
-    .purchase-trip-thumbs>span{width:38px;height:38px;margin-left:0;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
+    .purchase-trip-thumbs{display:flex;gap:2px;flex:0 0 auto;width:106px}
+    .purchase-trip-thumbs>span{width:34px;height:34px;margin-left:0;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
     .purchase-trip-thumbs>span:first-child{margin-left:0}
-    .purchase-trip-thumbs img,.purchase-trip-item-image img{width:30px;height:30px;object-fit:contain}
+    .purchase-trip-thumbs img{width:26px;height:26px;object-fit:contain}
+    .purchase-trip-item-image img{width:30px;height:30px;object-fit:contain}
     .purchase-trip-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
     .purchase-trip-copy strong{overflow:hidden;color:#1d3a2a;font-size:16px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
     .purchase-trip-copy small{color:var(--sheet-muted);font-size:var(--fs-note)}

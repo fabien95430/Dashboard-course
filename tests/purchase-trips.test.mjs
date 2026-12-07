@@ -202,6 +202,9 @@ test('la liste de l’Historique n’affiche plus de pastille de nombre à droit
 });
 
 test('les vignettes d’une course ne se chevauchent plus : aucun produit caché par la vignette suivante',()=>{
-  assert.match(source,/\.purchase-trip-thumbs\{display:flex;gap:3px;flex:0 0 auto;width:120px\}/);
-  assert.match(source,/\.purchase-trip-thumbs>span\{width:38px;height:38px;margin-left:0;/);
+  // Ronds de 34 px côte à côte : la date entière (« Dimanche 27 septembre ») tient dès 375 px de large, sans « … ».
+  assert.match(source,/\.purchase-trip\{position:relative;display:flex;align-items:center;gap:10px;/);
+  assert.match(source,/\.purchase-trip-thumbs\{display:flex;gap:2px;flex:0 0 auto;width:106px\}/);
+  assert.match(source,/\.purchase-trip-thumbs>span\{width:34px;height:34px;margin-left:0;/);
+  assert.match(source,/\.purchase-trip-thumbs img\{width:26px;height:26px;object-fit:contain\}/);
 });
