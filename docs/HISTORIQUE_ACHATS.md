@@ -351,6 +351,15 @@ Le bouton ticket en haut à droite du **Catalogue** ouvre l’historique des cou
 
 Chaque achat garde aussi, dans `amount`, la quantité affichée dans **Ma liste** au moment où il est coché (« 450 g », « 40 cl », « 12 œufs »), lue par `js/core/app.js` avant le retrait de l’article et publiée dans `courses:purchase-settled`. Le champ est facultatif : les achats antérieurs et ceux venant d’un appareil pas encore à jour restent valides, affichés « ×N », et la fusion Home Assistant conserve la quantité connue d’un côté ou de l’autre.
 
+### Fusion de deux courses (v950)
+
+Dans la liste de l’Historique, un appui long (420 ms) sur une course passée la soulève ; elle reste droite et suit le doigt (la fenêtre défile près des bords). Survolée, une autre course passée prend un cadre vert et l’étiquette « Lâcher pour fusionner » apparaît. Au lâcher, les produits de la course glissée rejoignent la course cible, qui garde sa date ; la cible rebondit avec le badge « +N produits » (produits nouveaux pour elle) et des étincelles, sans halo. Aucune animation si le téléphone réduit les animations. Le bandeau « Courses fusionnées · Annuler » reste 5 s.
+
+- Une course en cours n’est ni glissée ni cible : ses prochains produits s’y ajoutent encore.
+- La fusion est enregistrée sur chaque achat de la course glissée : `trip` (début de la course cible) et `tripAt` (date du choix). « Annuler » remet la valeur d’avant (`trip: 0` = course d’origine) avec une date plus récente. Le journal Home Assistant partage ces deux champs ; entre deux appareils, le choix le plus récent l’emporte. Les achats jamais fusionnés gardent exactement leur forme.
+- Si la course cible n’existe plus (journal élagué), l’achat reprend sa course d’origine.
+- Les suggestions et durées de stock ne lisent pas ces champs : seul l’affichage de l’Historique change.
+
 ## Fichiers liés
 
 La logique principale se trouve dans :

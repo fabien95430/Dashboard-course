@@ -130,6 +130,14 @@ function withAmount(event,amount){
   const text=cleanAmount(amount);
   return text?{...event,amount:text}:event;
 }
+// Courses fusionnées depuis l'Historique : `trip` = début de la course cible (0 = course d'origine),
+// `tripAt` = date du choix ; le choix le plus récent l'emporte entre appareils. Absents des autres achats.
+function withTrip(event,raw){
+  const tripAt=Number(raw?.tripAt);
+  if(!Number.isFinite(tripAt)||tripAt<=0)return event;
+  const trip=Number(raw.trip);
+  return {...event,trip:Number.isFinite(trip)&&trip>0?trip:0,tripAt};
+}
 function newSharedEventId(){
   const bytes=new Uint8Array(12);
   crypto.getRandomValues(bytes);
@@ -203,7 +211,7 @@ function prune(){
       .map(event=>{
         const at=Number(event.at);
         const firstAt=Math.min(at,Number(event.firstAt)||at);
-        return withAmount({id:String(event.id||sharedEventId('purchases',key,event)),at,firstAt,qty:Math.max(1,Number(event.qty)||1),household:Math.max(1,Math.min(12,Math.round(Number(event.household)||readHousehold())))},event.amount);
+        return withTrip(withAmount({id:String(event.id||sharedEventId('purchases',key,event)),at,firstAt,qty:Math.max(1,Number(event.qty)||1),household:Math.max(1,Math.min(12,Math.round(Number(event.household)||readHousehold())))},event.amount),event);
       }).sort((a,b)=>a.at-b.at);
     if(events.length)state.purchases[key]=events;else delete state.purchases[key];
   });
@@ -518,7 +526,7 @@ function sharedCanonicalEvent(type,key,raw){
   const household=Math.max(1,Math.min(12,Math.round(Number(raw.household)||readHousehold())));
   if(type==='purchases'){
     const firstAt=Math.min(at,Number(raw.firstAt)||at);
-    return withAmount({id,at,firstAt,qty:Math.max(1,Math.min(1000,Number(raw.qty)||1)),household},raw.amount);
+    return withTrip(withAmount({id,at,firstAt,qty:Math.max(1,Math.min(1000,Number(raw.qty)||1)),household},raw.amount),raw);
   }
   if(type==='feedback'){
     const days=Number(raw.days);
@@ -550,13 +558,13 @@ function decodeSharedHistory(row){
 }
 function preferredSharedEvent(type,left,right){
   if(type!=='purchases')return left;
-  return withAmount({
+  return withTrip(withAmount({
     id:left.id,
     at:Math.max(left.at,right.at),
     firstAt:Math.min(left.firstAt,right.firstAt),
     qty:Math.max(left.qty,right.qty),
     household:left.at>=right.at?left.household:right.household
-  },left.amount||right.amount);
+  },left.amount||right.amount),(Number(right.tripAt)||0)>(Number(left.tripAt)||0)?right:left);
 }
 function mergeSharedRows(rows){
   const local=sharedSnapshot();
@@ -670,19 +678,33 @@ async function connectShared({newConnection=false}={}){
 
 // Historique des courses (Catalogue, bouton ticket) : les achats du journal partagé, regroupés par passage.
 // Une course = au moins deux produits cochés, chacun à moins de TRIP_GAP du précédent.
+// Un achat fusionné (`trip`) rejoint la course qui commence à `trip` ; si elle n'existe plus, il reprend sa place.
 function purchaseTrips(now=Date.now()){
-  const events=[];
+  const natural=[];let merged=[];
   Object.entries(state.purchases).forEach(([key,rows])=>{
     const meta=META.get(key);if(!meta||!Array.isArray(rows))return;
-    rows.forEach(event=>{const at=Number(event?.at);if(Number.isFinite(at)&&at>0)events.push({at,meta,qty:Math.max(1,Number(event.qty)||1),amount:cleanAmount(event.amount)})});
+    rows.forEach(event=>{
+      const at=Number(event?.at);if(!Number.isFinite(at)||at<=0)return;
+      const trip=Number(event.trip)>0?Number(event.trip):0;
+      (trip?merged:natural).push({at,meta,key,id:event.id,trip,qty:Math.max(1,Number(event.qty)||1),amount:cleanAmount(event.amount)});
+    });
   });
-  events.sort((a,b)=>a.at-b.at);
-  const groups=[];
-  events.forEach(event=>{
-    const last=groups.at(-1);
-    if(last&&event.at-last.at<=TRIP_GAP){last.at=event.at;last.events.push(event)}
-    else groups.push({firstAt:event.at,at:event.at,events:[event]});
-  });
+  let groups=[];
+  for(;;){
+    natural.sort((a,b)=>a.at-b.at);
+    groups=[];
+    natural.forEach(event=>{
+      const last=groups.at(-1);
+      if(last&&event.at-last.at<=TRIP_GAP){last.at=event.at;last.events.push(event)}
+      else groups.push({firstAt:event.at,at:event.at,events:[event]});
+    });
+    const keys=new Set(groups.map(group=>group.firstAt));
+    const orphans=merged.filter(event=>!keys.has(event.trip));
+    if(!orphans.length)break;
+    natural.push(...orphans);merged=merged.filter(event=>keys.has(event.trip));
+  }
+  const byKey=new Map(groups.map(group=>[group.firstAt,group]));
+  merged.forEach(event=>byKey.get(event.trip).events.push(event));
   return groups.map(group=>{
     const items=new Map();
     group.events.forEach(event=>{
@@ -691,8 +713,37 @@ function purchaseTrips(now=Date.now()){
       items.set(event.meta.name,item);
     });
     const list=[...items.values()].map(item=>({name:item.name,sub:item.sub,qty:item.qty,amount:item.amounts.join(' + '),at:item.at}));
-    return {firstAt:group.firstAt,lastAt:group.at,live:now-group.at<=TRIP_GAP&&group.at<=now+DAY,items:list};
+    const lastAt=Math.max(...group.events.map(event=>event.at));
+    return {key:group.firstAt,firstAt:group.firstAt,lastAt,live:now-group.at<=TRIP_GAP&&group.at<=now+DAY,items:list,refs:group.events.map(event=>({key:event.key,id:event.id}))};
   }).filter(trip=>trip.items.length>=TRIP_MIN_PRODUCTS).reverse();
+}
+// Fusion par glisser-déposer : les achats de la course glissée rejoignent la course cible, qui garde sa date.
+// Une course en cours n'est ni glissée ni cible (ses prochains produits s'y ajoutent encore).
+function mergePurchaseTrips(fromKey,toKey,now=Date.now()){
+  if(!isEnabled()||!fromKey||fromKey===toKey)return null;
+  const trips=purchaseTrips(now),from=trips.find(trip=>trip.key===fromKey),to=trips.find(trip=>trip.key===toKey);
+  if(!from||!to||from.live||to.live)return null;
+  const changes=[];
+  from.refs.forEach(ref=>{
+    const event=(state.purchases[ref.key]||[]).find(row=>row.id===ref.id);if(!event)return;
+    changes.push({key:ref.key,id:ref.id,trip:Number(event.trip)>0?Number(event.trip):0});
+    event.trip=toKey;event.tripAt=now;
+  });
+  if(!changes.length)return null;
+  persist();
+  const after=purchaseTrips(now).find(trip=>trip.key===toKey);
+  return {from:fromKey,to:toKey,changes,added:Math.max(0,(after?.items.length||0)-to.items.length)};
+}
+// « Annuler » : chaque achat retrouve sa course d'avant, avec une date de choix plus récente pour la synchronisation.
+function undoMergePurchaseTrips(merge,now=Date.now()){
+  if(!merge?.changes?.length)return false;
+  let changed=false;
+  merge.changes.forEach(change=>{
+    const event=(state.purchases[change.key]||[]).find(row=>row.id===change.id);if(!event)return;
+    event.trip=change.trip;event.tripAt=Math.max(now,(Number(event.tripAt)||0)+1);changed=true;
+  });
+  if(changed)persist();
+  return changed;
 }
 const TRIP_DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const TRIP_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -709,6 +760,9 @@ function tripSection(trip,now){
   return month[0].toUpperCase()+month.slice(1)+(date.getFullYear()!==today.getFullYear()?' '+date.getFullYear():'');
 }
 let tripsDialog=null,tripsBody=null,tripsBack=null,tripsTitle=null,tripsIntro=null,tripsList=[],tripsOpenIndex=-1,tripsFrame=0;
+// Glisser-déposer (appui long) et bandeau « Annuler » de la fusion.
+const TRIP_HOLD=420,TRIP_SLOP=8,TRIP_UNDO=5000;
+let tripsDrag=null,tripsDeferred=false,tripsNoClickUntil=0,tripsUndo=null,tripsUndoTimer=0,tripsUndoEl=null;
 function tripsStyles(){
   if(document.getElementById('courses-purchase-trips-style'))return;
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
@@ -719,7 +773,7 @@ function tripsStyles(){
     .purchase-trips-dialog[data-step="detail"] .settings-sheet-title{text-align:center;width:100%}
     .purchase-trips-dialog[data-step="detail"] .dialog-intro{padding-left:0!important;text-align:center;margin-top:8px!important}
     .purchase-trips-section{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-    .purchase-trip{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
+    .purchase-trip{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     .purchase-trip:active{transform:scale(.985)}
     .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
     .purchase-trip-thumbs{display:flex;flex:0 0 auto;width:86px}
@@ -746,7 +800,25 @@ function tripsStyles(){
     .purchase-trip-qty{flex:0 0 auto;padding:4px 10px;border-radius:12px;background:#eef2ec;color:#2b4a37;font-size:var(--fs-text);font-weight:700;white-space:nowrap}
     .purchase-trip-time{flex:0 0 auto;min-width:44px;color:#8c948f;font-size:var(--fs-note);text-align:right}
     .purchase-trips-empty{margin:26px 4px;color:var(--sheet-muted);font-size:var(--fs-text);text-align:center}
-    .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}`;
+    .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}
+    .purchase-trips-body{position:relative}
+    .purchase-trip.is-drag-source{opacity:.35}
+    .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 16px 34px rgba(43,61,50,.2);will-change:transform}
+    .purchase-trip-drag.is-over::before{content:'Lâcher pour fusionner';position:absolute;top:-10px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap}
+    .purchase-trip.is-merge-target{border-color:rgba(47,122,77,.55);box-shadow:0 0 0 2px rgba(47,122,77,.18),0 6px 18px rgba(43,61,50,.06)}
+    .purchase-trip.is-merged{animation:purchaseTripMerged .5s cubic-bezier(.2,.9,.3,1.3) both}
+    .purchase-trip-merged{position:absolute;top:-9px;right:46px;padding:2px 9px;border-radius:10px;background:#e3efe5;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;animation:purchaseTripBadge .45s cubic-bezier(.2,.9,.3,1.4) both}
+    .purchase-trip-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#e2b54a;pointer-events:none;opacity:0;animation:purchaseTripSpark .7s ease-out both}
+    @keyframes purchaseTripMerged{0%{transform:scale(.96)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
+    @keyframes purchaseTripBadge{0%{opacity:0;transform:translateY(4px) scale(.8)}100%{opacity:1;transform:none}}
+    @keyframes purchaseTripSpark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+    @media (prefers-reduced-motion:reduce){.purchase-trip.is-merged,.purchase-trip-merged{animation:none}.purchase-trip-spark{display:none}}
+    .purchase-trips-dialog.has-undo .purchase-trips-body{min-height:calc(100% - 128px)}
+    .purchase-trips-undo{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;display:flex;justify-content:center;padding-top:14px;pointer-events:none}
+    .purchase-trips-undo[hidden]{display:none}
+    .purchase-trips-undo-pill{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 16px;border-radius:999px;background:#1f3326;color:#f4f1ea;box-shadow:0 10px 26px rgba(20,40,28,.22);font-size:var(--fs-text);pointer-events:auto;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+    .purchase-trips-undo.is-visible .purchase-trips-undo-pill{opacity:1;transform:none}
+    .purchase-trips-undo-pill button{min-height:36px;padding:0 12px;border:0;background:none;color:#9fe0b4;font-size:var(--fs-text);font-weight:700}`;
   document.head.appendChild(style);
 }
 function tripThumbs(trip){
@@ -769,7 +841,7 @@ function renderTripsList(){
   tripsList.forEach((trip,index)=>{
     const next=tripSection(trip,now);
     if(next!==section){section=next;html+='<h4 class="purchase-trips-section">'+tripEsc(section)+'</h4>'}
-    html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'">'+tripThumbs(trip)+
+    html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'" data-trip-key="'+trip.key+'">'+tripThumbs(trip)+
       '<span class="purchase-trip-copy">'+(trip.live?'<span class="purchase-trip-live"><i aria-hidden="true"></i>En cours</span><strong>Course en cours</strong><small>depuis '+tripEsc(tripTime(trip.firstAt))+'</small>':'<strong>'+tripEsc(tripDay(trip.firstAt))+'</strong>')+'</span>'+
       '<span class="purchase-trip-count" aria-label="'+trip.items.length+' produits">'+trip.items.length+'</span><svg class="purchase-trip-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
   });
@@ -778,6 +850,7 @@ function renderTripsList(){
 }
 function renderTripDetail(index){
   const trip=tripsList[index];if(!trip){renderTripsList();return}
+  hideTripsUndo();
   tripsOpenIndex=index;
   tripsDialog.dataset.step='detail';
   tripsDialog.querySelector('h3').classList.add('has-back');tripsBack.hidden=false;
@@ -794,10 +867,11 @@ function renderTripDetail(index){
 }
 function renderTrips(){
   if(!tripsDialog?.open)return;
+  if(tripsDrag){tripsDeferred=true;return}
   if(tripsOpenIndex>=0){
     const current=tripsList[tripsOpenIndex];
     tripsList=purchaseTrips();
-    const index=current?tripsList.findIndex(trip=>trip.firstAt===current.firstAt):-1;
+    const index=current?tripsList.findIndex(trip=>trip.key===current.key):-1;
     if(index>=0){renderTripDetail(index);return}
   }
   renderTripsList();
@@ -805,6 +879,119 @@ function renderTrips(){
 function scheduleTripsRender(){
   if(tripsFrame||!tripsDialog?.open)return;
   tripsFrame=requestAnimationFrame(()=>{tripsFrame=0;renderTrips()});
+}
+// Appui long sur une course passée : elle se soulève, reste droite et suit le doigt ;
+// lâchée sur une autre course passée, les deux fusionnent.
+function tripPress(event){
+  if(tripsDrag||event.button>0||event.isPrimary===false||tripsDialog.dataset.step!=='list')return;
+  const card=event.target.closest?.('.purchase-trip[data-trip-key]');
+  if(!card||card.classList.contains('is-live')||!tripsBody.contains(card))return;
+  tripsDrag={card,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,active:false,target:null,frame:0};
+  tripsDrag.timer=setTimeout(startTripDrag,TRIP_HOLD);
+}
+function startTripDrag(){
+  const drag=tripsDrag;if(!drag||drag.active)return;
+  drag.timer=0;
+  if(!tripsDialog.open||!tripsBody.contains(drag.card)){tripsDrag=null;return}
+  hideTripsUndo();
+  const bodyRect=tripsBody.getBoundingClientRect(),rect=drag.card.getBoundingClientRect();
+  const ghost=drag.card.cloneNode(true);
+  ghost.classList.add('purchase-trip-drag');ghost.removeAttribute('data-trip');ghost.removeAttribute('data-trip-key');
+  ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
+  ghost.style.top=(rect.top-bodyRect.top)+'px';ghost.style.left=(rect.left-bodyRect.left)+'px';ghost.style.width=rect.width+'px';
+  tripsBody.appendChild(ghost);
+  drag.card.classList.add('is-drag-source');
+  Object.assign(drag,{active:true,ghost,scroll:tripsDialog.scrollTop,maxScroll:Math.max(0,tripsDialog.scrollHeight-tripsDialog.clientHeight)});
+  try{drag.card.setPointerCapture?.(drag.pointerId)}catch(_){}
+  window.CoursesHaptics?.vibrate(10);
+  moveTripDrag();
+  drag.frame=requestAnimationFrame(autoScrollTrips);
+}
+function moveTripDrag(){
+  const drag=tripsDrag;if(!drag?.active)return;
+  const dx=drag.x-drag.startX,dy=drag.y-drag.startY+tripsDialog.scrollTop-drag.scroll;
+  drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale(1.03)';
+  const under=document.elementFromPoint(drag.x,drag.y)?.closest?.('.purchase-trip[data-trip-key]');
+  const target=under&&under!==drag.card&&!under.classList.contains('is-live')&&tripsBody.contains(under)?under:null;
+  if(target===drag.target)return;
+  drag.target?.classList.remove('is-merge-target');target?.classList.add('is-merge-target');
+  drag.ghost.classList.toggle('is-over',Boolean(target));drag.target=target;
+  if(target)window.CoursesHaptics?.vibrate(6);
+}
+// Près du haut ou du bas de la fenêtre, la liste défile pour atteindre une course éloignée.
+function autoScrollTrips(){
+  const drag=tripsDrag;if(!drag?.active)return;
+  const rect=tripsDialog.getBoundingClientRect(),edge=64;
+  const speed=drag.y<rect.top+edge?-Math.ceil((rect.top+edge-drag.y)/6):drag.y>rect.bottom-edge?Math.ceil((drag.y-rect.bottom+edge)/6):0;
+  if(speed){
+    const before=tripsDialog.scrollTop;
+    tripsDialog.scrollTop=Math.max(0,Math.min(drag.maxScroll,before+speed));
+    if(tripsDialog.scrollTop!==before)moveTripDrag();
+  }
+  drag.frame=requestAnimationFrame(autoScrollTrips);
+}
+function tripPointerMove(event){
+  const drag=tripsDrag;if(!drag||event.pointerId!==drag.pointerId)return;
+  drag.x=event.clientX;drag.y=event.clientY;
+  if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>TRIP_SLOP)endTripDrag();return}
+  event.preventDefault();moveTripDrag();
+}
+function tripPointerEnd(event){
+  const drag=tripsDrag;if(!drag||event.pointerId!==drag.pointerId)return;
+  if(!drag.active){endTripDrag();return}
+  const target=event.type==='pointerup'?drag.target:null;
+  const fromKey=Number(drag.card.dataset.tripKey),toKey=Number(target?.dataset.tripKey);
+  endTripDrag();
+  tripsNoClickUntil=Date.now()+400;
+  if(target)dropTrip(fromKey,toKey);
+}
+function endTripDrag(){
+  const drag=tripsDrag;tripsDrag=null;if(!drag)return;
+  if(drag.timer)clearTimeout(drag.timer);
+  if(drag.frame)cancelAnimationFrame(drag.frame);
+  drag.ghost?.remove();drag.card.classList.remove('is-drag-source');drag.target?.classList.remove('is-merge-target');
+  if(tripsDeferred){tripsDeferred=false;scheduleTripsRender()}
+}
+function tripSparkles(card){
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<8;i++){
+    const angle=i/8*Math.PI*2,spark=document.createElement('i');
+    spark.className='purchase-trip-spark';spark.setAttribute('aria-hidden','true');
+    spark.style.cssText='left:calc(50% - 2px);top:calc(50% - 2px);--dx:'+Math.round(Math.cos(angle)*46)+'px;--dy:'+Math.round(Math.sin(angle)*18)+'px;animation-delay:'+(i%3)*40+'ms';
+    card.appendChild(spark);
+  }
+}
+function dropTrip(fromKey,toKey){
+  const merge=mergePurchaseTrips(fromKey,toKey);
+  renderTripsList();
+  if(!merge)return;
+  const card=tripsBody.querySelector('.purchase-trip[data-trip-key="'+toKey+'"]');
+  if(card){
+    card.classList.add('is-merged');
+    if(merge.added>0){
+      const badge=document.createElement('span');badge.className='purchase-trip-merged';
+      badge.textContent='+'+merge.added+' produit'+(merge.added>1?'s':'');card.appendChild(badge);
+    }
+    tripSparkles(card);
+  }
+  window.CoursesHaptics?.play('success');
+  showTripsUndo(merge);
+}
+function showTripsUndo(merge){
+  clearTimeout(tripsUndoTimer);
+  tripsUndo=merge;tripsUndoEl.hidden=false;tripsDialog.classList.add('has-undo');
+  requestAnimationFrame(()=>{if(tripsUndo===merge)tripsUndoEl.classList.add('is-visible')});
+  tripsUndoTimer=setTimeout(hideTripsUndo,TRIP_UNDO);
+}
+function hideTripsUndo(){
+  clearTimeout(tripsUndoTimer);tripsUndoTimer=0;tripsUndo=null;
+  if(!tripsUndoEl||tripsUndoEl.hidden)return;
+  tripsUndoEl.classList.remove('is-visible');
+  tripsUndoTimer=setTimeout(()=>{tripsUndoTimer=0;tripsUndoEl.hidden=true;tripsDialog.classList.remove('has-undo')},200);
+}
+function undoTripMerge(){
+  const merge=tripsUndo;hideTripsUndo();
+  if(merge&&undoMergePurchaseTrips(merge)){renderTripsList();window.CoursesHaptics?.play('remove')}
 }
 function openTrips(){
   if(!tripsDialog)return;
@@ -823,13 +1010,25 @@ function installTrips(){
   tripsDialog=document.createElement('dialog');
   tripsDialog.id='purchaseTripsDialog';tripsDialog.className='dialog purchase-trips-dialog settings-sheet';tripsDialog.tabIndex=-1;
   tripsDialog.innerHTML='<h3><button class="settings-sheet-back" type="button" aria-label="Retour à l’historique" hidden><svg aria-hidden="true"><use href="#i-chevron"></use></svg></button><span class="settings-sheet-icon purchase-trips-icon" aria-hidden="true">'+TRIP_ICON+'</span><span class="settings-sheet-title">Historique</span></h3>'+
-    '<p class="dialog-intro"></p><div class="purchase-trips-body"></div>';
+    '<p class="dialog-intro"></p><div class="purchase-trips-body"></div>'+
+    '<div class="purchase-trips-undo" hidden><div class="purchase-trips-undo-pill" role="status"><span>Courses fusionnées</span><button type="button">Annuler</button></div></div>';
   document.body.appendChild(tripsDialog);
   tripsBody=tripsDialog.querySelector('.purchase-trips-body');tripsBack=tripsDialog.querySelector('.settings-sheet-back');
   tripsTitle=tripsDialog.querySelector('.settings-sheet-title');tripsIntro=tripsDialog.querySelector('.dialog-intro');
+  tripsUndoEl=tripsDialog.querySelector('.purchase-trips-undo');
+  tripsUndoEl.querySelector('button').addEventListener('click',undoTripMerge);
+  tripsDialog.addEventListener('pointerdown',tripPress);
+  tripsDialog.addEventListener('pointermove',tripPointerMove);
+  tripsDialog.addEventListener('pointerup',tripPointerEnd);
+  tripsDialog.addEventListener('pointercancel',tripPointerEnd);
+  // Pendant le glissement, le doigt déplace la course au lieu de faire défiler la fenêtre.
+  tripsDialog.addEventListener('touchmove',event=>{if(tripsDrag?.active)event.preventDefault()},{passive:false});
+  tripsDialog.addEventListener('contextmenu',event=>{if(event.target.closest?.('.purchase-trip'))event.preventDefault()});
+  tripsDialog.addEventListener('close',()=>{endTripDrag();hideTripsUndo()});
   button.addEventListener('click',openTrips);
   tripsBack.addEventListener('click',renderTripsList);
   tripsDialog.addEventListener('click',event=>{
+    if(Date.now()<tripsNoClickUntil)return;
     if(event.target===tripsDialog){tripsDialog.close();return}
     const row=event.target.closest?.('[data-trip]');
     if(row)renderTripDetail(Number(row.dataset.trip));
