@@ -882,6 +882,8 @@ html #products .product.is-deferred{display:none!important}
   -webkit-backdrop-filter:blur(18px) saturate(1.05);backdrop-filter:blur(18px) saturate(1.05);
 }
 .whats-new-dialog[open]{display:grid}
+/* Contrôle de version en cours : le flou seul, la carte attend. */
+.whats-new-dialog.is-waiting .whats-new-card{display:none}
 .whats-new-dialog::backdrop{background:transparent}
 .whats-new-card{
   position:relative;width:min(100%,318px);box-sizing:border-box;padding:30px 26px 16px;border-radius:32px;text-align:center;
@@ -1520,7 +1522,10 @@ body{
   opacity:1;
   cursor:default;
 }
-/* Appui long sur + (produits au poids) : la carte devient le sélecteur − / + (js/core/app.js). */
+/* Appui long sur + (produits au poids) : la carte devient le sélecteur − / + (js/core/app.js).
+   Aucun texte de la carte n'est sélectionnable : l'appui long ne laisse pas de sélection iOS qui
+   absorberait le premier toucher du chiffre. Le champ du poids reste éditable. */
+.product,
 .product .badge{
   -webkit-touch-callout:none;
   -webkit-user-select:none;
@@ -1550,6 +1555,7 @@ body{
   border:2px solid #2c563c;
   box-shadow:0 12px 28px rgba(30,67,47,.2);
 }
+.product-quantity-editor input{-webkit-user-select:text;user-select:text}
 .product-quantity-editor{
   position:absolute;
   z-index:6;
@@ -1665,6 +1671,8 @@ body{
   font-weight:760;
   -moz-appearance:textfield;
 }
+/* Nombre d'œufs : deux chiffres au plus, le champ laisse la place au mot « œufs ». */
+.product-quantity-value.is-count input{width:40px}
 .product-quantity-value.is-grams input::-webkit-outer-spin-button,
 .product-quantity-value.is-grams input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .product-quantity-steps{
