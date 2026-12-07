@@ -747,7 +747,8 @@ function undoMergePurchaseTrips(merge,now=Date.now()){
 }
 const TRIP_DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const TRIP_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.2 7.6 4.4 9.7 3.2 11.8 4.4 13.9 3.2 16 4.4 18.5 3.2V20.8L16.4 19.6 14.3 20.8 12.2 19.6 10.1 20.8 8 19.6 5.5 20.8Z"/><path d="M8.6 8.4h4.2M15 8.4h.6M8.6 11.6h4.2M15 11.6h.6"/><path d="M8.6 15.2h7" stroke-width="2.2"/></svg>';
+// Icône de l'Historique (bouton du Catalogue et en-tête de la fenêtre) : un sac de courses et une horloge.
+const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 8h11.6l.4 4.2M6.9 8V6.6a4.1 4.1 0 0 1 8.2 0V8"/><path d="M5.2 8 4.2 19.4a1.6 1.6 0 0 0 1.6 1.6h5.4"/><circle cx="16.8" cy="16.6" r="4.6"/><path d="M16.8 14.4v2.4l1.6 1"/></svg>';
 const tripEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const tripImage=name=>'./www/Items/'+window.COURSES_TEXT.slug(name)+'.webp';
 function tripDay(at){const date=new Date(at);return TRIP_DAYS[date.getDay()]+' '+(date.getDate()===1?'1er':date.getDate())+' '+TRIP_MONTHS[date.getMonth()]}
@@ -768,7 +769,7 @@ function tripsStyles(){
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
   style.textContent=`
     .purchase-trips-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-    .catalog-view .page-header-actions .purchase-trips-button svg{width:24px!important;height:24px!important}
+    .catalog-view .page-header-actions .purchase-trips-button svg{width:20px!important;height:20px!important}
     .purchase-trips-dialog:focus{outline:none}
     .catalog-view .purchase-trips-button svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog .purchase-trips-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
