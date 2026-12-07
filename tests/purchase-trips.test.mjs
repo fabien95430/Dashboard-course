@@ -171,7 +171,16 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.doesNotMatch(drag,/rotate/,'la course glissée reste droite');
   assert.match(source,/translate3d\('\+dx\+'px,'\+dy\+'px,0\) scale\(1\.03\)'/);
   assert.doesNotMatch(source,/rotate\(/);
-  assert.match(source,/\.purchase-trip\.is-merge-target\{border-color:/);
+  // Course visée : contour vert plein et épais (bordure + trait intérieur), sans halo autour.
+  // Le trait passe au-dessus de la course glissée (z-index 4 > 3) pour rester visible.
+  assert.match(source,/\.purchase-trip\.is-merge-target\{border-color:#2f7a4d\}/);
+  const ring=source.match(/\.purchase-trip\.is-merge-target::after\{[^}]*\}/)[0];
+  assert.match(ring,/z-index:4;border:2\.5px solid #2f7a4d;/);
+  assert.doesNotMatch(ring,/shadow/,'aucun halo');
+  // L'étiquette « Lâcher pour fusionner » passe au-dessus du trait (z-index 5).
+  assert.match(source,/\.purchase-trip\.is-merge-target::before\{content:'Lâcher pour fusionner';position:absolute;z-index:5;/);
+  // Appui long : la course soulevée garde ses vignettes sans clignoter.
+  assert.match(source,/ghost\.querySelectorAll\('img'\)\.forEach\(img=>\{img\.loading='eager';img\.decoding='sync'\}\);/);
   const merged=source.match(/\.purchase-trip\.is-merged\{[^}]*\}/)[0];
   assert.doesNotMatch(merged,/shadow|outline|border/,'aucun halo autour de la course fusionnée');
   assert.doesNotMatch(source.match(/@keyframes purchaseTripMerged\{.*?\}\}/)[0],/shadow/);
