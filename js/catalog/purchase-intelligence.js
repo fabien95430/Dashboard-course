@@ -767,13 +767,14 @@ function tripsStyles(){
   if(document.getElementById('courses-purchase-trips-style'))return;
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
   style.textContent=`
+    .purchase-trips-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     .catalog-view .purchase-trips-button svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog .purchase-trips-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-dialog[data-step="detail"] h3{display:flex!important;align-items:center;justify-content:center;min-height:44px!important;margin-bottom:18px!important;padding:0 58px!important}
     .purchase-trips-dialog[data-step="detail"] .settings-sheet-title{text-align:center;width:100%}
     .purchase-trips-dialog[data-step="detail"] .dialog-intro{padding-left:0!important;text-align:center;margin-top:8px!important}
     .purchase-trips-section{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-    .purchase-trip{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    .purchase-trip{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
     .purchase-trip:active{transform:scale(.985)}
     .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
     .purchase-trip-thumbs{display:flex;flex:0 0 auto;width:86px}

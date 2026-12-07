@@ -176,6 +176,7 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.doesNotMatch(merged,/shadow|outline|border/,'aucun halo autour de la course fusionnée');
   assert.doesNotMatch(source.match(/@keyframes purchaseTripMerged\{.*?\}\}/)[0],/shadow/);
   assert.match(source,/<span>Courses fusionnées<\/span><button type="button">Annuler<\/button>/);
+  assert.match(source,/\.purchase-trips-dialog\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none\}/,'aucun texte de l’Historique ne se sélectionne (jour, produits)');
   assert.match(source,/addEventListener\('touchmove',event=>\{if\(tripsDrag\?\.active\)event\.preventDefault\(\)\},\{passive:false\}\)/);
   assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip\.is-merged,\.purchase-trip-merged\{animation:none\}\.purchase-trip-spark\{display:none\}\}/);
 });
