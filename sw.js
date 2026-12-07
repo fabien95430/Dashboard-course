@@ -1,5 +1,6 @@
-const CACHE='courses-app-v967-r1';
+const CACHE='courses-app-v968-r1';
 const VISUAL_CACHE='courses-visuals-v2';
+const DOCS_CACHE='courses-docs-v1';
 const ERROR_INBOX_CACHE='courses-error-inbox-v1';
 // Empreintes du contenu des visuels persistants (www/Items, www/Plats/cartes, www/Plats/fiches).
 // Générées par scripts/update_visual_hashes.py et vérifiées par les tests : ne pas modifier à la main,
@@ -12,7 +13,7 @@ const CORE_VISUALS=[
   './www/empty-list-premium-v4.webp?v=305',
   './www/list-header-pomme-poire-v791.webp'
 ];
-const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./css/styles.css?v=967","./css/product-item-first-paint.css?v=931","./js/catalog/catalog.js?v=967","./js/core/preferences-service.js?v=398","./js/core/missing-requests-store.js?v=824","./js/core/courses-notifications.js?v=924","./js/ui/bottom-nav-liquid.js?v=573","./js/family/family-service.js?v=928","./vendor/supabase.min.js?v=2119","./js/core/app.js?v=967","./js/ui/settings-tab-badge.js?v=904","./js/ui/settings-ui.js?v=967","./js/ui/error-center.js?v=904","./js/admin/family-admin.js?v=909","./js/admin/bureau-ui.js?v=904","./css/dishes.css?v=675","./css/catalog-liquid.css?v=675","./css/dish-detail.css?v=675","./js/catalog/catalog-liquid.js?v=635","./js/catalog/dishes-ui.js?v=926","./js/catalog/catalog-quantities.js?v=967","./js/catalog/repurchase-soon.js?v=903","./js/catalog/dish-local-images.js?v=967","./js/ui/app-ui.js?v=967","./js/core/runtime-features.js?v=967","./js/catalog/missing-products-fixes.js?v=827","./js/catalog/missing-products-popup-ui.js?v=826","./js/catalog/product-item-images.js?v=890","./js/admin/catalog-product-admin.js?v=820","./js/catalog/purchase-intelligence.js?v=967","./js/catalog/missing-products-dishes.js?v=902","./js/catalog/missing-products-modern.js?v=929","./js/catalog/dish-added-marker.js?v=927","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png","./docs/guide-fonctionnement-courses.pdf?v=967"];
+const SHELL=["./index.html","./marble-ivory-sage-v852.jpg","./css/styles.css?v=968","./css/product-item-first-paint.css?v=931","./js/catalog/catalog.js?v=968","./js/core/preferences-service.js?v=398","./js/core/missing-requests-store.js?v=824","./js/core/courses-notifications.js?v=924","./js/ui/bottom-nav-liquid.js?v=573","./js/family/family-service.js?v=928","./vendor/supabase.min.js?v=2119","./js/core/app.js?v=968","./js/ui/settings-tab-badge.js?v=904","./js/ui/settings-ui.js?v=968","./js/ui/error-center.js?v=904","./js/admin/family-admin.js?v=909","./js/admin/bureau-ui.js?v=904","./css/dishes.css?v=675","./css/catalog-liquid.css?v=675","./css/dish-detail.css?v=675","./js/catalog/catalog-liquid.js?v=635","./js/catalog/dishes-ui.js?v=926","./js/catalog/catalog-quantities.js?v=968","./js/catalog/repurchase-soon.js?v=903","./js/catalog/dish-local-images.js?v=968","./js/ui/app-ui.js?v=968","./js/core/runtime-features.js?v=968","./js/catalog/missing-products-fixes.js?v=827","./js/catalog/missing-products-popup-ui.js?v=826","./js/catalog/product-item-images.js?v=890","./js/admin/catalog-product-admin.js?v=820","./js/catalog/purchase-intelligence.js?v=968","./js/catalog/missing-products-dishes.js?v=902","./js/catalog/missing-products-modern.js?v=929","./js/catalog/dish-added-marker.js?v=927","./manifest.webmanifest?v=862","./icon-premium-v40.svg","./icon.svg","./apple-touch-icon.png"];
 const refreshedVisuals=new Set();
 // Une page v928 déjà ouverte peut encore demander les anciens chemins différés après
 // l'activation du nouveau cache. Résoudre ces seuls chemins vers leur entrée SHELL,
@@ -295,6 +296,25 @@ self.addEventListener('fetch',event=>{
   // ni remplacer la révision du shell actif.
   if(url.searchParams.has('courses_catalog_admin')&&url.pathname.endsWith('/js/catalog/dishes-ui.js'))return;
 
+  // Documentation (Réglages › Documentation) : ouverte comme une navigation, elle reçoit le PDF et
+  // non la page de l'appli. Hors du shell pour ne pas alourdir chaque mise à jour : réseau d'abord,
+  // dernière copie ouverte si l'appareil est hors ligne.
+  if(url.pathname.endsWith('/docs/guide-fonctionnement-courses.pdf')){
+    event.respondWith((async()=>{
+      const cache=await caches.open(DOCS_CACHE);
+      try{
+        const response=await fetch(event.request);
+        if(response.ok){
+          for(const key of await cache.keys())await cache.delete(key);
+          await cache.put(event.request,response.clone());
+        }
+        return response;
+      }catch(_){
+        return await cache.match(event.request,{ignoreSearch:true})||Response.error();
+      }
+    })());
+    return;
+  }
   const scope=new URL(self.registration?.scope||'./',self.location.href||event.request.url);
   if(event.request.mode==='navigate'||url.pathname===new URL('./index.html',scope).pathname||url.pathname===scope.pathname){
     event.respondWith(caches.open(CACHE).then(async cache=>await cache.match('./index.html')||Response.error()));

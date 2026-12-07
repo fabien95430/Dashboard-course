@@ -4416,6 +4416,16 @@ async function gateUnlockOnUpdate(){
   const reloading=await checkForUpdateBeforeUnlock();
   if(!reloading&&(state.securityMode==='unlock'||state.securityMode==='login'))focusSecurityPassword();
 }
+// Écran de connexion affiché, sans saisie commencée : un rechargement n'y fait rien perdre.
+function unlockScreenIdle(){
+  try{
+    if(state.securityMode!=='unlock'&&state.securityMode!=='login')return false;
+    if(!UI.securityOverlay?.classList?.contains('is-visible'))return false;
+    const fields=[UI.securityPassword,UI.securityIdentifier,UI.securityConfirm].filter(Boolean);
+    if(fields.some(field=>document.activeElement===field))return false;
+    return ![UI.securityPassword,UI.securityConfirm].some(field=>field?.value);
+  }catch(_){return false}
+}
 async function checkForUpdateBeforeUnlock(){
   if(unlockVersionCheckPromise)return unlockVersionCheckPromise;
   if(unlockVersionChecked||navigator.onLine===false)return false;
@@ -4432,7 +4442,17 @@ async function checkForUpdateBeforeUnlock(){
     }
   })();
   trackAppUpdate(install);
-  const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),UNLOCK_UPDATE_TIMEOUT_MS)});
+  let timedOut=false;
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>{timedOut=true;resolve(false)},UNLOCK_UPDATE_TIMEOUT_MS)});
+  // Installation plus longue que le délai : si elle aboutit alors que l'écran de connexion est
+  // toujours affiché et que la saisie n'a pas commencé, la nouvelle version s'affiche aussitôt.
+  install.then(ready=>{
+    if(!ready||!timedOut||reloading||unlockUpdateAlreadyTried(fromVersion))return;
+    if(!unlockScreenIdle())return;
+    reloading=true;
+    rememberUnlockUpdateReload(fromVersion);
+    location.reload();
+  }).catch(()=>{});
   const check=Promise.race([install,timeout]).then(ready=>{
     clearTimeout(timer);
     if(!ready)return false;
