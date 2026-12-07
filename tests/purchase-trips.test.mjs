@@ -170,6 +170,9 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   const drag=source.match(/\.purchase-trip-drag\{[^}]*\}/)[0];
   assert.doesNotMatch(drag,/rotate/,'la course glissée reste droite');
   assert.match(source,/translate3d\('\+dx\+'px,'\+dy\+'px,0\) scale\(1\.03\)'/);
+  // Au-dessus de la cible, la course glissée se pose exactement sur elle, sans agrandissement : le contour l'entoure sans qu'elle dépasse.
+  assert.match(source,/drag\.ghost\.style\.transform='translate3d\('\+\(to\.left-from\.left\)\+'px,'\+\(to\.top-from\.top\)\+'px,0\)';/);
+  assert.match(source,/\.purchase-trip-drag\.is-snapped\{box-shadow:none;transition:transform \.14s ease\}/);
   assert.doesNotMatch(source,/rotate\(/);
   // Course visée : contour vert plein et épais (bordure + trait intérieur), sans halo autour.
   // Le trait passe au-dessus de la course glissée (z-index 4 > 3) pour rester visible.

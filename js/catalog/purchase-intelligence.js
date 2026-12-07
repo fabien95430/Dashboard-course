@@ -811,6 +811,8 @@ function tripsStyles(){
     .purchase-trips-dialog.is-dragging{overflow-y:hidden!important}
     .purchase-trip.is-drag-source{opacity:.35}
     .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 10px 22px rgba(43,61,50,.16);will-change:transform}
+    .purchase-trip-drag{background:#fcfbf8}
+    .purchase-trip-drag.is-snapped{box-shadow:none;transition:transform .14s ease}
     .purchase-trip.is-merge-target::before{content:'Lâcher pour fusionner';position:absolute;z-index:5;top:-10px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap}
     .purchase-trip.is-merge-target{border-color:#2f7a4d}
     .purchase-trip.is-merge-target::after{content:'';position:absolute;inset:-1px;z-index:4;border:2.5px solid #2f7a4d;border-radius:20px;pointer-events:none}
@@ -929,14 +931,24 @@ function startTripDrag(){
 }
 function moveTripDrag(){
   const drag=tripsDrag;if(!drag?.active)return;
-  const dx=drag.x-drag.startX,dy=drag.y-drag.startY+tripsDialog.scrollTop-drag.scroll;
-  drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale(1.03)';
   const under=document.elementFromPoint(drag.x,drag.y)?.closest?.('.purchase-trip[data-trip-key]');
   const target=under&&under!==drag.card&&!under.classList.contains('is-live')&&tripsBody.contains(under)?under:null;
-  if(target===drag.target)return;
-  drag.target?.classList.remove('is-merge-target');target?.classList.add('is-merge-target');
-  drag.target=target;
-  if(target)window.CoursesHaptics?.vibrate(6);
+  if(target!==drag.target){
+    drag.target?.classList.remove('is-merge-target');target?.classList.add('is-merge-target');
+    drag.target=target;
+    if(target)window.CoursesHaptics?.vibrate(6);
+  }
+  // Au-dessus d'une course, la course glissée se pose exactement sur elle (même taille) : le contour vert
+  // l'entoure sans qu'elle dépasse. Ailleurs, elle suit le doigt, légèrement soulevée.
+  if(target){
+    const from=drag.card.getBoundingClientRect(),to=target.getBoundingClientRect();
+    drag.ghost.classList.add('is-snapped');
+    drag.ghost.style.transform='translate3d('+(to.left-from.left)+'px,'+(to.top-from.top)+'px,0)';
+  }else{
+    const dx=drag.x-drag.startX,dy=drag.y-drag.startY+tripsDialog.scrollTop-drag.scroll;
+    drag.ghost.classList.remove('is-snapped');
+    drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale(1.03)';
+  }
 }
 // Près du haut ou du bas de la fenêtre, la liste défile pour atteindre une course éloignée.
 function autoScrollTrips(){
