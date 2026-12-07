@@ -788,7 +788,6 @@ function tripsStyles(){
     .purchase-trip-live i{width:7px;height:7px;border-radius:50%;background:#2f7a4d;animation:purchaseTripBlink 1.3s ease-in-out infinite}
     @keyframes purchaseTripBlink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(47,122,77,.45)}50%{opacity:.35;box-shadow:0 0 0 6px rgba(47,122,77,0)}}
     @media (prefers-reduced-motion:reduce){.purchase-trip-live i{animation:none}}
-    .purchase-trip-count{flex:0 0 auto;min-width:30px;height:30px;padding:0 9px;display:grid;place-items:center;border-radius:15px;background:#eef2ec;color:#2b4a37;font-size:var(--fs-text);font-weight:700}
     .purchase-trip-chevron{flex:0 0 auto;width:16px;height:16px;color:#a3aaa5;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
     .purchase-trips-summary{display:flex;gap:8px;margin:4px 0}
     .purchase-trips-summary>div{flex:1;padding:10px 12px;border:1px solid rgba(20,45,31,.07);border-radius:16px;background:rgba(255,255,255,.75)}
@@ -803,12 +802,13 @@ function tripsStyles(){
     .purchase-trips-empty{margin:26px 4px;color:var(--sheet-muted);font-size:var(--fs-text);text-align:center}
     .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}
     .purchase-trips-body{position:relative}
+    .purchase-trips-dialog.is-dragging{overflow-y:hidden!important}
     .purchase-trip.is-drag-source{opacity:.35}
     .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 16px 34px rgba(43,61,50,.2);will-change:transform}
     .purchase-trip-drag.is-over::before{content:'Lâcher pour fusionner';position:absolute;top:-10px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap}
     .purchase-trip.is-merge-target{border-color:rgba(47,122,77,.55);box-shadow:0 0 0 2px rgba(47,122,77,.18),0 6px 18px rgba(43,61,50,.06)}
     .purchase-trip.is-merged{animation:purchaseTripMerged .5s cubic-bezier(.2,.9,.3,1.3) both}
-    .purchase-trip-merged{position:absolute;top:-9px;right:46px;padding:2px 9px;border-radius:10px;background:#e3efe5;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;animation:purchaseTripBadge .45s cubic-bezier(.2,.9,.3,1.4) both}
+    .purchase-trip-merged{position:absolute;top:-9px;right:34px;padding:2px 9px;border-radius:10px;background:#e3efe5;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;animation:purchaseTripBadge .45s cubic-bezier(.2,.9,.3,1.4) both}
     .purchase-trip-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#e2b54a;pointer-events:none;opacity:0;animation:purchaseTripSpark .7s ease-out both}
     @keyframes purchaseTripMerged{0%{transform:scale(.96)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
     @keyframes purchaseTripBadge{0%{opacity:0;transform:translateY(4px) scale(.8)}100%{opacity:1;transform:none}}
@@ -827,6 +827,13 @@ function tripThumbs(trip){
   const rest=trip.items.length-2;
   return '<span class="purchase-trip-thumbs" aria-hidden="true">'+shown+(rest>0?'<span>+'+rest+'</span>':'')+'</span>';
 }
+// Les vignettes déjà affichées sont réutilisées : un nouveau rendu (fusion, Annuler, synchro) ne les fait pas clignoter.
+function setTripsBody(html){
+  const kept=new Map();
+  tripsBody.querySelectorAll('img').forEach(img=>{const src=img.getAttribute('src'),list=kept.get(src)||[];list.push(img);kept.set(src,list)});
+  tripsBody.innerHTML=html;
+  tripsBody.querySelectorAll('img').forEach(img=>{const old=kept.get(img.getAttribute('src'))?.shift();if(old)img.replaceWith(old)});
+}
 function renderTripsList(){
   const now=Date.now();
   tripsList=purchaseTrips(now);tripsOpenIndex=-1;
@@ -844,10 +851,10 @@ function renderTripsList(){
     if(next!==section){section=next;html+='<h4 class="purchase-trips-section">'+tripEsc(section)+'</h4>'}
     html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'" data-trip-key="'+trip.key+'">'+tripThumbs(trip)+
       '<span class="purchase-trip-copy">'+(trip.live?'<span class="purchase-trip-live"><i aria-hidden="true"></i>En cours</span><strong>Course en cours</strong><small>depuis '+tripEsc(tripTime(trip.firstAt))+'</small>':'<strong>'+tripEsc(tripDay(trip.firstAt))+'</strong>')+'</span>'+
-      '<span class="purchase-trip-count" aria-label="'+trip.items.length+' produits">'+trip.items.length+'</span><svg class="purchase-trip-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
+      '<svg class="purchase-trip-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
   });
   html+='<p class="purchase-trips-note">Une course regroupe les produits cochés à moins de 2 h d’intervalle.</p>';
-  tripsBody.innerHTML=html;
+  setTripsBody(html);
 }
 function renderTripDetail(index){
   const trip=tripsList[index];if(!trip){renderTripsList();return}
@@ -887,7 +894,7 @@ function tripPress(event){
   if(tripsDrag||event.button>0||event.isPrimary===false||tripsDialog.dataset.step!=='list')return;
   const card=event.target.closest?.('.purchase-trip[data-trip-key]');
   if(!card||card.classList.contains('is-live')||!tripsBody.contains(card))return;
-  tripsDrag={card,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,active:false,target:null,frame:0};
+  tripsDrag={card,pointerId:event.pointerId,touch:event.pointerType==='touch',startX:event.clientX,startY:event.clientY,x:event.clientX,y:event.clientY,active:false,target:null,frame:0};
   tripsDrag.timer=setTimeout(startTripDrag,TRIP_HOLD);
 }
 function startTripDrag(){
@@ -902,6 +909,7 @@ function startTripDrag(){
   ghost.style.top=(rect.top-bodyRect.top)+'px';ghost.style.left=(rect.left-bodyRect.left)+'px';ghost.style.width=rect.width+'px';
   tripsBody.appendChild(ghost);
   drag.card.classList.add('is-drag-source');
+  const scrollTop=tripsDialog.scrollTop;tripsDialog.classList.add('is-dragging');tripsDialog.scrollTop=scrollTop;
   Object.assign(drag,{active:true,ghost,scroll:tripsDialog.scrollTop,maxScroll:Math.max(0,tripsDialog.scrollHeight-tripsDialog.clientHeight)});
   try{drag.card.setPointerCapture?.(drag.pointerId)}catch(_){}
   window.CoursesHaptics?.vibrate(10);
@@ -932,7 +940,7 @@ function autoScrollTrips(){
   drag.frame=requestAnimationFrame(autoScrollTrips);
 }
 function tripPointerMove(event){
-  const drag=tripsDrag;if(!drag||event.pointerId!==drag.pointerId)return;
+  const drag=tripsDrag;if(!drag||event.pointerId!==drag.pointerId||drag.active&&drag.touch)return;
   drag.x=event.clientX;drag.y=event.clientY;
   if(!drag.active){if(Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>TRIP_SLOP)endTripDrag();return}
   event.preventDefault();moveTripDrag();
@@ -940,7 +948,23 @@ function tripPointerMove(event){
 function tripPointerEnd(event){
   const drag=tripsDrag;if(!drag||event.pointerId!==drag.pointerId)return;
   if(!drag.active){endTripDrag();return}
-  const target=event.type==='pointerup'?drag.target:null;
+  // Au doigt, la fin vient de touchend : iOS peut envoyer pointercancel en bas d'une liste qui défile.
+  if(drag.touch)return;
+  finishTripDrag(event.type==='pointerup');
+}
+function tripTouchMove(event){
+  const drag=tripsDrag;if(!drag?.active)return;
+  if(event.cancelable)event.preventDefault();
+  const touch=drag.touch&&event.touches[0];if(!touch)return;
+  drag.x=touch.clientX;drag.y=touch.clientY;moveTripDrag();
+}
+function tripTouchEnd(event){
+  const drag=tripsDrag;if(!drag?.active||!drag.touch||event.touches.length)return;
+  finishTripDrag(event.type==='touchend');
+}
+function finishTripDrag(drop){
+  const drag=tripsDrag;if(!drag)return;
+  const target=drop?drag.target:null;
   const fromKey=Number(drag.card.dataset.tripKey),toKey=Number(target?.dataset.tripKey);
   endTripDrag();
   tripsNoClickUntil=Date.now()+400;
@@ -951,6 +975,7 @@ function endTripDrag(){
   if(drag.timer)clearTimeout(drag.timer);
   if(drag.frame)cancelAnimationFrame(drag.frame);
   drag.ghost?.remove();drag.card.classList.remove('is-drag-source');drag.target?.classList.remove('is-merge-target');
+  if(drag.active){const scrollTop=tripsDialog.scrollTop;tripsDialog.classList.remove('is-dragging');tripsDialog.scrollTop=scrollTop}
   if(tripsDeferred){tripsDeferred=false;scheduleTripsRender()}
 }
 function tripSparkles(card){
@@ -1023,7 +1048,9 @@ function installTrips(){
   tripsDialog.addEventListener('pointerup',tripPointerEnd);
   tripsDialog.addEventListener('pointercancel',tripPointerEnd);
   // Pendant le glissement, le doigt déplace la course au lieu de faire défiler la fenêtre.
-  tripsDialog.addEventListener('touchmove',event=>{if(tripsDrag?.active)event.preventDefault()},{passive:false});
+  tripsDialog.addEventListener('touchmove',tripTouchMove,{passive:false});
+  tripsDialog.addEventListener('touchend',tripTouchEnd);
+  tripsDialog.addEventListener('touchcancel',tripTouchEnd);
   tripsDialog.addEventListener('contextmenu',event=>{if(event.target.closest?.('.purchase-trip'))event.preventDefault()});
   tripsDialog.addEventListener('close',()=>{endTripDrag();hideTripsUndo()});
   button.addEventListener('click',openTrips);

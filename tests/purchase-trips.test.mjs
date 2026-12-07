@@ -177,6 +177,26 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.doesNotMatch(source.match(/@keyframes purchaseTripMerged\{.*?\}\}/)[0],/shadow/);
   assert.match(source,/<span>Courses fusionnées<\/span><button type="button">Annuler<\/button>/);
   assert.match(source,/\.purchase-trips-dialog\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none\}/,'aucun texte de l’Historique ne se sélectionne (jour, produits)');
-  assert.match(source,/addEventListener\('touchmove',event=>\{if\(tripsDrag\?\.active\)event\.preventDefault\(\)\},\{passive:false\}\)/);
+  assert.match(source,/addEventListener\('touchmove',tripTouchMove,\{passive:false\}\)/);
+  assert.match(source,/if\(event\.cancelable\)event\.preventDefault\(\);/);
+  // Au doigt, iOS peut envoyer pointercancel en bas d'une liste qui défile : la fin du glissement vient de touchend.
+  assert.match(source,/if\(drag\.touch\)return;\n  finishTripDrag\(event\.type==='pointerup'\);/);
+  assert.match(source,/addEventListener\('touchend',tripTouchEnd\)/);
+  assert.match(source,/\.purchase-trips-dialog\.is-dragging\{overflow-y:hidden!important\}/);
   assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip\.is-merged,\.purchase-trip-merged\{animation:none\}\.purchase-trip-spark\{display:none\}\}/);
+});
+
+test('un nouveau rendu de la liste réutilise les vignettes affichées (aucun clignotement après fusion ou Annuler)',()=>{
+  const helper=slice('function setTripsBody(html){','function renderTripsList(){');
+  assert.match(helper,/kept\.get\(img\.getAttribute\('src'\)\)\?\.shift\(\);if\(old\)img\.replaceWith\(old\)/);
+  const list=slice('function renderTripsList(){','function renderTripDetail(');
+  assert.match(list,/setTripsBody\(html\);/);
+  assert.doesNotMatch(list,/tripsBody\.innerHTML=html/);
+});
+
+test('la liste de l’Historique n’affiche plus de pastille de nombre à droite (la date est dans le titre)',()=>{
+  const list=slice('function renderTripsList(){','function renderTripDetail(');
+  assert.doesNotMatch(list,/purchase-trip-count/);
+  assert.doesNotMatch(source,/\.purchase-trip-count\{/);
+  assert.match(list,/'<span class="purchase-trip-copy">'/);
 });
