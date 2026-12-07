@@ -201,7 +201,7 @@ test('la liste de l’Historique n’affiche plus de pastille de nombre à droit
   assert.match(list,/'<span class="purchase-trip-copy">'/);
 });
 
-test('les vignettes d’une course se chevauchent peu : aucun produit caché par la vignette suivante',()=>{
-  assert.match(source,/\.purchase-trip-thumbs\{display:flex;flex:0 0 auto;width:104px\}/);
-  assert.match(source,/\.purchase-trip-thumbs>span\{width:38px;height:38px;margin-left:-5px;/);
+test('les vignettes d’une course ne se chevauchent plus : aucun produit caché par la vignette suivante',()=>{
+  assert.match(source,/\.purchase-trip-thumbs\{display:flex;gap:3px;flex:0 0 auto;width:120px\}/);
+  assert.match(source,/\.purchase-trip-thumbs>span\{width:38px;height:38px;margin-left:0;/);
 });
