@@ -380,7 +380,7 @@ const WHATS_NEW=Object.freeze({
     'Poids affiché dans Ma liste, ajouté à celui des recettes'
   ]),
   939:Object.freeze([
-    'Favoris partagés entre tes appareils'
+    'Favoris partagés entre vos appareils'
   ]),
   946:Object.freeze([
     'Clavier plus fluide : un seul toucher, la page ne bouge plus',
@@ -394,13 +394,13 @@ const WHATS_NEW=Object.freeze({
     'Raisin : appui long pour choisir le poids'
   ]),
   949:Object.freeze([
-    'Catalogue : bouton ticket pour revoir tes courses passées',
+    'Catalogue : bouton ticket pour revoir vos courses passées',
     'Une course regroupe les produits cochés à moins de 2 h',
     'Les grammes, cl et pièces sont gardés dans l’historique'
   ]),
   950:Object.freeze([
     'Historique : appui long sur une course pour la déplacer',
-    'Lâche-la sur une autre course : les deux fusionnent',
+    'Lâchez-la sur une autre course : les deux fusionnent',
     '« Annuler » reste disponible 5 secondes'
   ])
 });
