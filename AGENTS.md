@@ -163,6 +163,8 @@ L'apparence est commune à toute l'application : réutiliser les variables de `c
 
 `bash scripts/validate_repo.sh` vérifie la syntaxe de tous les fichiers JavaScript et lance toute la suite `tests/*.test.mjs` ; elle doit rester verte. Ajouter ou ajuster les tests du comportement modifié. Ne jamais supprimer ni affaiblir un test ou un invariant existant pour faire passer un changement ; si un test doit changer parce que le comportement demandé change, le dire explicitement dans le commit.
 
+Ne jamais figer le numéro de version courant dans un test (`'v980'`, `?v=980`, `courses-app-v980-r1`…) : les intégrations automatiques (produits, plats, suppressions, photos) incrémentent la version puis relancent la validation avant de publier, et un tel test bloque toutes les intégrations suivantes. Lire la version dans le dépôt (`APP_VERSION`, `CACHE` de `sw.js`) et vérifier la cohérence, ou utiliser une borne minimale. `validate_repo.sh` le vérifie automatiquement via `scripts/check_integration_bump.py`, qui simule une intégration (version N+1) et relance toute la suite.
+
 ## Module propriétaire et factorisation
 
 Pour modifier un comportement existant, modifier le module qui en est propriétaire. Ne pas ajouter un script correctif, une interception de clic, un MutationObserver ou une surcharge CSS uniquement pour contourner ce module.

@@ -1,0 +1,27 @@
+# Audit de proportions — complément au lot v982
+
+Consultation des sources le 9 décembre 2026. Base : main v980, puis les commits de préproduction v981/v982 de la PR #150. Le complément est intégré sur la même branche pour éviter une troisième PR dépendante. Valeurs culinaires de référence pour deux personnes, pas des normes obligatoires. Aucun changement de produit, d'unité, de format d'achat, de sécurité ou de synchronisation.
+
+## Ajustements
+
+| Recette | Avant → après | Comparaison et décision |
+| --- | --- | --- |
+| Tacos bœuf | Galettes de blé : 2 → 4 | [Charal](https://www.charal.fr/recette/tacos-a-partager-au-boeuf-hache/) : 8 petites tortillas et 400 g de bœuf/4. [Bonduelle](https://www.bonduelle.fr/recette/r/classiques-tacos/frf0120) : 8 tortillas/4, garniture différente. Convention de deux tacos par personne, cohérente avec les fajitas ; ne pas assimiler aux grands wraps. |
+| Boulettes sauce tomate | Chapelure : 40 → 25 g | [Cuisine et Vins de France](https://www.marieclaire.fr/cuisine/recette-de-boulettes-de-viande-sauce-tomate-facile,1511018.asp) : 40 g pour 500 g de viande/4, avec un œuf. [Croq'Kilos](https://www.croq-kilos.com/actus/recette-de-boulettes-de-boeuf-a-la-sauce-tomate) : 20 g pour 200 g de viande/2. [Grand Frais](https://www.grandfrais.com/recettes/boulettes-de-boeuf-napolitaines) : variante plus riche en chapelure (100 g pour 500 g de viande, 2 œufs/4). Retenir un ratio modéré de 10 % du poids de viande, sans changer l'œuf ni la sauce. |
+| Boulettes riz | Chapelure : 40 → 25 g | Mêmes références de boulettes ; Croq'Kilos inclut du riz et Grand Frais le suggère en accompagnement. Même base de 250 g de viande, même liant, aucun coefficient enfant automatique. |
+| Gratin pommes de terre jambon | Fromage râpé : 100 → 60 g | [ADMR Haute-Corse](https://www.admr2b.org/recette-gratin-de-pommes-de-terre-et-jambon/) : 120 g pour 1,2 kg de pommes de terre/4–6. [Popotam](https://popotam.fr/recettes/gratin-de-pommes-de-terre-au-jambon-et-a-la-creme) : 50 g pour 350 g de pommes de terre/2. Retenir 60 g pour 500 g de pommes de terre, entre les ratios ; ne pas changer les quantités de crème ou jambon sans meilleure convergence. |
+| Gratin brocoli poulet | Fromage râpé : 80 → 50 g | [Supertoinette](https://www.supertoinette.com/recette/7008/gratin-de-brocolis-au-poulet.html) : 100 g de gruyère/4 avec béchamel. [Elle & Vire](https://www.elle-et-vire.com/fr/fr/recettes/gratin-cremeux-de-poulet-chou-fleur-et-brocoli/) : 75 g de fromage râpé/4, variante chou-fleur et lardons. Conserver 50 g pour deux et les autres ingrédients. |
+
+## Comparaisons sans correction
+
+| Plat(s) | Quantités comparées et décision |
+| --- | --- |
+| Wrap poulet crudités | [Florette](https://florette.fr/recettes/wraps-poulet-crudites-3/) et [Cuisine et Vins de France](https://www.marieclaire.fr/cuisine/recette-de-wraps-au-houmous-crudites-et-restes-de-poulet,1514656.asp) : 4 grandes galettes/4. Garder deux wraps pour deux, contrairement aux petits tacos ; variantes de garniture. |
+| Salade César | [Meilleur du Chef](https://www.meilleurduchef.com/fr/recette/salade-cesar.html) : 200 g de poulet cuit et 50 g de parmesan/2. [Plassiette](https://plassiette.com/recettes/salade-cesar-poulet) : 220 g de poulet, 30 g parmesan/2, sauce différente. Les 200 g et 40 g actuels sont plausibles, sans confondre poids cru et cuit. |
+| Saumon riz brocoli ; Saumon brocoli | [Cuisine et Vins de France](https://www.marieclaire.fr/cuisine/recette-de-saumon-roti-au-citron-riz-et-brocoli,1522687.asp) : 500 g saumon, 250 g riz sec, 600 g brocoli/4. [Plassiette](https://plassiette.com/recettes/saumon-riz-brocolis) : 260 g saumon, 140 g riz, 240 g brocoli/2. Les portions actuelles restent proches ; ne pas créer un coefficient enfant. |
+| Saucisses pommes de terre ; Poêlée pommes de terre saucisses | [Moulinex](https://www.moulinex.fr/recette/detail/PRO/saucisses-en-cocotte-et-pommes-de-terre/3231576) : 2 saucisses, 500 g pommes de terre/2, en cocotte avec coulis. [Popotam](https://popotam.fr/recettes/poelee-de-pommes-de-terre-et-saucisses) : 2 saucisses, 300 g pommes de terre, 1 oignon/2. Les deux fiches de l'application ont exactement les mêmes ingrédients et besoins. Garder les quantités et les deux identifiants ; une suppression nécessite une étude des favoris, notes historiques, personnalisation et références. |
+| Riz au lait | [750g](https://www.750g.com/riz-au-lait-de-ma-grand-mere-r10024.htm) : 100 g riz rond/1 l lait/4 ; [Saveurs](https://www.saveurs-magazine.fr/recettes/riz-au-lait-a-la-vanille-la-recette-ultra-cremeuse/) : 120 g/1 l/4. Garder 60 g/500 ml. Le riz rond serait préférable au riz long pour la texture, mais substitution reportée comme pour risotto/sushis, aucune réinterprétation des notes. |
+
+## Vérifications
+
+Comparaison avant/après de 88 recettes / 4836 calculs de portions : 4776 identiques, 60 modifiés ; 20753 assertions isolées, incluant la comparaison des formats d'achat, les anciennes personnalisations, les notes partagées et le cumul/annulation simulés. Les 4 tests permanents de proportions étendus ont également passé 454 assertions dans le harnais JS isolé. Validation GitHub et navigateur restent distinctes de ces essais ; aucun accès réel à HA/Supabase/iOS. Le présent audit compare 12 fiches dont 5 corrigées, les variantes restant documentées. Ne pas considérer les 88 recettes comme toutes validées par deux sources quantitatives.
