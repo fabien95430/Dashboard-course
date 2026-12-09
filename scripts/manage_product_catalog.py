@@ -172,6 +172,8 @@ def bump_common_versions(
     index_text: str,
     new_version: int,
     shell_assets: list[str],
+    *,
+    catalog_quantities_asset: str,
 ) -> tuple[str, str, str, str]:
     catalog_text = re.sub(
         r"(dish-local-images\.js\?v=)\d+",
@@ -209,6 +211,13 @@ def bump_common_versions(
         index_text,
         count=1,
     )
+    index_text, count = re.subn(
+        r'(<script src=")\./js/catalog/catalog-quantities\.js\?v=\d+(" data-catalog-quantities="script">)',
+        lambda match: match.group(1) + catalog_quantities_asset + match.group(2),
+        index_text,
+    )
+    if count != 1:
+        fail('Référence unique de catalog-quantities.js introuvable dans index.html')
     return catalog_text, local_text, sw_text, index_text
 
 
@@ -297,6 +306,7 @@ def delete_product(requested: str) -> dict:
         index_text,
         new_version,
         [f'./js/catalog/catalog.js?v={new_version}', catalog_quantities_asset, f'./js/catalog/dish-local-images.js?v={new_version}'],
+    catalog_quantities_asset=catalog_quantities_asset,
     )
 
     filename = base.slugify(name) + '.webp'
@@ -382,6 +392,7 @@ def delete_dish(requested: str) -> dict:
             catalog_quantities_asset,
             f'./js/catalog/dish-local-images.js?v={new_version}',
         ],
+    catalog_quantities_asset=catalog_quantities_asset,
     )
 
     image_path = ROOT / 'www' / 'Plats' / filename
