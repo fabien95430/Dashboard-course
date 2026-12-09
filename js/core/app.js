@@ -651,6 +651,8 @@ async function performFavoritesSync(){
   const result=await client.request({type:'todo/item/list',entity_id:FAVORITES_SHARED_ENTITY});
   if(!Array.isArray(result?.items))throw new Error('Favoris Home Assistant illisibles');
   if(!client.isConnected())return;
+  await syncSharedPreferences(client,result.items).catch(error=>console.warn('courses-app: préférences Home Assistant',error));
+  if(!client.isConnected())return;
   const device=favoritesDeviceId();
   const rows=result.items.map(decodeFavoritesRow).filter(Boolean);
   const own=rows.filter(row=>row.device===device);
@@ -729,6 +731,41 @@ async function connectFavoritesShared({newConnection=false}={}){
   try{return await job}
   catch(error){console.warn('courses-app: connexion favoris Home Assistant',error);return false}
   finally{if(favoritesShared.connecting===job)favoritesShared.connecting=null}
+}
+/* Préférences du compte administrateur partagées entre ses appareils (Réglages › Préférences).
+   Un seul article « Préférences » de `todo.courses_demandes` porte la dernière version enregistrée,
+   horodatée : la plus récente l'emporte, sur cet appareil comme dans Home Assistant. Même passage que
+   les favoris (abonnement WebSocket, sans polling). Une préférence jamais enregistrée sur un appareil
+   (horodatage absent) ne remplace pas celle du compte. Le mode famille passe par Supabase. */
+const PREFERENCES_SHARED_PREFIX='courses-account-preferences-v1:';
+const PREFERENCES_SHARED_LABEL='Préférences';
+function decodePreferencesRow(row){
+  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(PREFERENCES_SHARED_PREFIX))return null;
+  let payload;
+  try{payload=JSON.parse(row.description.slice(PREFERENCES_SHARED_PREFIX.length))}catch(_){return null}
+  const at=Math.floor(Number(payload?.at));
+  if(payload?.v!==1||!Number.isFinite(at)||at<=0||!payload.prefs||typeof payload.prefs!=='object'||Array.isArray(payload.prefs))return null;
+  return {at:Math.min(at,Date.now()+86400000),prefs:PREFERENCES.normalize(payload.prefs),item:String(row.uid||row.summary||'')};
+}
+function preferencesDescription(prefs,at){
+  return PREFERENCES_SHARED_PREFIX+JSON.stringify({v:1,at,prefs:PREFERENCES.normalize(prefs)});
+}
+async function syncSharedPreferences(client,items){
+  const [latest,...duplicates]=items.map(decodePreferencesRow).filter(Boolean).sort((a,b)=>b.at-a.at);
+  const localAt=PREFERENCES.updatedAt();
+  if(latest&&latest.at>localAt)PREFERENCES.adopt(latest.prefs,latest.at);
+  for(const row of duplicates){
+    if(!client.isConnected())return;
+    if(row.item)await client.callService('todo','remove_item',{entity_id:FAVORITES_SHARED_ENTITY,item:row.item});
+  }
+  if(!client.isConnected()||!localAt||(latest&&latest.at>=localAt))return;
+  const description=preferencesDescription(PREFERENCES.read(),localAt);
+  if(!latest){
+    await client.callService('todo','add_item',{entity_id:FAVORITES_SHARED_ENTITY,item:PREFERENCES_SHARED_LABEL,description});
+  }else{
+    if(!latest.item)throw new Error('Identifiant préférences indisponible');
+    await client.callService('todo','update_item',{entity_id:FAVORITES_SHARED_ENTITY,item:latest.item,description});
+  }
 }
 /* « À racheter » (js/catalog/repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
    prochaine course. Ils remontent en tête de Favoris avec la mention « À racheter ». */
@@ -3805,14 +3842,25 @@ function removeMissingProduct(id){
   window.CoursesHaptics?.play('tick');
 }
 
-function openPreferences(){
-  const dialog=UI.preferencesDialog;
+function fillPreferencesForm(){
   UI.preferencesListSort.value=state.preferences.listSort;
   UI.preferencesStartView.value=state.preferences.startView;
   UI.preferencesHideAdded.checked=state.preferences.hideAdded;
   UI.preferencesSmartFavorites.checked=state.preferences.smartFavorites;
-  showNeutralDialog(dialog);
 }
+function openPreferences(){
+  fillPreferencesForm();
+  showNeutralDialog(UI.preferencesDialog);
+}
+/* Préférences reçues d'un autre appareil du compte (Supabase ou Home Assistant). L'ouverture
+   choisie s'applique au lancement suivant ; le reste s'affiche tout de suite. */
+window.addEventListener(PREFERENCES.changedEvent,()=>{
+  state.preferences=PREFERENCES.read();
+  if(UI.preferencesDialog?.open)fillPreferencesForm();
+  renderProducts();
+  renderList();
+  renderSettingsPage();
+});
 function savePreferencesSettings(){
   const nextSort=UI.preferencesListSort.value;
   const nextStartView=UI.preferencesStartView.value;
@@ -3823,6 +3871,7 @@ function savePreferencesSettings(){
   smartFavorites:UI.preferencesSmartFavorites.checked
 });
   persistPreferences();
+  void requestFavoritesSync()?.catch(()=>{});
   renderProducts();
   renderList();
   renderSettingsPage();

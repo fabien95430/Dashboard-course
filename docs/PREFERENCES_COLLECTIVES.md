@@ -1,8 +1,10 @@
 # Installation de la protection des préférences collectives — v979
 
-**Migration préparée, non exécutée sur Supabase. Son installation exige l’autorisation explicite du propriétaire. La publication sur main exige un accord distinct.**
+**Migration installée le 9 décembre 2026 sur le projet Supabase `courses-famille`, après sauvegarde (schéma privé `sauvegarde_v979`) et validation. Ne pas la réexécuter : elle est réexécutable sans effet, mais inutile. Le déclencheur est conservé définitivement.**
 
-Fichier : [`supabase/09-preferences-collectives.sql`](../supabase/09-preferences-collectives.sql).
+Numérotée `10-` depuis l’intégration de `09-preferences.sql` (préférences du foyer en temps réel, v977) : elle s’applique après ce fichier, et les deux sont indépendants (le temps réel ne fait que publier les lignes que le déclencheur protège).
+
+Fichier : [`supabase/10-preferences-collectives.sql`](../supabase/10-preferences-collectives.sql).
 
 ## Portée
 
@@ -22,7 +24,7 @@ Cette protection contre les clients ignorant la clé complète le CAS de v979 : 
    ```
 
    Conserver ce fichier dans un emplacement privé : il contient des préférences de familles. Ne pas le committer.
-3. Dans l’éditeur SQL Supabase du bon projet, exécuter **le fichier entier** `09-preferences-collectives.sql`. Son bloc `begin/commit` remplace ses propres définitions sans changer les lignes.
+3. Dans l’éditeur SQL Supabase du bon projet, exécuter **le fichier entier** `10-preferences-collectives.sql`. Son bloc `begin/commit` remplace ses propres définitions sans changer les lignes.
 4. Contrôler l’installation et comparer les politiques/droits à l’état sauvegardé :
 
    ```sql

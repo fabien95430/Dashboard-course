@@ -375,10 +375,6 @@ function syncListConfirmation(event){
      installée ou en cours d'installation (COURSES_APP_UPDATE), cette page ne présente rien et la
      suivante montrera tout d'un coup. */
 const WHATS_NEW=Object.freeze({
-  977:Object.freeze([
-    'Des portions adaptées à chaque préparation',
-    'Quantités de courses plus précises pour les recettes'
-  ]),
   931:Object.freeze([
     'Appui long sur + pour choisir le poids exact',
     'Poids affiché dans Ma liste, ajouté à celui des recettes'
@@ -406,6 +402,14 @@ const WHATS_NEW=Object.freeze({
     'Historique : appui long sur une course pour la déplacer',
     'Lâchez-la sur une autre course : les deux fusionnent',
     '« Annuler » reste disponible 5 secondes'
+  ]),
+  977:Object.freeze([
+    'Vos préférences d’affichage suivent votre compte',
+    'Tri de Ma liste et options identiques sur vos téléphones'
+  ]),
+  980:Object.freeze([
+    'Des portions adaptées à chaque préparation',
+    'Quantités de courses plus précises pour les recettes'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

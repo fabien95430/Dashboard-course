@@ -34,6 +34,8 @@ function harness({usage={},items=[],remote={},family=false,demo=false,connected=
     saveJson:(key,value)=>storage.set(key,JSON.stringify(value)),
     secureRandomToken:length=>'ab'.repeat(length),
     renderProducts:()=>{renders++},
+    // Préférences du compte (même passage Home Assistant) : jamais enregistrées ici, rien à publier.
+    PREFERENCES:{updatedAt:()=>0,read:()=>({}),normalize:value=>value,adopt(){}},
     console,JSON,Object,Math,Number,String,Array,Date,Set,Map,Error,
     window:{COURSES_HA_CLIENT:client,COURSES_REPURCHASE_SOON:{suggestions:()=>[]}}};
   vm.runInNewContext(app.slice(a,b)+';this.api={recordUsage,favorites,connectFavoritesShared,favoritesDeviceId};',context);

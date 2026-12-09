@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
 const db=new PGlite(),read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const migration=read('supabase/09-preferences-collectives.sql'),schema=read('supabase/01-famille.sql');
+const migration=read('supabase/10-preferences-collectives.sql'),schema=read('supabase/01-famille.sql');
 const key='courses-dish-collective-overrides-v1',a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
 const q=(sql,args=[])=>db.query(sql,args);
 try{

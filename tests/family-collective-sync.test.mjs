@@ -82,7 +82,7 @@ test('absence initiale de ligne : insertion concurrente reprise après conflit d
  await Promise.all([a.api.pushPreferences(),b.api.pushPreferences()]);assert.equal(map(a)[Q].Lardons,300);assert.equal(map(a)[T].Saumon,700);
 });
 test('SQL préparé : protection ciblée, réexécutable, sans changement de RLS ni droits',()=>{
- const sql=read('supabase/09-preferences-collectives.sql');assert.match(sql,/create or replace function/);assert.match(sql,/drop trigger if exists/);
+ const sql=read('supabase/10-preferences-collectives.sql');assert.match(sql,/create or replace function/);assert.match(sql,/drop trigger if exists/);
  assert.match(sql,/old\.donnees \? 'courses-dish-collective-overrides-v1'/);assert.match(sql,/and not \(new\.donnees \?/);
  assert.doesNotMatch(sql,/\b(?:grant|revoke|create policy|alter policy|disable row level security)\b/i);
 });
