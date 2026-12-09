@@ -58,7 +58,12 @@ test('les nouvelles recettes ont une quantité par ingrédient et le fichier est
   assert.match(quantities,/'Steak tartare':\{'Bœuf':300,'Cornichon':40,'Échalotes':50,'Moutarde':15,'Œufs':2,'Persil':8\}/);
   const version=read('js/catalog/dish-local-images.js').match(/const APP_VERSION='v(\d+)'/)?.[1];
   assert.ok(version,'Version de l’application introuvable');
-  assert.match(read('js/catalog/catalog.js'),new RegExp(`catalog-quantities\\.js\\?v=${version}(?!\\d)`));
+  // Le fichier des quantités garde sa propre révision (une intégration qui ne le modifie
+  // pas ne l’incrémente pas) : elle doit être ≤ version de l’app et identique partout.
+  const revision=read('js/catalog/catalog.js').match(/catalog-quantities\.js\?v=(\d+)/)?.[1];
+  assert.ok(revision&&Number(revision)<=Number(version),'révision de catalog-quantities.js cohérente');
+  assert.match(read('index.html'),new RegExp(`catalog-quantities\\.js\\?v=${revision}(?!\\d)`));
+  assert.match(read('sw.js'),new RegExp(`catalog-quantities\\.js\\?v=${revision}(?!\\d)`));
 });
 
 test('les générations de plats reçoivent une vraie image de référence et un cadrage adapté aux cartes',()=>{
