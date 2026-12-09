@@ -424,6 +424,15 @@ def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tup
     if count != 3:
         fail("Badges de version visibles introuvables dans index.html")
     index_text = re.sub(r"(catalog\.js\?v=)\d+", rf"\g<1>{new_version}", index_text, count=1)
+    # Le script initial des quantités dans index.html suit la même URL que le catalogue et le précache.
+    catalog_quantities_asset = f"./js/catalog/catalog-quantities.js?v={new_version}"
+    index_text, count = re.subn(
+        r'(<script src=")\./js/catalog/catalog-quantities\.js\?v=\d+(" data-catalog-quantities="script">)',
+        lambda match: match.group(1) + catalog_quantities_asset + match.group(2),
+        index_text,
+    )
+    if count != 1:
+        fail("Référence unique de catalog-quantities.js introuvable dans index.html")
 
     filename = ("enfant-" if child else "") + slugify(name) + ".png"
     image_path = ROOT / "www" / "Plats" / filename
