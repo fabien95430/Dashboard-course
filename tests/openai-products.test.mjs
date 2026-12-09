@@ -359,3 +359,23 @@ else:
   const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr||result.stdout);
 });
+
+test('les riz réutilisent le vrai sachet bleu nuit de Riz blanc : seule la fenêtre change',()=>{
+  const program=String.raw`
+import sys
+sys.path.insert(0,'scripts')
+import integrate_product_openai as p
+assert 'paquet bleu,' not in p.VISUAL_FAMILY_RULES['rice'], 'ancienne consigne « paquet bleu » réintroduite'
+assert 'bleu nuit' in p.VISUAL_FAMILY_RULES['rice']
+for name in ('Riz rond','Riz carnaroli'):
+    rule=p.reference_edit_rule(name,'Épicerie','Pâtes, riz & céréales')
+    assert rule and rule['reference']=='www/Items/riz-blanc.webp', name
+assert p.reference_edit_rule('Riz blanc','Épicerie','Pâtes, riz & céréales') is None
+payload,_=p._reference_edit_input(p.REFERENCE_EDIT_RULES['rice'],'grains ronds','gpt-image-2.5-flare')
+assert 'sachet' in payload['prompt'] and 'carton' not in payload['prompt']
+cereal,_=p._reference_edit_input(p.REFERENCE_EDIT_RULES['cereal_boxes'],'x','gpt-image-2.5-flare')
+assert 'carton' in cereal['prompt']
+`;
+  const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr||result.stdout);
+});

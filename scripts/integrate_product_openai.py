@@ -276,7 +276,7 @@ VISUAL_FAMILY_RULES = {
     "sauces": "Référence canonique www/Items/mayonnaise.webp : reprendre exactement bocal en verre aux épaules arrondies, couvercle doré, grande étiquette crème centrale rectangulaire à coins arrondis avec double filet fin. Garder les proportions, la forme, le cadrage, l'étiquette SANS TEXTE NI PICTOGRAMME. Changer le contenu et l'accent discret selon la sauce ; ne pas inventer flacon souple, tube ou bol. Exclut huiles, vinaigres, confitures, miel, crèmes et pâtes à tartiner sucrées.",
     "spices": "Référence canonique www/Items/paprika.webp : exactement le même petit bocal rigide en verre, couvercle doré, petite étiquette crème centrale en cartouche à coins décoratifs et double filet brun cannelle SANS TEXTE NI PICTOGRAMME. Seul le contenu exact change : gousses entières pour Vanille, piments séchés pour Chili, ni moulins ni sachets.",
     "pasta": "Modèle paquet beige de pâtes à grande fenêtre : même forme, volume, palette beige et marges, aucune désignation ni mot ; montrer majoritairement les pâtes de la FORME EXACTE du nom. Pour Gnocchis, petites coquilles creuses striées dans le modèle Conchiglie, jamais des boulettes de pomme de terre.",
-    "rice": "Modèle riz validé : paquet bleu, large fenêtre laissant voir davantage de riz que d'emballage, petite zone beige en bas ; grains et couleurs naturelles propres à la variété, aucun bol, nom ni produit hors paquet.",
+    "rice": "Modèle riz validé (Riz blanc) : sachet doypack bleu nuit à fermeture dorée et petit épi doré en haut, grande fenêtre transparente laissant voir le riz, étiquette crème en bas avec paysage et épi dorés ; seuls les grains changent, avec la forme et la couleur naturelles propres à la variété. Aucun bol, nom ni produit hors du sachet.",
     "grains": "Polenta et Quinoa en sachet crème/ocre existant, Boulgour et Semoule en sachet kraft/crème de leur famille ; même fenêtre et contenu naturel sans bol ni texte inventé.",
     "flours": "Conserver les emballages poudre de famille en sachets kraft/crème fermés avec une discrète illustration imprimée si déjà validée ; jamais poudre en bol, sac ouvert ou ingrédient physique autour.",
     "sugar": "Conserver les bocaux à couvercle bois déjà validés avec petits tas de sucre et étiquettes harmonisées : textures blanc cristallisé, poudre fine ou roux distinctes. Ne pas appliquer le bocal des épices.",
@@ -411,6 +411,7 @@ PRODUCT_VISUAL_FAMILY = {
     "Riz jasmin": "rice",
     "Riz long": "rice",
     "Riz noir": "rice",
+    "Riz rond": "rice",
     "Riz rouge": "rice",
     "Riz sauvage": "rice",
     "Polenta": "grains",
@@ -716,6 +717,17 @@ REFERENCE_EDIT_RULES = {
         "reference": "www/Items/cereales-lion.webp",
         "region": (0.355, 0.495, 0.755, 0.755),
     },
+    # Fenêtre mesurée : seule zone qui diffère entre les 11 sachets de riz validés.
+    "rice": {
+        "reference": "www/Items/riz-blanc.webp",
+        "region": (0.205, 0.235, 0.80, 0.825),
+        "prompt": (
+            "L'image fournie EST le GABARIT CANONIQUE. Ne recrée pas le sachet. "
+            "Ne modifie ni le sachet bleu nuit, ni la fermeture dorée, ni l'étiquette crème "
+            "et son paysage, ni la perspective, ni les marges. Seuls les grains de riz visibles "
+            "dans la fenêtre transparente du masque doivent changer. "
+        ),
+    },
 }
 
 
@@ -788,12 +800,11 @@ def _reference_edit_input(rule: dict, prompt: str, model: str) -> tuple[dict,byt
     return {
         "model":model,"images":[{"image_url":data_url(image)}],
         "mask":{"image_url":data_url(mask)},
-        "prompt":(
+        "prompt":rule.get("prompt",
             "L'image fournie EST le GABARIT CANONIQUE. Ne recrée pas le carton. "
             "Ne modifie ni la boîte, ni les bandeaux, ni le grand épi, "
             "ni la perspective, ni les marges. Seules les céréales dans "
-            "la fenêtre transparente du masque doivent changer. "+prompt
-        ),
+            "la fenêtre transparente du masque doivent changer. ")+prompt,
         "size":PRODUCT_IMAGE_SIZE,"quality":"high","output_format":"webp",
         "output_compression":PRODUCT_IMAGE_COMPRESSION,
         "background":"transparent","n":1,
