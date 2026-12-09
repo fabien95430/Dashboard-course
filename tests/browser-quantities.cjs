@@ -33,12 +33,13 @@ const server=http.createServer((req,res)=>{
     browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
     const cases=[
       {dish:'Quiche lorraine',ingredient:'Pâte brisée',servings:7,expected:2,editor:true},
-      {dish:'Tarte tomate mozzarella',ingredient:'Tomates',servings:2,expected:6},
+      {dish:'Tarte tomate mozzarella',ingredient:'Tomates',servings:2,expected:6,badge:'✓'},
+      {dish:'Couscous merguez',ingredient:'Courgettes',servings:2,expected:2,badge:'✓',needLabel:'Besoin : 150 g'},
       {dish:'Spaghetti bolognaise',ingredient:'Ail',servings:2,expected:1,badge:'1',needLabel:'Besoin : env. 2 gousses'},
       {dish:'Curry pois chiches',ingredient:'Pois chiches',servings:2,expected:1},
       {dish:'Risotto poulet',ingredient:'Riz long',servings:2,expected:1,riceDefaults:true},
       {dish:'Pâtes tomate mozzarella',ingredient:'Mozzarella',servings:4,expected:2},
-      {dish:'Penne poulet crème',ingredient:'Poulet',servings:8,expected:10},
+      {dish:'Penne poulet crème',ingredient:'Poulet',servings:8,expected:10,badge:'✓'},
       {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3},
       {dish:'Spaghetti carbonara',ingredient:'Œufs',servings:4,expected:1},
       {dish:'Spaghetti carbonara',ingredient:'Spaghetti',servings:4,expected:1},
@@ -119,6 +120,15 @@ const server=http.createServer((req,res)=>{
         assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
         assert.equal(await row.locator('.dish-ingredient-check').textContent(),scenario.badge||'×'+scenario.expected);
         if(scenario.needLabel)assert.equal(await row.locator('.dish-ingredient-pack').textContent(),scenario.needLabel);
+        if(scenario.badge==='✓'){
+          await row.click();
+          assert.equal(await row.getAttribute('aria-pressed'),'false');
+          assert.equal(await row.locator('.dish-ingredient-check').textContent(),'');
+          await row.click();
+          assert.equal(await row.getAttribute('aria-pressed'),'true');
+          assert.equal(await row.locator('.dish-ingredient-check').textContent(),'✓');
+          assert.equal(await row.getAttribute('data-dish-quantity'),String(scenario.expected));
+        }
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
           if(name===scenario.ingredient||(scenario.partial&&name==='Sucre'))continue;

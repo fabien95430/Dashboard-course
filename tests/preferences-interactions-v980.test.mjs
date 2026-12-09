@@ -145,23 +145,24 @@ test('chargement : préférences d’affichage adoptées par le service, clés f
   assert.equal(shared.writes,0,'aucune écriture inutile juste après le chargement');
 });
 
-test('v980 : versions, cache et notes de nouveautés cohérents après l’intégration',()=>{
+test('versions, cache et notes de nouveautés cohérents après l’intégration',()=>{
   const html=read('index.html'),sw=read('sw.js'),ui=read('js/ui/app-ui.js');
-  // Version lue dans le dépôt : les intégrations OpenAI incrémentent la version
-  // (v981, v982…) et ne doivent pas être bloquées par une valeur figée.
-  const version=sw.match(/const CACHE='courses-app-v(\d+)-r\d+'/)?.[1];
-  assert.ok(version&&Number(version)>=980,'version du cache lisible et ≥ v980');
   const markers=[...html.matchAll(/page-version">(v\d+)</g)].map(m=>m[1]);
-  assert.deepEqual(markers,Array(3).fill('v'+version));
-  assert.match(read('js/catalog/dish-local-images.js'),new RegExp("APP_VERSION='v"+version+"'"));
-  // Les intégrations n’incrémentent que les fichiers qu’elles modifient : chaque asset
-  // doit rester au moins en v980 et référencé de façon identique par sw.js et index.html.
-  const assetVersion=(source,path)=>Number(source.match(new RegExp(path.replace(/[./]/g,'\\$&')+'\\?v=(\\d+)'))?.[1]||0);
-  for(const file of ['catalog.js','catalog-quantities.js','dishes-ui.js','dish-local-images.js'])assert.ok(assetVersion(sw,'js/catalog/'+file)>=980,file+' ≥ v980 dans sw.js');
-  for(const file of ['js/family/family-service.js','js/ui/app-ui.js']){
-    const inSw=assetVersion(sw,file);
-    assert.ok(inSw>=980,file+' ≥ v980');
-    assert.equal(assetVersion(html,file),inSw,file+' identique dans sw.js et index.html');
+  const version=markers[0];
+  assert.match(version||'',/^v\d+$/);
+  assert.ok(Number(version.slice(1))>=980);
+  assert.deepEqual(markers,[version,version,version]);
+  assert.match(sw,new RegExp("const CACHE='courses-app-"+version+"-r\\d+'"));
+  assert.ok(read('js/catalog/dish-local-images.js').includes("APP_VERSION='"+version+"'"));
+  const catalog=read('js/catalog/catalog.js');
+  const scripts=['js/catalog/catalog.js','js/catalog/catalog-quantities.js','js/catalog/dishes-ui.js','js/catalog/dish-local-images.js','js/family/family-service.js','js/ui/app-ui.js'];
+  for(const file of scripts){
+    const re=new RegExp(file.replaceAll('.','\\.')+'\\?v=(\\d+)','g');
+    const cached=[...sw.matchAll(re)].map(m=>m[1]);
+    const loaded=[...(html+'\n'+catalog).matchAll(re)].map(m=>m[1]);
+    assert.ok(cached.length&&loaded.length,file+' : scripts présents');
+    assert.ok(cached.every(v=>v===cached[0])&&loaded.every(v=>v===cached[0]),file+' : cache et chargement cohérents');
+    assert.ok(Number(cached[0])>=980&&Number(cached[0])<=Number(version.slice(1)),file+' : version cohérente');
   }
   // Les deux notes « Nouveautés » existent sous des clés distinctes (aucune n’écrase l’autre).
   assert.match(ui,/977:Object\.freeze\(\[\s*'Vos préférences d’affichage suivent votre compte'/);

@@ -69,6 +69,14 @@ test('un appui sur un ingrédient met à jour sa seule ligne sans reconstruire l
   assert.equal(check.textContent,'×2');
   assert.equal(context.dishSheetCount.textContent,'2 ingrédients');
   assert.equal(label.textContent,'Ajouter à ma liste');
+  // Une quantité technique au poids reste interne et la coche suit la sélection.
+  row.dataset.dishSelectionBadge='true';check.textContent='✓';
+  context.toggleDishIngredient(row);
+  assert.equal(check.textContent,'');
+  assert.equal(row.dataset.dishQuantity,'2');
+  context.toggleDishIngredient(row);
+  assert.equal(check.textContent,'✓');
+  assert.equal(row.dataset.dishQuantity,'2');
   const marker=readFileSync(new URL('../js/catalog/dish-added-marker.js',import.meta.url),'utf8');
   assert.match(marker,/document\.addEventListener\('courses:dish-selection-changed',syncDialogGuard\)/);
 });
