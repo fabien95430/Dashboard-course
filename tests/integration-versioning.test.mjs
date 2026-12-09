@@ -18,6 +18,9 @@ test('l intégrateur produit révisionne catalog-quantities seulement quand il l
   assert.ok(source.includes('if quantities_changed:'));
   assert.ok(source.includes('catalog_quantities_asset=catalog_quantities_match.group(1)'));
   assert.ok(source.includes('catalog_quantities_asset,'));
+  assert.ok(source.includes('data-catalog-quantities="script"'));
+  assert.ok(source.includes('lambda match: match.group(1)+catalog_quantities_asset+match.group(2)'),
+    'le script initial dans index.html doit réutiliser la même URL que le catalogue et le précache');
 });
 
 test('la suppression applique la même règle aux quantités sans forcer les autres modules indépendants',()=>{

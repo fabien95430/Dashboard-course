@@ -993,6 +993,14 @@ def integrate_files(name: str, category: str, subgroup: str, display_mode: str, 
         base.fail("Badges de version visibles introuvables dans index.html")
     index_text=re.sub(r'(catalog\.js\?v=)\d+',rf'\g<1>{new_version}',index_text,count=1)
 
+    index_text,count=re.subn(
+        r'(<script src=")\./js/catalog/catalog-quantities\.js\?v=\d+(" data-catalog-quantities="script">)',
+        lambda match: match.group(1)+catalog_quantities_asset+match.group(2),
+        index_text,
+    )
+    if count!=1:
+        base.fail("Référence unique de catalog-quantities.js introuvable dans index.html")
+
     filename=base.slugify(name)+".webp"
     image_path=ROOT / "www" / "Items" / filename
     image_path.parent.mkdir(parents=True,exist_ok=True)
