@@ -388,6 +388,7 @@ PRODUCT_VISUAL_FAMILY = {
     "Sel": "spices",
     "Chili": "spices",
     "Vanille": "spices",
+    "Laurier": "spices",
     "Conchiglie": "pasta",
     "Coquillettes": "pasta",
     "Farfalle": "pasta",
@@ -543,7 +544,13 @@ PRODUCT_VISUAL_EXCEPTIONS = {
     "Liquide vaisselle mains sensibles": "Même flacon que Liquide vaisselle avec liquide rose pâle et étiquette crème, SANS allégation commerciale.",
     "Brossettes interdentaires": "Petites brossettes en blister crème/bleu fermé et non une brosse à dents géante.",
     "Fil dentaire": "Petite boîte à fil dentaire blanc/bleu et coupe-fil, pas tube.",
+    "Laurier": "Feuilles de laurier SÉCHÉES entières, vert olive mat, visibles dans le bocal épices ; jamais brique, boîte métal, lait, coco ni liquide.",
 }
+
+
+# Conditionnement imposé par la famille visuelle, aligné sur les produits existants
+# (Curry, Paprika, Curcuma, Chili : « Flacon » dans DISPLAY_MODE_BY_PRODUCT).
+FAMILY_DISPLAY_MODE = {"spices": "Flacon"}
 
 
 def select_visual_family(name: str, category: str, subgroup: str) -> str:
@@ -1081,6 +1088,7 @@ def main() -> None:
         if not api_key:
             base.fail("Secret GitHub OPENAI_API_KEY manquant")
         category,subgroup,create_subgroup,display_mode=infer_location(name,selected_category,groups,image_hint,api_key)
+        display_mode=FAMILY_DISPLAY_MODE.get(select_visual_family(name,category,subgroup),display_mode)
         already_in_catalog=False
 
     if not api_key:

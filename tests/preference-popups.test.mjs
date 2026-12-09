@@ -82,7 +82,7 @@ test('les notifications produit évitent le doublon ajout puis génération et e
 
 test('les notifications finales distinguent succès, suppression et étape d échec',()=>{
   const source=read('scripts/send_web_push.mjs');
-  assert.match(source,/failureStageLabel=\{/);
+  assert.match(source,/failureStageLabel=openAiCreditExhausted\?'Crédit OpenAI épuisé':\{/);
   assert.match(source,/repository:'Validation ou publication du dépôt'/);
   assert.match(source,/deployment:'Validation ou publication du dépôt \/ GitHub Pages'/);
   assert.match(source,/deleteProduct\?'Produit supprimé':itemType==='product'\?'Produit intégré':'Plat intégré'/);

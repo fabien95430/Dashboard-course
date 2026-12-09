@@ -73,7 +73,9 @@ const success=status==='added';
 const publicStatus=success?(deleting?'deleted':'added'):'error';
 const itemLabel=itemType==='product'?'produit':'plat';
 const publicationBlocked=!success&&!deleteProduct&&stage==='deployment'&&!deleteDish;
-const failureStageLabel={
+// Crédit OpenAI épuisé : cause explicite plutôt que l'étape générique.
+const openAiCreditExhausted=/credit_balance_exhausted|insufficient_quota/.test(rawError);
+const failureStageLabel=openAiCreditExhausted?'Crédit OpenAI épuisé':{
   integration:'Génération ou intégration',
   validation:'Validation du visuel',
   checkpoint:'Sauvegarde de la génération',
