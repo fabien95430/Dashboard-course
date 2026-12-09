@@ -14,8 +14,9 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(fs.readFileSync(file));
 });
 const copy=value=>JSON.parse(JSON.stringify(value));
-async function check(name,run){try{const detail=await run();results.push({name,pass:true,detail});console.log('PASS '+name)}catch(error){results.push({name,pass:false,error:error.message});console.error('FAIL '+name+': '+error.message)}}
+async function check(name,run){try{const detail=await run();results.push({name,pass:true,detail});console.log('PASS '+name)}catch(error){results.push({name,pass:false,error:error.message});console.error('FAIL '+name+': '+error.stack)}}
 async function seedVault(page,haUrl,items=[]){
+  await page.evaluate(version=>localStorage.setItem('courses-whats-new-seen-v1',version),fs.readFileSync(path.join(root,'index.html'),'utf8').match(/page-version">v(\d+)/)[1]);
   await page.evaluate(async({haUrl,items})=>{
     const utf8=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
     const material=await crypto.subtle.importKey('raw',utf8.encode('Local-QA-only-123'),'PBKDF2',false,['deriveKey']);
@@ -142,6 +143,40 @@ const seed=[
         assert.deepEqual(info.links.sort(),['QA A','QA B']);
       }
     });
+    async function portionsAcrossDevices(a,b,label){
+      async function add(page,product,dish,amount){
+        await page.evaluate(async({product,dish,amount})=>{
+          const q=COURSES_QUANTITIES,state=COURSES_LIST.recipeState(product);
+          const others=Object.entries(state.needs).filter(([owner])=>owner!==dish).reduce((sum,[,need])=>sum+need[0],0);
+          const target=state.manual+q.getPurchaseQuantity(product,others+amount);
+          await COURSES_LIST.ensureQuantity(product,target,{dish,need:[amount,q.getRecipeUnit(product)]});
+          await COURSES_LIST.tagDish(dish,[product],{needs:{[product]:[amount,q.getRecipeUnit(product)]}});
+        },{product,dish,amount});
+        for(const device of [a,b])await device.waitForFunction(({product,dish,amount})=>COURSES_LIST.recipeState(product)?.needs[dish]?.[0]===amount,{product,dish,amount});
+      }
+      await check(label+' : ail 2+3+1 gousses, 11 gousses, annulation et réajout',async()=>{
+        for(const [page,dish,amount] of [[a,'QA ail A',0.2],[b,'QA ail B',0.3],[a,'QA ail C',0.1]])await add(page,'Ail',dish,amount);
+        for(const page of [a,b])await page.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='1 tête');
+        await add(a,'Ail','QA ail C',0.6);
+        await b.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='2 têtes');
+        assert.equal((await b.evaluate(()=>COURSES_LIST.cancelDish('QA ail C'))).failed,0);
+        await a.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='1 tête');
+        await add(a,'Ail','QA ail C',0.6);
+        await b.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='2 têtes');
+      });
+      await check(label+' : 200+100 g égouttés, deux boîtes et notes après rechargement',async()=>{
+        const native=await a.evaluate(()=>COURSES_QUANTITIES.getNeed('Curry pois chiches','Pois chiches',2));
+        assert.equal(native,333.33);
+        await add(a,'Pois chiches','QA conserve A',native);
+        await add(b,'Pois chiches','QA conserve B',166.66);
+        for(const page of [a,b]){await page.waitForFunction(()=>COURSES_LIST.getQuantity('Pois chiches')===2);assert.equal(await page.evaluate(()=>COURSES_LIST.getQuantity('Pois chiches')),2);}
+        if(label==='HA simulé'){await unlock(a,origin);}else{await a.reload();await a.locator('#securityIdentifier').fill('qa-a');await a.locator('#securityPassword').fill('qa-only');await a.locator('#securitySubmit').click();await a.waitForFunction(()=>!document.querySelector('#securityOverlay').classList.contains('is-visible'));await a.waitForFunction(()=>COURSES_FAMILY.isActive());await a.evaluate(()=>document.querySelector('#familyDeviceDialog')?.close());}
+        await loadCatalog(a);
+        await a.waitForFunction(()=>COURSES_LIST.recipeState('Pois chiches')?.needs['QA conserve B']?.[0]===166.66);
+        assert.equal(await a.evaluate(()=>COURSES_LIST.recipeState('Pois chiches').needs['QA conserve A'][0]),333.33);
+      });
+    }
+    await portionsAcrossDevices(haA,haB,'HA simulé');
     if(process.env.QA_HA_ONLY){if(results.some(result=>!result.pass))process.exitCode=1;return;}
 
     // Deux services famille réels dans deux pages ; le SDK simulé ne sort jamais du navigateur.
@@ -243,6 +278,7 @@ const seed=[
         assert.match(await row.locator('.list-measured-quantity').innerText(),/200\s*ml|20\s*cl/);
       }
     });
+    await portionsAcrossDevices(fa,fb,'Famille simulée');
     await check('Hors ligne : shell, coffre local, liste et migration après rechargement',async()=>{
       const ctx=await context('allow'),page=await ctx.newPage();page.setDefaultTimeout(20000);
       await page.goto(origin+'/qa.html');await seedVault(page,'',seed);await unlock(page,origin);await loadCatalog(page);

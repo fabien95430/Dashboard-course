@@ -119,7 +119,7 @@ test('recette : compteur sans « ingrédients sur », champs de quantité de lar
   const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.doesNotMatch(dishes,/ sur '\+total/);
-  assert.match(dishes,/recipeCustomizationStatus\.textContent='Quantités pour 2 personnes'/);
+  assert.match(dishes,/recipeCustomizationStatus\.textContent='Quantités pour '\+recipeEditServings\(dish\)\+' personnes'\+\(recipeQuantities\(\)\?\.isLegacyRecipeCustomization\?\.\(dish\.name\)\?' \(ancienne base\)':''\)/);
   assert.match(dishes,/\.recipe-customization-quantity\{box-sizing:border-box;width:112px;/);
   // Plus de badge « Auto » : chaque ingrédient, même ajouté (ex. un fruit), a son champ de quantité.
   assert.doesNotMatch(dishes,/recipe-customization-auto|>Auto</);

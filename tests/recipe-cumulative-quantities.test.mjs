@@ -20,10 +20,11 @@ function quantityApi(contributions={}){
   return context.window.COURSES_QUANTITIES;
 }
 
-test('200 g déjà prévus plus 300 g d un second plat donnent 500 g sur une seule ligne',()=>{
+test('200 g déjà prévus plus les 600 g de la tarte entière donnent 800 g',()=>{
   const api=quantityApi({'Plat précédent':{'Tomates':200}});
-  assert.equal(api.getNeed('Tarte tomate mozzarella','Tomates',2),300);
-  assert.equal(api.getCumulativeQuantity('Tarte tomate mozzarella','Tomates',2),5);
+  assert.equal(api.getNeed('Tarte tomate mozzarella','Tomates',2),600);
+  assert.equal(api.getCumulativeQuantity('Tarte tomate mozzarella','Tomates',2),8);
+  assert.equal(api.getNeed('Tarte tomate mozzarella','Pâte brisée',2),1);
 });
 
 test('le cumul se fait sur le besoin brut avant la conversion en paquets',()=>{
