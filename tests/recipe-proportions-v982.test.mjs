@@ -58,6 +58,36 @@ const corrections=[
     "Noix",
     50,
     20
+  ],
+  [
+    "Tacos bœuf",
+    "Galettes de blé",
+    2,
+    4
+  ],
+  [
+    "Boulettes sauce tomate",
+    "Chapelure",
+    40,
+    25
+  ],
+  [
+    "Boulettes riz",
+    "Chapelure",
+    40,
+    25
+  ],
+  [
+    "Gratin pommes de terre jambon",
+    "Fromage râpé",
+    100,
+    60
+  ],
+  [
+    "Gratin brocoli poulet",
+    "Fromage râpé",
+    80,
+    50
   ]
 ];
 const legacy='courses-dish-need-overrides-v2',history='courses-dish-contributions-v1';
