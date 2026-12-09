@@ -35,3 +35,11 @@ test('la suppression applique la même règle aux quantités sans forcer les aut
   assert.equal(admin.includes(String.raw`(js\/core\/app\.js\?v=)\d+`),false);
   assert.equal(admin.includes(String.raw`(js\/catalog\/purchase-intelligence\.js\?v=)\d+`),false);
 });
+
+test('l intégrateur de plats aligne aussi le script initial des quantités dans index.html',()=>{
+  const source=read('scripts/integrate_dish.py');
+  assert.ok(source.includes('catalog_quantities_asset = f"./js/catalog/catalog-quantities.js?v={new_version}"'));
+  assert.ok(source.includes('data-catalog-quantities="script"'));
+  assert.ok(source.includes('lambda match: match.group(1) + catalog_quantities_asset + match.group(2)'),
+    'le script initial dans index.html doit réutiliser la même URL que le catalogue et le précache');
+});
