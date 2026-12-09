@@ -12,8 +12,8 @@ const META=new Map([
   ['lait',{name:'Lait',sub:'Laits & crèmes'}],['saumon',{name:'Saumon',sub:'Poissons & traiteur'}],
   ['oeufs',{name:'Œufs',sub:'Laits & crèmes'}],['pain',{name:'Pain',sub:'Boulangerie'}],['beurre',{name:'Beurre',sub:'Laits & crèmes'}]
 ]);
-function trips(purchases,now){
-  const ctx={state:{purchases},META,TRIP_GAP:2*HOUR,TRIP_MIN_PRODUCTS:2,DAY};
+function trips(purchases,now,merges){
+  const ctx={state:{purchases,merges},META,TRIP_GAP:2*HOUR,TRIP_MIN_PRODUCTS:2,DAY};
   vm.runInNewContext(slice('function cleanAmount(','function newSharedEventId(')+slice('function purchaseTrips(','const TRIP_DAYS')+';globalThis.purchaseTrips=purchaseTrips;',ctx);
   return JSON.parse(JSON.stringify(ctx.purchaseTrips(now)));
 }
@@ -84,4 +84,59 @@ test('le bouton ticket du Catalogue ouvre l’historique, le détail remplace l�
   assert.match(source,/classList\.add\('has-back'\)/);
   assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip-live i\{animation:none\}\}/);
   assert.match(source,/trips:\(now=Date\.now\(\)\)=>purchaseTrips\(now\)/);
+});
+
+// Fusion de courses (v950) : appui long sur une course, lâcher sur une autre.
+test('une course lâchée sur une autre la rejoint et garde la date de la course cible',()=>{
+  const t=Date.UTC(2026,11,4,9);
+  const purchases={
+    lait:[{id:'e-1',at:t,qty:1},{id:'e-4',at:t+2*DAY,qty:1}],beurre:[{id:'e-2',at:t+30*MIN,qty:1}],
+    pain:[{id:'e-3',at:t+2*DAY+10*MIN,qty:1}],oeufs:[{id:'e-5',at:t+2*DAY+20*MIN,qty:1,amount:'12 œufs'}]
+  };
+  const now=t+5*DAY;
+  assert.equal(trips(purchases,now).length,2);
+  const merged=trips(purchases,now,[{id:'m-a',at:now,from:'e-4',into:'e-1',off:false}]);
+  assert.equal(merged.length,1);
+  assert.equal(merged[0].firstAt,t,'la course cible garde sa date');
+  assert.equal(merged[0].anchor,'e-1');
+  assert.deepEqual(merged[0].items.map(item=>[item.name,item.qty]),[['Lait',2],['Beurre',1],['Pain',1],['Œufs',1]]);
+  // Une fusion annulée, ou dont un achat a disparu, ne change rien.
+  assert.equal(trips(purchases,now,[{id:'m-a',at:now,from:'e-4',into:'e-1',off:true}]).length,2);
+  assert.equal(trips(purchases,now,[{id:'m-b',at:now,from:'e-9',into:'e-1',off:false}]).length,2);
+  // Fusions en chaîne : A dans B puis B dans C.
+  purchases.saumon=[{id:'e-6',at:t+4*DAY,qty:1}];purchases.beurre.push({id:'e-7',at:t+4*DAY+5*MIN,qty:1});
+  const chain=trips(purchases,now,[{id:'m-1',at:now,from:'e-6',into:'e-4',off:false},{id:'m-2',at:now+1,from:'e-4',into:'e-1',off:false}]);
+  assert.equal(chain.length,1);
+  assert.equal(chain[0].items.length,5);
+});
+
+test('les fusions passent par le journal Home Assistant sans gêner les appareils plus anciens',()=>{
+  const start=source.indexOf('function sharedEventId('),end=source.indexOf('function readHousehold(){',start);
+  const sharedStart=source.indexOf('function sharedCanonicalEvent('),sharedEnd=source.indexOf('function sharedDescription(entry)',sharedStart);
+  const now=Date.UTC(2026,11,7,19);
+  const ctx={SHARED_TYPES:['purchases','feedback','consumptions'],SHARED_PREFIX:'courses-history-v1:',META,HISTORY_DAYS:400,DAY,readHousehold:()=>4,Date:{now:()=>now},state:{purchases:{},feedback:{},consumptions:{},merges:[]}};
+  vm.runInNewContext(source.slice(start,end)+source.slice(sharedStart,sharedEnd)+';Object.assign(globalThis,{canonicalMerge,decodeSharedHistory,preferredSharedEvent,sharedSnapshot});',ctx);
+  const merge={id:'m-0a1b',at:now,from:'e-4',into:'e-1',off:false};
+  const row={uid:'u1',summary:'Historique : m-0a1b',description:'courses-history-v1:'+JSON.stringify({v:1,type:'merges',key:'',event:merge})};
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.decodeSharedHistory(row).event)),merge);
+  assert.equal(ctx.canonicalMerge({...merge,into:'e-4'}),null,'une course ne fusionne pas avec elle-même');
+  assert.equal(ctx.canonicalMerge({...merge,from:'<script>'}),null);
+  // L'annulation gagne d'un appareil à l'autre.
+  assert.equal(ctx.preferredSharedEvent('merges',merge,{...merge,off:true}).off,true);
+  assert.equal(ctx.preferredSharedEvent('merges',{...merge,off:true},merge).off,true);
+  ctx.state.merges.push(merge);
+  assert.ok(ctx.sharedSnapshot().has('merges||m-0a1b'));
+  // Un appareil v949 lit la clé vide comme hors catalogue : la ligne est ignorée.
+  const payload=JSON.parse(row.description.slice('courses-history-v1:'.length));
+  assert.equal(META.has(payload.key),false);
+});
+
+test('glisser-déposer : appui long, ligne droite et sans contour, annulation possible',()=>{
+  assert.match(source,/const TRIP_LONG_PRESS=450/);
+  assert.match(source,/\.purchase-trip:focus,\.purchase-trip:focus-visible\{outline:none\}/);
+  assert.doesNotMatch(source.slice(source.indexOf('.purchase-trip-ghost{'),source.indexOf('.purchase-trips-dialog.is-dragging')),/rotate/,'la ligne déplacée reste droite');
+  assert.doesNotMatch(source.slice(source.indexOf('.purchase-trip.is-drop-target{'),source.indexOf('.purchase-trip.is-drop-target::after')),/border|outline/,'pas de contour sur la course survolée');
+  assert.match(source,/addEventListener\('touchmove',event=>\{if\(tripDrag\?\.active\)event\.preventDefault\(\)\},\{passive:false\}\)/);
+  assert.match(source,/row\.classList\.contains\('is-live'\)/,'la course en cours ne se déplace pas');
+  assert.match(source,/merge\.off=true;\n  persist\(\)/);
 });

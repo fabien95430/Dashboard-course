@@ -397,6 +397,11 @@ const WHATS_NEW=Object.freeze({
     'Catalogue : bouton ticket pour revoir tes courses passées',
     'Une course regroupe les produits cochés à moins de 2 h',
     'Les grammes, cl et pièces sont gardés dans l’historique'
+  ]),
+  950:Object.freeze([
+    'Historique : appui long sur une course pour la déplacer',
+    'Lâche-la sur une autre course pour les fusionner',
+    'Annuler reste possible 5 s après la fusion'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

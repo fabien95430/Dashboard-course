@@ -18,6 +18,8 @@ const LABEL='Acheté récemment';
 const SHARED_ENTITY='todo.courses_demandes';
 const SHARED_PREFIX='courses-history-v1:';
 const SHARED_TYPES=['purchases','feedback','consumptions'];
+// Fusions de courses (glisser-déposer dans l'Historique) : type partagé 'merges', liens « course from → course into ».
+// Les achats ne sont jamais modifiés ; une fusion annulée garde sa ligne avec off:true.
 let sharedReady=false,sharedSubscribed=false,sharedConnecting=null,sharedSyncing=null,sharedDirty=false;
 
 // Fenêtres de disponibilité probables. Elles évitent les doublons mais ne remplacent jamais une DLC.
@@ -130,6 +132,14 @@ function withAmount(event,amount){
   const text=cleanAmount(amount);
   return text?{...event,amount:text}:event;
 }
+function canonicalMerge(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const at=Number(raw.at);
+  if(!Number.isFinite(at)||at<Date.now()-HISTORY_DAYS*DAY||at>Date.now()+DAY)return null;
+  const id=String(raw.id||''),from=String(raw.from||''),into=String(raw.into||'');
+  if(![id,from,into].every(value=>/^[a-z0-9-]{3,90}$/i.test(value))||from===into)return null;
+  return {id,at,from,into,off:raw.off===true};
+}
 function newSharedEventId(){
   const bytes=new Uint8Array(12);
   crypto.getRandomValues(bytes);
@@ -187,13 +197,14 @@ function readState(){
         purchases:value.purchases,
         feedback:value.feedback&&typeof value.feedback==='object'?value.feedback:{},
         consumptions:value.consumptions&&typeof value.consumptions==='object'?value.consumptions:{},
+        merges:Array.isArray(value.merges)?value.merges:[],
         products:{},
         household:0,
         updatedAt:Number(value.updatedAt)||0
       };
     }
   }catch(_){}
-  return {version:3,purchases:{},feedback:{},consumptions:{},products:{},household:0,updatedAt:0};
+  return {version:3,purchases:{},feedback:{},consumptions:{},merges:[],products:{},household:0,updatedAt:0};
 }
 function prune(){
   const cutoff=Date.now()-HISTORY_DAYS*DAY;
@@ -226,6 +237,7 @@ function prune(){
       })).sort((a,b)=>a.at-b.at).slice(-120);
     if(events.length)state.consumptions[key]=events;else delete state.consumptions[key];
   });
+  state.merges=(Array.isArray(state.merges)?state.merges:[]).map(canonicalMerge).filter(Boolean).sort((a,b)=>a.at-b.at);
 }
 function baseRule(meta){
   const category=CATEGORY[meta?.category]||{days:30,factor:.8};
@@ -537,18 +549,28 @@ function sharedSnapshot(){
       if(data)map.set(type+'|'+key+'|'+data.id,{type,key,event:data});
     });
   }));
+  (state.merges||[]).forEach(raw=>{
+    const event=canonicalMerge(raw);
+    if(event)map.set('merges||'+event.id,{type:'merges',key:'',event});
+  });
   return map;
 }
 function decodeSharedHistory(row){
   if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return null;
   let payload;
   try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return null}
+  // Les appareils antérieurs ignorent ces lignes (clé vide hors catalogue) : leurs courses restent séparées.
+  if(payload?.v===1&&payload.type==='merges'){
+    const merge=canonicalMerge(payload.event);
+    return merge?{type:'merges',key:'',event:merge,uid:String(row.uid||''),summary:String(row.summary||'')}:null;
+  }
   if(payload?.v!==1||typeof payload.key!=='string'||!META.has(payload.key))return null;
   const event=sharedCanonicalEvent(payload.type,payload.key,payload.event);
   if(!event)return null;
   return {type:payload.type,key:payload.key,event,uid:String(row.uid||''),summary:String(row.summary||'')};
 }
 function preferredSharedEvent(type,left,right){
+  if(type==='merges')return {...left,off:left.off===true||right.off===true};
   if(type!=='purchases')return left;
   return withAmount({
     id:left.id,
@@ -566,10 +588,10 @@ function mergeSharedRows(rows){
     const existing=local.get(id);
     const preferred=existing?preferredSharedEvent(row.type,existing.event,row.event):row.event;
     if(existing&&JSON.stringify(preferred)===JSON.stringify(existing.event))return;
-    const items=state[row.type][row.key]||[];
+    const items=row.type==='merges'?state.merges:(state[row.type][row.key]||[]);
     const index=items.findIndex(item=>item.id===row.event.id);
     if(index>=0)items[index]=preferred;else items.push(preferred);
-    state[row.type][row.key]=items;
+    if(row.type!=='merges')state[row.type][row.key]=items;
     local.set(id,{type:row.type,key:row.key,event:preferred});
     changed=true;
   });
@@ -585,7 +607,7 @@ function expiredSharedHistory(row){
   if(typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return false;
   let payload;
   try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return false}
-  return payload?.v===1&&SHARED_TYPES.includes(payload.type)&&META.has(payload.key)
+  return payload?.v===1&&(SHARED_TYPES.includes(payload.type)&&META.has(payload.key)||payload.type==='merges')
     &&Number.isFinite(Number(payload.event?.at))
     &&Number(payload.event.at)<Date.now()-HISTORY_DAYS*DAY
     &&Boolean(row.uid||row.summary);
@@ -674,16 +696,28 @@ function purchaseTrips(now=Date.now()){
   const events=[];
   Object.entries(state.purchases).forEach(([key,rows])=>{
     const meta=META.get(key);if(!meta||!Array.isArray(rows))return;
-    rows.forEach(event=>{const at=Number(event?.at);if(Number.isFinite(at)&&at>0)events.push({at,meta,qty:Math.max(1,Number(event.qty)||1),amount:cleanAmount(event.amount)})});
+    rows.forEach(event=>{const at=Number(event?.at);if(Number.isFinite(at)&&at>0)events.push({id:String(event.id||''),at,meta,qty:Math.max(1,Number(event.qty)||1),amount:cleanAmount(event.amount)})});
   });
   events.sort((a,b)=>a.at-b.at);
   const groups=[];
   events.forEach(event=>{
     const last=groups.at(-1);
     if(last&&event.at-last.at<=TRIP_GAP){last.at=event.at;last.events.push(event)}
-    else groups.push({firstAt:event.at,at:event.at,events:[event]});
+    else groups.push({firstAt:event.at,at:event.at,events:[event],anchor:event.id});
   });
-  return groups.map(group=>{
+  // Fusions (glisser-déposer) : la course « from » rejoint la course « into », qui garde sa date.
+  // Chaque côté est retrouvé par l'identifiant d'un de ses achats ; un lien orphelin est ignoré.
+  const owner=new Map();
+  groups.forEach(group=>group.events.forEach(event=>{if(event.id)owner.set(event.id,group)}));
+  (Array.isArray(state.merges)?state.merges:[]).filter(merge=>merge&&merge.off!==true&&merge.from&&merge.into)
+    .slice().sort((a,b)=>Number(a.at)-Number(b.at)).forEach(merge=>{
+      const from=owner.get(merge.from),into=owner.get(merge.into);
+      if(!from||!into||from===into)return;
+      from.events.forEach(event=>{into.events.push(event);if(event.id)owner.set(event.id,into)});
+      into.at=Math.max(into.at,from.at);from.events=[];
+    });
+  return groups.filter(group=>group.events.length).map(group=>{
+    group.events.sort((a,b)=>a.at-b.at);
     const items=new Map();
     group.events.forEach(event=>{
       const item=items.get(event.meta.name)||{name:event.meta.name,sub:event.meta.sub,qty:0,amounts:[],at:event.at};
@@ -691,7 +725,7 @@ function purchaseTrips(now=Date.now()){
       items.set(event.meta.name,item);
     });
     const list=[...items.values()].map(item=>({name:item.name,sub:item.sub,qty:item.qty,amount:item.amounts.join(' + '),at:item.at}));
-    return {firstAt:group.firstAt,lastAt:group.at,live:now-group.at<=TRIP_GAP&&group.at<=now+DAY,items:list};
+    return {anchor:group.anchor,firstAt:group.firstAt,lastAt:group.at,live:now-group.at<=TRIP_GAP&&group.at<=now+DAY,items:list};
   }).filter(trip=>trip.items.length>=TRIP_MIN_PRODUCTS).reverse();
 }
 const TRIP_DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
@@ -709,6 +743,8 @@ function tripSection(trip,now){
   return month[0].toUpperCase()+month.slice(1)+(date.getFullYear()!==today.getFullYear()?' '+date.getFullYear():'');
 }
 let tripsDialog=null,tripsBody=null,tripsBack=null,tripsTitle=null,tripsIntro=null,tripsList=[],tripsOpenIndex=-1,tripsFrame=0;
+let tripsToast=null,tripsToastTimer=0,tripsLastMerge=null,tripDrag=null,tripsSuppressClick=false,tripsRenderPending=false;
+const TRIP_LONG_PRESS=450,TRIP_MOVE_CANCEL=8,TRIP_TOAST_MS=5000;
 function tripsStyles(){
   if(document.getElementById('courses-purchase-trips-style'))return;
   const style=document.createElement('style');style.id='courses-purchase-trips-style';
@@ -719,8 +755,28 @@ function tripsStyles(){
     .purchase-trips-dialog[data-step="detail"] .settings-sheet-title{text-align:center;width:100%}
     .purchase-trips-dialog[data-step="detail"] .dialog-intro{padding-left:0!important;text-align:center;margin-top:8px!important}
     .purchase-trips-section{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-    .purchase-trip{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left}
+    .purchase-trip{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin:0 0 9px;padding:14px 12px;border:1px solid rgba(20,45,31,.07);border-radius:20px;background:rgba(255,255,255,.78);box-shadow:0 6px 18px rgba(43,61,50,.06);color:inherit;text-align:left;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+    .purchase-trip:focus,.purchase-trip:focus-visible{outline:none}
+    .purchase-trip img{-webkit-user-drag:none;pointer-events:none}
     .purchase-trip:active{transform:scale(.985)}
+    .purchase-trip.is-drag-source{opacity:.28;border-style:dashed;box-shadow:none;transform:none}
+    .purchase-trip.is-drop-target{background:linear-gradient(135deg,rgba(226,241,230,.98),rgba(255,255,255,.95));box-shadow:0 10px 24px rgba(43,61,50,.12);transform:scale(1.03)}
+    .purchase-trip.is-drop-target::after{content:'Lâcher pour fusionner';position:absolute;right:46px;top:-11px;padding:3px 10px;border-radius:10px;background:#2f7a4d;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+    .purchase-trip-ghost{position:absolute;z-index:5;margin:0;opacity:.62;pointer-events:none;background:#fff;box-shadow:0 18px 38px rgba(25,45,32,.24);transform:scale(1.03);transition:none}
+    .purchase-trip-ghost.is-dropping{transition:top .26s ease,transform .26s ease,opacity .26s ease;transform:scale(.6);opacity:0}
+    .purchase-trip-ghost.is-returning{transition:top .22s ease,transform .22s ease,opacity .22s ease;transform:none;opacity:1}
+    .purchase-trips-dialog.is-dragging{overscroll-behavior:none}
+    .purchase-trip.is-merged{animation:purchaseTripMerge .6s ease}
+    @keyframes purchaseTripMerge{0%,100%{transform:scale(1)}40%{transform:scale(1.06)}}
+    .purchase-trip-added{position:absolute;right:44px;top:-11px;padding:2px 8px;border:1px solid rgba(47,122,77,.3);border-radius:9px;background:#fff;color:#2f7a4d;font-size:12px;font-weight:700;white-space:nowrap;animation:purchaseTripAdded 2.4s ease forwards}
+    @keyframes purchaseTripAdded{0%{opacity:0;transform:translateY(4px)}12%,75%{opacity:1;transform:translateY(-4px)}100%{opacity:0;transform:translateY(-4px)}}
+    .purchase-trip-spark{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#d6b45a;box-shadow:0 0 8px #e8cc7a;pointer-events:none;animation:purchaseTripSpark .9s ease-out forwards}
+    @keyframes purchaseTripSpark{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.5)}}
+    .purchase-trips-toast-wrap{position:sticky;bottom:12px;z-index:6;display:none;justify-content:center;margin-top:12px;pointer-events:none}
+    .purchase-trips-toast-wrap.is-visible{display:flex}
+    .purchase-trips-toast{display:flex;align-items:center;gap:12px;padding:9px 10px 9px 18px;border-radius:999px;background:#1f3628;color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.2);font-size:var(--fs-text);pointer-events:auto}
+    .purchase-trips-toast button{padding:4px 10px;border:0;border-radius:14px;background:transparent;color:#9fe0b4;font-size:var(--fs-text);font-weight:700}
+    @media (prefers-reduced-motion:reduce){.purchase-trip.is-merged,.purchase-trip-added{animation:none}.purchase-trip-spark{display:none}.purchase-trip-ghost.is-dropping,.purchase-trip-ghost.is-returning{transition:none}}
     .purchase-trip.is-live{background:linear-gradient(135deg,rgba(234,244,236,.95),rgba(255,255,255,.9));border-color:rgba(47,122,77,.28)}
     .purchase-trip-thumbs{display:flex;flex:0 0 auto;width:86px}
     .purchase-trip-thumbs>span{width:38px;height:38px;margin-left:-14px;display:grid;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%;background:#fbfaf6;box-shadow:0 2px 6px rgba(43,61,50,.12);color:#3d5a47;font-size:var(--fs-label);font-weight:700}
@@ -769,7 +825,7 @@ function renderTripsList(){
   tripsList.forEach((trip,index)=>{
     const next=tripSection(trip,now);
     if(next!==section){section=next;html+='<h4 class="purchase-trips-section">'+tripEsc(section)+'</h4>'}
-    html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'">'+tripThumbs(trip)+
+    html+='<button type="button" class="purchase-trip'+(trip.live?' is-live':'')+'" data-trip="'+index+'"'+(trip.anchor?' data-anchor="'+tripEsc(trip.anchor)+'"':'')+'>'+tripThumbs(trip)+
       '<span class="purchase-trip-copy">'+(trip.live?'<span class="purchase-trip-live"><i aria-hidden="true"></i>En cours</span><strong>Course en cours</strong><small>depuis '+tripEsc(tripTime(trip.firstAt))+'</small>':'<strong>'+tripEsc(tripDay(trip.firstAt))+'</strong>')+'</span>'+
       '<span class="purchase-trip-count" aria-label="'+trip.items.length+' produits">'+trip.items.length+'</span><svg class="purchase-trip-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
   });
@@ -794,6 +850,7 @@ function renderTripDetail(index){
 }
 function renderTrips(){
   if(!tripsDialog?.open)return;
+  if(tripDrag?.active){tripsRenderPending=true;return}
   if(tripsOpenIndex>=0){
     const current=tripsList[tripsOpenIndex];
     tripsList=purchaseTrips();
@@ -805,6 +862,148 @@ function renderTrips(){
 function scheduleTripsRender(){
   if(tripsFrame||!tripsDialog?.open)return;
   tripsFrame=requestAnimationFrame(()=>{tripsFrame=0;renderTrips()});
+}
+// Glisser-déposer : appui long sur une course passée, puis lâcher sur une autre pour les fusionner.
+const tripsReducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+const tripRowFor=anchor=>[...tripsBody.querySelectorAll('.purchase-trip[data-anchor]')].find(row=>row.dataset.anchor===anchor)||null;
+function tripRelativeTop(clientTop){
+  const box=tripsDialog.getBoundingClientRect();
+  return clientTop-box.top-tripsDialog.clientTop+tripsDialog.scrollTop;
+}
+function tripPointerDown(event){
+  if(tripsOpenIndex>=0||tripDrag||event.button>0)return;
+  const row=event.target.closest?.('.purchase-trip[data-anchor]');
+  if(!row||row.classList.contains('is-live')||!tripsBody.contains(row))return;
+  const drag={row,pointerId:event.pointerId,x:event.clientX,y:event.clientY,active:false,target:null,timer:0,frame:0};
+  drag.timer=setTimeout(()=>startTripDrag(drag),TRIP_LONG_PRESS);
+  tripDrag=drag;
+}
+function startTripDrag(drag){
+  if(tripDrag!==drag||!tripsDialog.open)return;
+  const rect=drag.row.getBoundingClientRect(),box=tripsDialog.getBoundingClientRect();
+  const ghost=drag.row.cloneNode(true);
+  ghost.classList.add('purchase-trip-ghost');ghost.removeAttribute('data-trip');ghost.removeAttribute('data-anchor');
+  ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
+  ghost.style.width=rect.width+'px';ghost.style.left=(rect.left-box.left-tripsDialog.clientLeft)+'px';
+  drag.offsetY=drag.y-rect.top;drag.ghost=ghost;drag.active=true;
+  tripsBody.appendChild(ghost);
+  drag.row.classList.add('is-drag-source');tripsDialog.classList.add('is-dragging');
+  window.CoursesHaptics?.vibrate?.(12);
+  moveTripDrag(drag,drag.y);
+  const step=()=>{
+    if(tripDrag!==drag||!drag.active)return;
+    const view=tripsDialog.getBoundingClientRect(),edge=70;
+    let speed=0;
+    if(drag.lastY<view.top+edge)speed=-Math.ceil((view.top+edge-drag.lastY)/7);
+    else if(drag.lastY>view.bottom-edge)speed=Math.ceil((drag.lastY-view.bottom+edge)/7);
+    if(speed){const before=tripsDialog.scrollTop;tripsDialog.scrollTop+=speed;if(tripsDialog.scrollTop!==before)moveTripDrag(drag,drag.lastY)}
+    drag.frame=requestAnimationFrame(step);
+  };
+  drag.frame=requestAnimationFrame(step);
+}
+function moveTripDrag(drag,clientY){
+  drag.lastY=clientY;
+  drag.ghost.style.top=tripRelativeTop(clientY-drag.offsetY)+'px';
+  const box=tripsDialog.getBoundingClientRect();
+  const hit=document.elementFromPoint(box.left+box.width/2,clientY)?.closest?.('.purchase-trip[data-anchor]');
+  const target=hit&&hit!==drag.row&&tripsBody.contains(hit)?hit:null;
+  if(target===drag.target)return;
+  drag.target?.classList.remove('is-drop-target');
+  target?.classList.add('is-drop-target');
+  if(target)window.CoursesHaptics?.vibrate?.(8);
+  drag.target=target;
+}
+function cancelTripPress(){
+  if(!tripDrag||tripDrag.active)return;
+  clearTimeout(tripDrag.timer);tripDrag=null;
+}
+function endTripDrag(drag,target){
+  cancelAnimationFrame(drag.frame);
+  const ghost=drag.ghost,from=drag.row.dataset.anchor,into=target?.dataset.anchor;
+  const instant=tripsReducedMotion();
+  const cleanup=()=>{
+    ghost.remove();
+    drag.row.classList.remove('is-drag-source');drag.target?.classList.remove('is-drop-target');
+    tripsDialog.classList.remove('is-dragging');
+    if(tripDrag===drag)tripDrag=null;
+    if(into)applyTripMerge(from,into);
+    else if(tripsRenderPending){tripsRenderPending=false;renderTrips()}
+  };
+  if(target){
+    ghost.classList.add('is-dropping');
+    ghost.style.top=tripRelativeTop(target.getBoundingClientRect().top)+'px';
+  }else{
+    ghost.classList.add('is-returning');
+    ghost.style.top=tripRelativeTop(drag.row.getBoundingClientRect().top)+'px';
+  }
+  drag.active=false;
+  if(instant)cleanup();else setTimeout(cleanup,target?260:220);
+}
+function tripPointerMove(event){
+  const drag=tripDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  if(!drag.active){
+    if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>TRIP_MOVE_CANCEL)cancelTripPress();
+    return;
+  }
+  event.preventDefault();
+  moveTripDrag(drag,event.clientY);
+}
+function tripPointerUp(event){
+  const drag=tripDrag;
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  if(!drag.active){cancelTripPress();return}
+  event.preventDefault();
+  tripsSuppressClick=true;setTimeout(()=>{tripsSuppressClick=false},400);
+  endTripDrag(drag,event.type==='pointercancel'?null:drag.target);
+}
+function celebrateTripMerge(row,added){
+  if(!row)return;
+  row.classList.remove('is-merged');void row.offsetWidth;row.classList.add('is-merged');
+  setTimeout(()=>row.classList.remove('is-merged'),700);
+  if(added>0){
+    const pill=document.createElement('span');
+    pill.className='purchase-trip-added';pill.setAttribute('aria-hidden','true');
+    pill.textContent='+'+added+' produit'+(added>1?'s':'');
+    row.appendChild(pill);setTimeout(()=>pill.remove(),2500);
+  }
+  if(tripsReducedMotion())return;
+  for(let i=0;i<12;i++){
+    const angle=i/12*Math.PI*2,spark=document.createElement('i');
+    spark.className='purchase-trip-spark';spark.setAttribute('aria-hidden','true');
+    spark.style.setProperty('--dx',Math.round(Math.cos(angle)*(150+(i%3)*20))+'px');
+    spark.style.setProperty('--dy',Math.round(Math.sin(angle)*(46+(i%2)*12))+'px');
+    row.appendChild(spark);setTimeout(()=>spark.remove(),950);
+  }
+}
+function hideTripsToast(){
+  clearTimeout(tripsToastTimer);tripsToastTimer=0;tripsLastMerge=null;
+  tripsToast?.classList.remove('is-visible');
+}
+function showTripsToast(merge){
+  tripsLastMerge=merge;
+  tripsToast.classList.add('is-visible');
+  clearTimeout(tripsToastTimer);
+  tripsToastTimer=setTimeout(hideTripsToast,TRIP_TOAST_MS);
+}
+function applyTripMerge(from,into){
+  const before=tripsList.find(trip=>trip.anchor===into)?.items.length||0;
+  const merge={id:'m'+newSharedEventId().slice(1),at:Date.now(),from,into,off:false};
+  state.merges.push(merge);
+  persist();
+  tripsRenderPending=false;renderTripsList();
+  const after=tripsList.find(trip=>trip.anchor===into)?.items.length||before;
+  window.CoursesHaptics?.play?.('success');
+  celebrateTripMerge(tripRowFor(into),after-before);
+  showTripsToast(merge);
+}
+function undoTripMerge(){
+  const merge=tripsLastMerge&&state.merges.find(item=>item.id===tripsLastMerge.id);
+  hideTripsToast();
+  if(!merge)return;
+  merge.off=true;
+  persist();renderTrips();
+  window.CoursesHaptics?.play?.('remove');
 }
 function openTrips(){
   if(!tripsDialog)return;
@@ -823,16 +1022,31 @@ function installTrips(){
   tripsDialog=document.createElement('dialog');
   tripsDialog.id='purchaseTripsDialog';tripsDialog.className='dialog purchase-trips-dialog settings-sheet';tripsDialog.tabIndex=-1;
   tripsDialog.innerHTML='<h3><button class="settings-sheet-back" type="button" aria-label="Retour à l’historique" hidden><svg aria-hidden="true"><use href="#i-chevron"></use></svg></button><span class="settings-sheet-icon purchase-trips-icon" aria-hidden="true">'+TRIP_ICON+'</span><span class="settings-sheet-title">Historique</span></h3>'+
-    '<p class="dialog-intro"></p><div class="purchase-trips-body"></div>';
+    '<p class="dialog-intro"></p><div class="purchase-trips-body"></div>'+
+    '<div class="purchase-trips-toast-wrap"><div class="purchase-trips-toast" role="status"><span>Courses fusionnées</span><button type="button">Annuler</button></div></div>';
   document.body.appendChild(tripsDialog);
   tripsBody=tripsDialog.querySelector('.purchase-trips-body');tripsBack=tripsDialog.querySelector('.settings-sheet-back');
   tripsTitle=tripsDialog.querySelector('.settings-sheet-title');tripsIntro=tripsDialog.querySelector('.dialog-intro');
+  tripsToast=tripsDialog.querySelector('.purchase-trips-toast-wrap');
   button.addEventListener('click',openTrips);
-  tripsBack.addEventListener('click',renderTripsList);
+  tripsBack.addEventListener('click',()=>{hideTripsToast();renderTripsList()});
+  tripsToast.querySelector('button').addEventListener('click',undoTripMerge);
+  tripsDialog.addEventListener('pointerdown',tripPointerDown);
+  tripsDialog.addEventListener('pointermove',tripPointerMove);
+  tripsDialog.addEventListener('pointerup',tripPointerUp);
+  tripsDialog.addEventListener('pointercancel',tripPointerUp);
+  // Pendant le déplacement, le doigt ne fait plus défiler la fenêtre (le défilement près des bords est automatique).
+  tripsDialog.addEventListener('touchmove',event=>{if(tripDrag?.active)event.preventDefault()},{passive:false});
+  tripsDialog.addEventListener('contextmenu',event=>{if(event.target.closest?.('.purchase-trip'))event.preventDefault()});
+  tripsDialog.addEventListener('close',()=>{
+    if(tripDrag?.active)endTripDrag(tripDrag,null);else cancelTripPress();
+    hideTripsToast();
+  });
   tripsDialog.addEventListener('click',event=>{
+    if(tripsSuppressClick){tripsSuppressClick=false;event.preventDefault();return}
     if(event.target===tripsDialog){tripsDialog.close();return}
     const row=event.target.closest?.('[data-trip]');
-    if(row)renderTripDetail(Number(row.dataset.trip));
+    if(row){hideTripsToast();renderTripDetail(Number(row.dataset.trip))}
   });
   tripsDialog.addEventListener('cancel',event=>{
     if(tripsOpenIndex<0)return;
