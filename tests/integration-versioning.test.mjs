@@ -28,6 +28,8 @@ test('la suppression applique la même règle aux quantités sans forcer les aut
   assert.ok(admin.includes('quantities_changed = quantities_text != original_quantities_text'));
   assert.ok(admin.includes('if quantities_changed:'));
   assert.ok(admin.includes('catalog_quantities_asset = catalog_quantities_match.group(1)'));
+  assert.equal(admin.match(/catalog_quantities_asset=catalog_quantities_asset/g)?.length,2);
+  assert.ok(admin.includes('lambda match: match.group(1) + catalog_quantities_asset + match.group(2)'));
   assert.equal(admin.includes('./js/core/app.js?v={new_version}'),false);
   assert.equal(admin.includes('./js/catalog/purchase-intelligence.js?v={new_version}'),false);
   assert.equal(admin.includes(String.raw`(js\/core\/app\.js\?v=)\d+`),false);
