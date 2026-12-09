@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import base64
 import json
 import os
@@ -175,6 +176,7 @@ Réponds UNIQUEMENT par un objet JSON avec exactement ces clés:
 - "description": une phrase courte décrivant visuellement le plat et ses ingrédients pour guider une photo culinaire réaliste
 - "servings": entier, 2 pour une recette proportionnelle ; pour une préparation entière (quiche, tarte, terrine), nombre réaliste de parts du moule.
 - "needs": objet JSON associant CHAQUE ingrédient à sa quantité numérique pour servings personnes (g pour les produits au poids, ml pour les liquides, nombre pour les pièces ; exemples "Bœuf": 300 et "Œufs": 2).
+- "need_units": objet d’unités explicites pour les quantités sensibles : "Ail": "tête" ; "Pois chiches", "Haricots rouges", "Maïs en boîte": "g égoutté". Vide sans ces ingrédients. Ne pas deviner une unité manquante.
 Pour une pâte brisée : une seule pâte par préparation, maximum 6 personnes. Ajuster toute la garniture en conséquence. Une grande préparation de 6 parts n'est pas une recette pour 2 à multiplier.
 Pour le riz, les pâtes et la semoule : poids sec. Pour pois chiches, haricots rouges et maïs en boîte : poids égoutté. Pour l'ail, compter en fraction de tête (0,1 tête ≈ 1 gousse, 0,2 ≈ 2 gousses). Pour le bouillon cubes, compter en grammes de cube (10 g ≈ 1 cube, environ 500 ml préparés). Les œufs natifs sont comptés en entiers. Ne pas confondre poulet entier, filet et blanc en tranches. Utiliser le riz arborio pour un risotto, le riz à sushi pour des sushis. Ne pas déduire une portion enfant du seul tag Enfants.
 Ne pas prétendre avoir consulté des références externes si elles ne sont pas fournies. Les proportions générées restent des propositions à contrôler selon les règles AGENTS.md.
@@ -227,11 +229,18 @@ Produits autorisés:
         raise RuntimeError("Unité de pâte à vérifier avant intégration automatique")
     if "Pâte brisée" in ingredients and ("servings" not in metadata or servings > 6 or raw_needs["Pâte brisée"] != 1):
         raise RuntimeError("Une pâte brisée par préparation, au maximum six personnes")
+    sensitive_units = {"Ail": "tête", "Pois chiches": "g égoutté", "Haricots rouges": "g égoutté", "Maïs en boîte": "g égoutté"}
+    need_units = metadata.get("need_units", {})
     needs = {}
     for item in ingredients:
         value = raw_needs[item]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not (0 < value <= 5000):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 or (item not in sensitive_units and value > 5000):
             raise RuntimeError("Quantité de recette invalide pour " + item)
+        if item in sensitive_units:
+            if not isinstance(need_units, dict) or need_units.get(item) != sensitive_units[item]:
+                raise RuntimeError("Unité ambiguë à vérifier pour " + item)
+            if round(value, 2) <= 0 or not math.isclose(value, round(value, 2), rel_tol=0, abs_tol=1e-9):
+                raise RuntimeError("Précision de quantité à vérifier pour " + item)
         needs[item] = round(float(value), 2)
     result = {"tags": tags, "ingredients": ingredients, "description": description[:500], "needs": needs}
     if servings != 2 or "Pâte brisée" in ingredients:

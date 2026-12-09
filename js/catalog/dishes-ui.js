@@ -1106,7 +1106,9 @@ async function confirmDishAdd(){
   const addSelected=window.COURSES_QUANTITIES?.addSelected;
   if(typeof addSelected!=='function')return;
   const ingredients=selectedDishIngredients();
-  if(window.COURSES_QUANTITIES?.canAddRecipeIngredients?.(dish.name,ingredients)===false){showToast('Vérifiez le type de riz ou annulez d’abord le plat dans Ma liste.');return}
+  const selected=[...dishDialog.querySelectorAll('.dish-ingredient.is-selected[data-ingredient]')].map(row=>String(row.dataset.ingredient||''));
+  const issue=window.COURSES_QUANTITIES?.getRecipeIngredientIssue?.(dish.name,selected);
+  if(issue){showToast(issue.message);return}
   window.CoursesHaptics?.vibrate([10,28,10]);
   let operation;
   try{
@@ -1127,7 +1129,7 @@ async function confirmDishAdd(){
   document.documentElement.classList.remove('is-dish-background-sync');
   if(outcome.error){
     publishDishAddResult(dish.name,ingredients,null);
-    showToast(outcome.error?.message==='Vérifiez le type de riz ou annulez d’abord le plat dans Ma liste.'?outcome.error.message:'Ajout impossible');
+    showToast(['rice-conflict','list-unavailable'].includes(outcome.error?.code)?outcome.error.message:'Ajout impossible');
     return;
   }
   const result=outcome.result||{added:0,failed:1,present:0};

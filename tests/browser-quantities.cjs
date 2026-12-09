@@ -123,10 +123,22 @@ const server=http.createServer((req,res)=>{
         assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
         assert.equal(await row.locator('.dish-ingredient-check').textContent(),scenario.badge||'×'+scenario.expected);
         if(scenario.needLabel)assert.equal(await row.locator('.dish-ingredient-pack').textContent(),scenario.needLabel);
+        if(scenario.ricePreflight){
+          await page.locator('.dish-sheet-add').click();
+          assert.equal(await page.locator('#toast').textContent(),'Vérifiez le type de riz ou annulez d’abord le plat dans Ma liste.');
+          assert.equal(await page.locator('#dishDialog').evaluate(dialog=>dialog.open),true);
+        }
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
           if(name===scenario.ingredient||(scenario.partial&&name==='Sucre'))continue;
           await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
+        }
+        if(scenario.ricePreflight){
+          await page.evaluate(()=>{window.qaOriginalList=COURSES_LIST;window.COURSES_LIST={...COURSES_LIST,recipeState:()=>null}});
+          await page.locator('.dish-sheet-add').click();
+          assert.equal(await page.locator('#toast').textContent(),'Liste indisponible : déverrouillez-la ou attendez la fin du chargement.');
+          assert.equal(await page.locator('#dishDialog').evaluate(dialog=>dialog.open),true);
+          await page.evaluate(()=>{window.COURSES_LIST=window.qaOriginalList;delete window.qaOriginalList});
         }
         if(scenario.partial)await page.evaluate(()=>{
           const original=window.COURSES_LIST;
@@ -190,6 +202,7 @@ const server=http.createServer((req,res)=>{
           assert.deepEqual(state.info.needs[second],[80,'g'],'besoin conservé au rechargement');
           for(const dish of [scenario.dish,second]){
             await page.locator('#productSearch').fill(dish);
+            await page.waitForFunction(dish=>document.querySelector('.dish-card[data-dish="'+dish+'"]')?.classList.contains('is-added'),dish);
             await page.locator('.dish-card[data-dish='+JSON.stringify(dish)+'] .dish-add').click();
             await page.locator('[data-dish-cancel="confirm"]').click();
             await page.waitForFunction(dish=>!COURSES_LIST.recipeState('Sauce tomate').links.includes(dish),dish);

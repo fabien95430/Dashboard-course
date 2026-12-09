@@ -1,4 +1,4 @@
-# Intégration du moteur de portions — v977
+# Intégration du moteur de portions — v977, correctifs v978
 
 ## Périmètre et provenance
 
@@ -49,3 +49,37 @@ Les transports HA et Supabase sont simulés localement. Aucun compte réel, secr
 - Les personnalisations restent dans leur stockage existant ; les contributions partagées sont préservées. Aucune nouvelle synchronisation des préférences de recettes entre appareils n'est ajoutée.
 - Les formats d'achat et dix gousses par tête sont indicatifs. Les autres pâtes restent volontairement bloquées dans le générateur jusqu'à validation de leur unité, comme prévu par le candidat. Les arbitrages culinaires différés du README restent différés.
 - Vérifier le diff final, les résultats CI et les trois marqueurs v977 avant toute fusion. PR en brouillon uniquement ; aucune publication sur main autorisée.
+
+
+## Contre-audit de Claude — correctifs v978
+
+Base vérifiée : HEAD local et distant `0c2a4d8ace8c7d6922fe5d2a036cc0026068cf2e`, branche existante propre. `AGENTS.md` relu intégralement avant modification. Un seul commit supplémentaire demandé ; PR #147 maintenue en brouillon. Aucune modification du schéma, des données de production, de l’architecture ou de la direction artistique. Aucun appel OpenAI.
+
+| Anomalie | État | Correction et preuve |
+| --- | --- | --- |
+| A1 — Personnalisations collectives | Corrigée et testée ; garantie contre les anciens clients différée en A5 | Ajout de `courses-dish-collective-overrides-v1` à `PREFERENCE_KEYS` et relecture dans `courses:account-changed`. Sauvegarde, récupération, reset, isolation et changement de famille testés. Un échec de récupération garde les données locales. Les réponses et envois tardifs sont interrompus si le compte a changé. Le nouveau client relit le JSON distant et ne remplace que les clés modifiées localement, en conservant les clés inconnues. |
+| A2 — Ail de secours | Corrigée et testée | `NEED_PER_PERSON.Ail` vaut `0.05` tête. Tests d’ajout à une recette proportionnelle et à une préparation collective, personnalisation et conservation des contributions historiques. |
+| A3 — Conserves ajoutées | Corrigée et testée | Les ingrédients ajoutés utilisent le poids net de référence de l’éditeur dans les deux modes. Seuls les besoins natifs des profils sont convertis depuis l’égoutté. Les valeurs personnalisées ne subissent pas de seconde conversion ; les valeurs et notes déjà enregistrées ne sont pas migrées. Tests sur pois chiches, haricots rouges et maïs. |
+| A4 — Riz concurrent | Étudiée et testée ; correction atomique différée | Deux sessions ayant franchi le contrôle avant l’événement distant écrivent effectivement deux riz pour le même risotto (200 g de riz long personnalisé et 140 g d’arborio). Le scénario conserve une unité manuelle d’arborio et les 500 g de riz long d’un autre plat. Aucun retrait automatique du riz manuel ou d’un autre plat. |
+| A5 — Coexistence v976/v977 | Risque reproduit ; protection complète différée | Les deux versions ont exactement le même service famille (`40e056d95e7c51ae74be4eca26dea5ba03c12cf4`). Leur envoi remplace `preferences.donnees` avec les seules clés connues. Un test rejoue les constantes et la fonction d’envoi originales (fixture issue de v976, indépendante de l’historique Git) et constate la disparition de la clé collective. Une garantie exige une fusion atomique côté serveur, ou l’arrêt des anciens clients avant emploi des nouveaux réglages. Aucun correctif côté serveur effectué faute d’autorisation ; la nouvelle lecture/fusion client réduit les écrasements mais ne constitue pas une transaction. |
+| A6 — Génération future | Corrigée et testée par mocks | Unités sensibles obligatoires dans `need_units` : ail en têtes, conserves en g égouttés. Refus des unités absentes/incorrectes, booléens, NaN, infinis, valeurs non positives et précisions ambiguës au-delà du centième. Pas de nouveau plafond culinaire : une grande quantité explicitement unitaire est acceptée. Limite de six personnes et une pâte brisée par préparation conservée. Aucun appel réseau/API. |
+| A7 — Message utilisateur | Corrigée et testée | Codes et messages distincts `rice-conflict` et `list-unavailable`. Le préflight UI et l’écriture utilisent la même sélection réelle et le même diagnostic. Tests navigateur des deux messages, fiche maintenue ouverte, puis ajout normal. |
+
+### Limites nécessitant une décision avant fusion
+
+A4 : les deux appareils peuvent lire un état compatible puis écrire chacun un riz différent avant réception de l’événement distant. La relecture côté navigateur, même répétée, ne ferme pas cette fenêtre. Une suppression réparatrice aveugle risquerait de toucher le manuel ou un autre plat. Une garantie demanderait une opération commune atomique côté HA et côté famille, hors du correctif minimal autorisé. Le risque reste explicite ; ne pas présenter A4 comme corrigée.
+
+A5 : le code livré ne peut pas changer un client v976/v977 déjà en mémoire ou hors ligne. Une sauvegarde client supplémentaire ou une double copie dans le JSON partagé ne protège pas contre tous les envois des anciens clients. Ne pas considérer la coexistence comme sûre tant que la protection serveur ou la fin de cette coexistence n’a pas été validée. Cette limite concerne aussi la coexistence avec v978. Aucune personnalisation n’est effacée volontairement par le correctif.
+
+### Validation de cette intervention
+
+- Tests ciblés pendant les corrections : moteur, service famille, isolation, cache et générateur simulé ; aucun test existant supprimé ou affaibli.
+- Validation complète finale : `bash scripts/validate_repo.sh` : **622 tests réussis, 0 échec**, contrôles de syntaxe compris. Le script complet n’a été exécuté qu’une fois pour cette intervention.
+- Navigateur quantités : **14 scénarios couverts avec succès**, dont les deux diagnostics A7 et l’éditeur. Premier passage : 12 réussis puis attente UI bloquée sur l’annulation ; relance limitée aux deux workflows concernés : 2 réussis après attente explicite de la carte `is-added` (assertion renforcée).
+- Navigateur synchronisation : **18 scénarios couverts**, dont la reproduction du risque A4. Premier passage : 17 réussis, 1 bloqué dans la fixture de navigation A4. A4 a été relancé seul (`QA_CHECK_PREFIX=A4 QA_HA_ONLY=1`) et a réussi après ouverture de la fiche par son événement propriétaire, indépendante des animations de navigation, avec une personnalisation réellement distincte de la base. Il atteste le défaut concurrent, pas sa résolution.
+- Les scénarios prouvant A4 et A5 sont des reproductions de risques différés, et non des preuves de correction. Les résultats distinguent ces deux cas.
+- HA et Supabase réels non testés ; tous les transports et comptes sont simulés localement. Pas de polling ajouté : les mécanismes et événements existants sont conservés.
+
+Fichiers du correctif : `AGENTS.md`, `index.html`, `js/catalog/catalog-quantities.js`, `js/catalog/catalog.js`, `js/catalog/dish-local-images.js`, `js/catalog/dishes-ui.js`, `js/family/family-service.js`, `scripts/integrate_dish.py`, `sw.js`, `tests/browser-quantities.cjs`, `tests/browser-sync-quantities.cjs`, `tests/portions-counter-audit.test.mjs`, `tests/fixtures/family-preferences-v976.json`, et ce rapport. Cache et trois marqueurs globaux passés à v978 ; URLs des seuls modules modifiés alignées. Les nouveautés v977 restent disponibles ; aucun nouvel écran ni visuel.
+
+À vérifier par Claude : les diagnostics A7, les sauvegardes et changements de famille A1, les unités explicites A6 ; décider d’une protection serveur pour A5 et d’une transaction commune pour A4 avant d’annoncer ces garanties. Rejouer séparément les vérifications réelles HA/Supabase et iOS déjà mentionnées plus haut. Aucune fusion ou publication sur main autorisée.

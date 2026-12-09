@@ -33,6 +33,7 @@ const PREFERENCE_KEYS=Object.freeze([
   'courses-dish-servings-v1',
   'courses-dish-preferred-servings-v1',
   'courses-dish-need-overrides-v2',
+  'courses-dish-collective-overrides-v1',
   'courses-dish-contributions-v1',
   'courses-external-usage-v1',
   'courses-purchase-intelligence-enabled-v1',
@@ -257,11 +258,14 @@ function preferencePayload(){
   return out;
 }
 async function pullPreferences(){
+  const owner=session;
   const db=await familyClient();
-  const [{data:prefs},{data:custom}]=await Promise.all([
+  const [{data:prefs,error:prefsError},{data:custom,error:customError}]=await Promise.all([
     db.from('preferences').select('donnees').maybeSingle(),
     db.from('personnalisations').select('recette_id,donnees')
   ]);
+  if(session!==owner)return;
+  if(prefsError||customError)throw prefsError||customError;
   PREFERENCE_KEYS.forEach(removeKey);
   Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
   const {custom:customizations,needs}=splitCustomizations(custom);
@@ -275,17 +279,30 @@ async function pullPreferences(){
   customizationSnapshot=stableJson(server);
 }
 async function pushPreferences(){
-  if(!session)return;
+  const owner=session;
+  if(!owner)return;
   const prefs=preferencePayload(),prefsText=JSON.stringify(prefs);
   const custom=localCustomizationPayload(),customText=stableJson(custom);
   if(prefsText===preferenceSnapshot&&customText===customizationSnapshot)return;
   try{
     const db=await familyClient();
     if(prefsText!==preferenceSnapshot){
-      const {error}=await db.from('preferences').upsert({famille:session.user.id,donnees:prefs},{onConflict:'famille'});
+      // Préserver les clés inconnues et les changements distants non modifiés localement.
+      // Une ancienne version déjà ouverte ne possède pas cette protection (voir rapport).
+      const {data:remote,error:readError}=await db.from('preferences').select('donnees').maybeSingle();
+      if(session!==owner)return;
+      if(readError)throw readError;
+      const merged={...(remote?.donnees||{})},before=JSON.parse(preferenceSnapshot||'{}');
+      for(const key of PREFERENCE_KEYS){
+        if(prefs[key]===before[key])continue;
+        if(Object.hasOwn(prefs,key))merged[key]=prefs[key];else delete merged[key];
+      }
+      const {error}=await db.from('preferences').upsert({famille:owner.user.id,donnees:merged},{onConflict:'famille'});
       if(error)throw error;
+      if(session!==owner)return;
       preferenceSnapshot=prefsText;
     }
+    if(session!==owner)return;
     if(customText!==customizationSnapshot){
       const before=JSON.parse(customizationSnapshot||'{}');
       const rows=Object.entries(custom).filter(([id,value])=>stableJson(value)!==stableJson(before[id])).map(([recette_id,donnees])=>({famille:session.user.id,recette_id,donnees}));
