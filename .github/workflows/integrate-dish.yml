@@ -61,6 +61,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Préparer Node pour la validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Enregistrer la demande dans la file Git
         id: queue
         shell: python
@@ -263,7 +268,7 @@ jobs:
         if: always()
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 24
 
       - name: Installer l’émetteur Web Push
         if: always()

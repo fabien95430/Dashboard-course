@@ -71,10 +71,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Préparer Node pour le Web Push
+      - name: Préparer Node (validation et Web Push)
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 24
 
       - name: Identifier la demande
         id: request
