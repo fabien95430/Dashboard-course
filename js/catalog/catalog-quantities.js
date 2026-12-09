@@ -286,7 +286,8 @@ const DISPLAY_MODE_BY_PRODUCT=Object.freeze({
   "Céréales Trésor":"Boîte",
   "Pulco Citron-Fraise":"Bouteille",
   "Nutella":"Pot",
-  "Gésiers":"Barquette"
+  "Gésiers":"Barquette",
+  "Mayomix":"Bouteille"
 });
 
 // Modes techniques conservés séparément pour le modèle de doublons Home Assistant.
