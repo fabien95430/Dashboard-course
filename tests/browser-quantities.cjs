@@ -32,6 +32,11 @@ const server=http.createServer((req,res)=>{
   try{
     browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
     const cases=[
+      {dish:'Quiche lorraine',ingredient:'Pâte brisée',servings:7,expected:2,editor:true},
+      {dish:'Tarte tomate mozzarella',ingredient:'Tomates',servings:2,expected:6},
+      {dish:'Spaghetti bolognaise',ingredient:'Ail',servings:2,expected:1,badge:'1',needLabel:'Besoin : env. 2 gousses'},
+      {dish:'Curry pois chiches',ingredient:'Pois chiches',servings:2,expected:1},
+      {dish:'Risotto poulet',ingredient:'Riz long',servings:2,expected:1,riceDefaults:true},
       {dish:'Pâtes tomate mozzarella',ingredient:'Mozzarella',servings:4,expected:2},
       {dish:'Penne poulet crème',ingredient:'Poulet',servings:8,expected:10},
       {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3},
@@ -42,13 +47,13 @@ const server=http.createServer((req,res)=>{
       {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,workflow:true},
       {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,initial:1,workflow:true,tablet:true}
     ];
-    for(const scenario of cases.filter(scenario=>!process.env.QA_WORKFLOW_ONLY||scenario.workflow)){
+    for(const scenario of cases.filter(scenario=>(!process.env.QA_WORKFLOW_ONLY||scenario.workflow)&&(!process.env.QA_RICE_ONLY||scenario.riceDefaults)&&(!process.env.QA_EDITOR_ONLY||scenario.editor))){
       const context=await browser.newContext({viewport:scenario.tablet?{width:820,height:1180}:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       try{
         await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
         const page=await context.newPage();page.setDefaultTimeout(15000);
         await page.goto(origin+'/qa.html');
-        await page.evaluate(async({ingredient,initial,hideAdded})=>{
+        await page.evaluate(async({ingredient,initial,hideAdded,riceDefaults})=>{
           const utf8=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
           const material=await crypto.subtle.importKey('raw',utf8.encode('Local-QA-only-123'),'PBKDF2',false,['deriveKey']);
           const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt']);
@@ -60,8 +65,10 @@ const server=http.createServer((req,res)=>{
           localStorage.setItem('courses-preferences-v1',JSON.stringify({hideAdded:Boolean(hideAdded)}));
           localStorage.setItem('courses-purchase-intelligence-enabled-v1','0');
           localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(Array.from({length:initial||0},(_,i)=>({uid:'seed-'+i,summary:ingredient,status:'needs_action'}))));
+          if(riceDefaults){const items=JSON.parse(localStorage.getItem('courses-external-demo-items-v2'));items.push({uid:'manual-rice',summary:'Riz arborio',status:'needs_action'});localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(items));}
         },scenario);
         const errors=[];page.on('pageerror',error=>errors.push(error.message));
+        await page.evaluate(version=>localStorage.setItem('courses-whats-new-seen-v1',version),fs.readFileSync(path.join(root,'index.html'),'utf8').match(/page-version">v(\d+)/)[1]);
         await page.goto(origin);
         await page.locator('#securityPassword').fill('Local-QA-only-123');
         await page.locator('#securitySubmit').click();
@@ -70,6 +77,37 @@ const server=http.createServer((req,res)=>{
         // Le serveur de test est en HTTP/1.1 (6 connexions) : les 414 visuels produits chargés
         // d'emblée retardent les modules du Catalogue ; on attend que le sélecteur Plats soit branché.
         await page.waitForFunction(()=>window.COURSES_DISH_NAMES&&document.querySelector('.dish-filters'));
+        if(scenario.editor){
+          async function editor(){
+            await page.locator('#settingsRecipeCustomizationBtn').evaluate(button=>button.click());
+            await page.locator('[data-recipe-category="Viandes"]').click();
+            await page.locator('.recipe-dish-row[data-recipe-dish='+JSON.stringify(scenario.dish)+']').click();
+          }
+          async function reload(){
+            await page.reload();await page.locator('#securityPassword').fill('Local-QA-only-123');await page.locator('#securitySubmit').click();
+            await page.waitForFunction(()=>!document.querySelector('#securityOverlay').classList.contains('is-visible'));
+            await page.locator('.tab[data-view="catalog"]').click();
+            await page.waitForFunction(()=>window.COURSES_DISH_NAMES&&document.querySelector('.dish-filters'));
+          }
+          await editor();
+          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 6 personnes');
+          await page.locator('[data-recipe-quantity="Lardons"]').fill('300');
+          await page.locator('.recipe-customization-save').click();
+          await reload();await editor();
+          assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'300');
+          assert.equal(await page.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',7)),600);
+          await page.locator('.recipe-customization-reset').click();await page.locator('.recipe-customization-save').click();
+          assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'200');
+          await page.keyboard.press('Escape');
+          await page.evaluate(()=>localStorage.setItem('courses-dish-need-overrides-v2',JSON.stringify({'Quiche lorraine':{'Lardons':150}})));
+          await reload();await editor();
+          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 2 personnes (ancienne base)');
+          assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'150');
+          assert.equal(await page.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',8)),600);
+          await page.locator('.recipe-customization-reset').click();await page.locator('.recipe-customization-save').click();
+          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 6 personnes');
+          await page.keyboard.press('Escape');
+        }
         await page.locator('.catalog-mode[data-mode="dishes"]').click();
         await page.locator('.dish-card[data-dish='+JSON.stringify(scenario.dish)+']').click();
         const input=page.locator('.dish-servings-value');
@@ -79,7 +117,8 @@ const server=http.createServer((req,res)=>{
         await page.locator('.dish-sheet-head h2').click();
         await page.waitForTimeout(150);
         assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
-        assert.equal(await row.locator('.dish-ingredient-check').textContent(),'×'+scenario.expected);
+        assert.equal(await row.locator('.dish-ingredient-check').textContent(),scenario.badge||'×'+scenario.expected);
+        if(scenario.needLabel)assert.equal(await row.locator('.dish-ingredient-pack').textContent(),scenario.needLabel);
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
           if(name===scenario.ingredient||(scenario.partial&&name==='Sucre'))continue;
@@ -94,6 +133,7 @@ const server=http.createServer((req,res)=>{
         await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
         const result=await page.evaluate(()=>({items:JSON.parse(localStorage.getItem('courses-external-demo-items-v2')||'[]'),toast:document.getElementById('toast').textContent,appVersion:window.COURSES_APP_VERSION,versions:[...document.querySelectorAll('.page-version')].map(el=>el.textContent)}));
         assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected+(scenario.initial||0),'added quantity after double click');
+        if(scenario.riceDefaults)assert.equal(result.items.find(item=>item.uid==='manual-rice')?.summary,'Riz arborio','article manuel conservé');
         assert.match(result.appVersion,/^v\d+$/);
         assert.deepEqual(result.versions,Array(3).fill(result.appVersion));
         if(scenario.partial){assert.match(result.toast,/Ajout partiel.*1 erreur/);assert.equal(result.items.filter(item=>item.summary==='Sucre').length,0);}
@@ -147,6 +187,7 @@ const server=http.createServer((req,res)=>{
           assert.deepEqual(state.info.needs[second],[80,'g'],'besoin conservé au rechargement');
           for(const dish of [scenario.dish,second]){
             await page.locator('#productSearch').fill(dish);
+            await page.waitForFunction(dish=>document.querySelector('.dish-card[data-dish="'+dish+'"]')?.classList.contains('is-added'),dish);
             await page.locator('.dish-card[data-dish='+JSON.stringify(dish)+'] .dish-add').click();
             await page.locator('[data-dish-cancel="confirm"]').click();
             await page.waitForFunction(dish=>!COURSES_LIST.recipeState('Sauce tomate').links.includes(dish),dish);

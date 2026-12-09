@@ -14,8 +14,9 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(fs.readFileSync(file));
 });
 const copy=value=>JSON.parse(JSON.stringify(value));
-async function check(name,run){try{const detail=await run();results.push({name,pass:true,detail});console.log('PASS '+name)}catch(error){results.push({name,pass:false,error:error.message});console.error('FAIL '+name+': '+error.message)}}
+async function check(name,run){if(process.env.QA_CHECK_PREFIX&&!name.startsWith(process.env.QA_CHECK_PREFIX))return;try{const detail=await run();results.push({name,pass:true,detail});console.log('PASS '+name)}catch(error){results.push({name,pass:false,error:error.message});console.error('FAIL '+name+': '+error.stack)}}
 async function seedVault(page,haUrl,items=[]){
+  await page.evaluate(version=>localStorage.setItem('courses-whats-new-seen-v1',version),fs.readFileSync(path.join(root,'index.html'),'utf8').match(/page-version">v(\d+)/)[1]);
   await page.evaluate(async({haUrl,items})=>{
     const utf8=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
     const material=await crypto.subtle.importKey('raw',utf8.encode('Local-QA-only-123'),'PBKDF2',false,['deriveKey']);
@@ -142,10 +143,69 @@ const seed=[
         assert.deepEqual(info.links.sort(),['QA A','QA B']);
       }
     });
+    await check('A4 : riz long sur deux appareils, manuel et autre plat conservés',async()=>{
+      haItems.push({uid:'qa-manual-rice',summary:'Riz arborio',status:'needs_action',description:'Origine : manuelle'});
+      haItems.push({uid:'qa-other-rice',summary:'Riz long',status:'needs_action',description:'Plat : QA autre riz (1)\nAjouté pour : QA autre riz\nBesoins recettes v1 : [["QA autre riz",500,"g"]]'});
+      broadcast();
+      for(const page of [haA,haB])await page.waitForFunction(()=>COURSES_LIST.recipeState('Riz arborio')?.manual===1&&COURSES_LIST.recipeState('Riz long')?.needs['QA autre riz']?.[0]===500);
+      for(const [page,rice] of [[haA,'Riz long'],[haB,'Riz long']]){
+        // Ce scénario cible la concurrence du moteur, indépendamment des animations de navigation.
+        await page.locator('.dish-card[data-dish="Risotto poulet"]').evaluate(card=>card.click());
+        await page.locator('#dishDialog').waitFor({state:'visible'});
+        const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
+        for(const name of selected)if(name!==rice)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
+        assert.deepEqual(await page.locator('.dish-ingredient.is-selected').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient)),[rice]);
+        assert.equal(await page.evaluate(rice=>COURSES_QUANTITIES.getNeed('Risotto poulet',rice,2),rice),160);
+      }
+      holdAdds=true;
+      const outcomes=await Promise.all([haA,haB].map(page=>page.evaluate(()=>COURSES_QUANTITIES.addSelected())));
+      for(const outcome of outcomes)assert.equal(outcome.failed,0);
+      for(const page of [haA,haB])await page.waitForFunction(()=>COURSES_LIST.recipeState('Riz long')?.links.includes('Risotto poulet')&&!COURSES_LIST.recipeState('Riz arborio')?.links.includes('Risotto poulet'));
+      const state=await haA.evaluate(()=>({old:COURSES_LIST.recipeState('Riz long'),next:COURSES_LIST.recipeState('Riz arborio')}));
+      assert.equal(state.next.manual,1);assert.equal(state.old.needs['QA autre riz'][0],500);
+      assert.equal(state.old.needs['Risotto poulet'][0],160);assert.equal(state.next.needs['Risotto poulet'],undefined);
+      for(const page of [haA,haB])await page.keyboard.press('Escape');
+      return 'Aucune substitution native ; riz manuel et autres contributions préservés.';
+    });
+    async function portionsAcrossDevices(a,b,label){
+      async function add(page,product,dish,amount){
+        await page.evaluate(async({product,dish,amount})=>{
+          const q=COURSES_QUANTITIES,state=COURSES_LIST.recipeState(product);
+          const others=Object.entries(state.needs).filter(([owner])=>owner!==dish).reduce((sum,[,need])=>sum+need[0],0);
+          const target=state.manual+q.getPurchaseQuantity(product,others+amount);
+          await COURSES_LIST.ensureQuantity(product,target,{dish,need:[amount,q.getRecipeUnit(product)]});
+          await COURSES_LIST.tagDish(dish,[product],{needs:{[product]:[amount,q.getRecipeUnit(product)]}});
+        },{product,dish,amount});
+        for(const device of [a,b])await device.waitForFunction(({product,dish,amount})=>COURSES_LIST.recipeState(product)?.needs[dish]?.[0]===amount,{product,dish,amount});
+      }
+      await check(label+' : ail 2+3+1 gousses, 11 gousses, annulation et réajout',async()=>{
+        for(const [page,dish,amount] of [[a,'QA ail A',0.2],[b,'QA ail B',0.3],[a,'QA ail C',0.1]])await add(page,'Ail',dish,amount);
+        for(const page of [a,b])await page.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='1 tête');
+        await add(a,'Ail','QA ail C',0.6);
+        await b.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='2 têtes');
+        assert.equal((await b.evaluate(()=>COURSES_LIST.cancelDish('QA ail C'))).failed,0);
+        await a.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='1 tête');
+        await add(a,'Ail','QA ail C',0.6);
+        await b.waitForFunction(()=>COURSES_QUANTITIES.getShoppingAmount('Ail')==='2 têtes');
+      });
+      await check(label+' : 200+100 g égouttés, deux boîtes et notes après rechargement',async()=>{
+        const native=await a.evaluate(()=>COURSES_QUANTITIES.getNeed('Curry pois chiches','Pois chiches',2));
+        assert.equal(native,333.33);
+        await add(a,'Pois chiches','QA conserve A',native);
+        await add(b,'Pois chiches','QA conserve B',166.66);
+        for(const page of [a,b]){await page.waitForFunction(()=>COURSES_LIST.getQuantity('Pois chiches')===2);assert.equal(await page.evaluate(()=>COURSES_LIST.getQuantity('Pois chiches')),2);}
+        if(label==='HA simulé'){await unlock(a,origin);}else{await a.reload();await a.locator('#securityIdentifier').fill('qa-a');await a.locator('#securityPassword').fill('qa-only');await a.locator('#securitySubmit').click();await a.waitForFunction(()=>!document.querySelector('#securityOverlay').classList.contains('is-visible'));await a.waitForFunction(()=>COURSES_FAMILY.isActive());await a.evaluate(()=>document.querySelector('#familyDeviceDialog')?.close());}
+        await loadCatalog(a);
+        await a.waitForFunction(()=>COURSES_LIST.recipeState('Pois chiches')?.needs['QA conserve B']?.[0]===166.66);
+        assert.equal(await a.evaluate(()=>COURSES_LIST.recipeState('Pois chiches').needs['QA conserve A'][0]),333.33);
+      });
+    }
+    await portionsAcrossDevices(haA,haB,'HA simulé');
     if(process.env.QA_HA_ONLY){if(results.some(result=>!result.pass))process.exitCode=1;return;}
 
     // Deux services famille réels dans deux pages ; le SDK simulé ne sort jamais du navigateur.
-    const rowsByFamily=new Map(),pages=[],offline=new Set();
+    const rowsByFamily=new Map(),preferencesByFamily=new Map(),pages=[],offline=new Set();
+    let preferenceSaved=null;
     const fixtureRows=seed.map((item,ordre)=>({id:item.uid,nom:item.summary,coche:item.status==='completed',description:item.description,ordre}));
     rowsByFamily.set('qa-a',copy(fixtureRows));rowsByFamily.set('qa-b',[]);
     async function familyPage(family){
@@ -159,18 +219,29 @@ const seed=[
           if(query.op!=='select')setTimeout(()=>pages.filter(x=>x.family===family&&!offline.has(x.page)).forEach(x=>x.page.evaluate(()=>window.qaNotify()).catch(()=>{})),20);
           return {data:copy(rows),error:null};
         }
-        if(query.table==='preferences')return {data:{donnees:{'courses-dish-contributions-v1':JSON.stringify({Curry:{Carottes:300}}),'courses-external-usage-v1':JSON.stringify({pain:{count:12}})}},error:null};
+        if(query.table==='preferences'){
+          if(!preferencesByFamily.has(family))preferencesByFamily.set(family,{'courses-dish-contributions-v1':JSON.stringify({Curry:{Carottes:300}}),'courses-external-usage-v1':JSON.stringify({pain:{count:12}})});
+          if(['upsert','update','insert'].includes(query.op)){
+            const current=preferencesByFamily.get(family);
+            if(query.op==='update'&&query.filters?.donnees!==JSON.stringify(current))return {data:null,error:null};
+            if(query.op==='insert')return {data:null,error:{code:'23505'}};
+            const next=copy(query.payload[0].donnees),key='courses-dish-collective-overrides-v1';
+            if(Object.hasOwn(current,key)&&!Object.hasOwn(next,key))next[key]=current[key];
+            preferencesByFamily.set(family,next);preferenceSaved?.();
+          }
+          return {data:{donnees:copy(preferencesByFamily.get(family))},error:null};
+        }
         return {data:query.single?null:[],error:null};
       });
       await ctx.addInitScript(family=>{
         const listeners=[];window.qaNotify=()=>listeners.forEach(fn=>fn());
         window.supabase={createClient:()=>({
           auth:{signInWithPassword:async()=>({data:{session:{user:{id:family,email:family+'@famille.invalid'}}}}),getSession:async()=>({data:{session:null}}),signOut:async()=>({})},
-          from(table){const query={table,op:'select'};const builder={
-            select(){return builder},order(){return builder},eq(){return builder},limit(){return builder},
+          from(table){const query={table,op:'select',filters:{}};const builder={
+            select(){return builder},order(){return builder},eq(key,value){query.filters[key]=value;return builder},limit(){return builder},
             maybeSingle(){query.single=true;return builder},single(){query.single=true;return builder},
             upsert(payload){Object.assign(query,{op:'upsert',payload:Array.isArray(payload)?payload:[payload]});return builder},
-            insert(payload){return builder.upsert(payload)},update(payload){return builder.upsert(payload)},
+            insert(payload){if(table!=='preferences')return builder.upsert(payload);Object.assign(query,{op:'insert',payload:[payload]});return builder},update(payload){if(table!=='preferences')return builder.upsert(payload);Object.assign(query,{op:'update',payload:[payload]});return builder},
             delete(){query.op='delete';return builder},in(key,ids){query.ids=ids;return builder},
             then(resolve,reject){return window.qaDatabase(query).then(resolve,reject)}
           };return builder},
@@ -243,6 +314,27 @@ const seed=[
         assert.match(await row.locator('.list-measured-quantity').innerText(),/200\s*ml|20\s*cl/);
       }
     });
+    await check('A1 : préférence collective sauvegardée, récupérée et réinitialisée entre appareils',async()=>{
+      const key='courses-dish-collective-overrides-v1';
+      async function waitPreference(expected,change){
+        let timer;
+        const done=new Promise((resolve,reject)=>{
+          timer=setTimeout(()=>reject(new Error('Préférence non reçue : '+expected)),15000);
+          preferenceSaved=()=>{if(preferencesByFamily.get('qa-a')?.[key]===expected){clearTimeout(timer);preferenceSaved=null;resolve()}};
+        });
+        await change();preferenceSaved?.();await done;
+      }
+      await waitPreference(JSON.stringify({'Quiche lorraine':{Lardons:300}}),()=>fa.evaluate(()=>{COURSES_QUANTITIES.setRecipeNeeds('Quiche lorraine',{Lardons:300});window.dispatchEvent(new Event('pagehide'))}));
+      async function reconnect(page){
+        await page.reload();await page.locator('#securityIdentifier').fill('qa-a');await page.locator('#securityPassword').fill('qa-only');await page.locator('#securitySubmit').click();
+        await page.waitForFunction(()=>COURSES_FAMILY.isActive());await page.evaluate(()=>document.querySelector('#familyDeviceDialog')?.close());await loadCatalog(page);
+      }
+      await reconnect(fb);assert.equal(await fb.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',7)),600);
+      await waitPreference('{}',()=>fb.evaluate(()=>{COURSES_QUANTITIES.resetRecipeNeeds('Quiche lorraine');window.dispatchEvent(new Event('pagehide'))}));
+      await reconnect(fa);assert.equal(await fa.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',6)),200);
+      assert.equal(await other.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',6)),200);
+    });
+    await portionsAcrossDevices(fa,fb,'Famille simulée');
     await check('Hors ligne : shell, coffre local, liste et migration après rechargement',async()=>{
       const ctx=await context('allow'),page=await ctx.newPage();page.setDefaultTimeout(20000);
       await page.goto(origin+'/qa.html');await seedVault(page,'',seed);await unlock(page,origin);await loadCatalog(page);

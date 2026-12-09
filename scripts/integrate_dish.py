@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import base64
 import json
 import os
@@ -173,7 +174,12 @@ Réponds UNIQUEMENT par un objet JSON avec exactement ces clés:
 - "tags": tableau de 1 à 3 valeurs parmi {json.dumps(ALLOWED_TAGS, ensure_ascii=False)}
 - "ingredients": tableau de 2 à 8 noms EXACTEMENT copiés depuis la liste de produits autorisés ci-dessous
 - "description": une phrase courte décrivant visuellement le plat et ses ingrédients pour guider une photo culinaire réaliste
-- "needs": objet JSON associant CHAQUE ingrédient à sa quantité numérique pour 2 personnes (g pour les produits au poids, ml pour les liquides, nombre pour les pièces ; exemples "Bœuf": 300 et "Œufs": 2)
+- "servings": entier, 2 pour une recette proportionnelle ; pour une préparation entière (quiche, tarte, terrine), nombre réaliste de parts du moule.
+- "needs": objet JSON associant CHAQUE ingrédient à sa quantité numérique pour servings personnes (g pour les produits au poids, ml pour les liquides, nombre pour les pièces ; exemples "Bœuf": 300 et "Œufs": 2).
+- "need_units": objet d’unités explicites pour les quantités sensibles : "Ail": "tête" ; "Pois chiches", "Haricots rouges", "Maïs en boîte": "g égoutté". Vide sans ces ingrédients. Ne pas deviner une unité manquante.
+Pour une pâte brisée : une seule pâte par préparation, maximum 6 personnes. Ajuster toute la garniture en conséquence. Une grande préparation de 6 parts n'est pas une recette pour 2 à multiplier.
+Pour le riz, les pâtes et la semoule : poids sec. Pour pois chiches, haricots rouges et maïs en boîte : poids égoutté. Pour l'ail, compter en fraction de tête (0,1 tête ≈ 1 gousse, 0,2 ≈ 2 gousses). Pour le bouillon cubes, compter en grammes de cube (10 g ≈ 1 cube, environ 500 ml préparés). Les œufs natifs sont comptés en entiers. Ne pas confondre poulet entier, filet et blanc en tranches. Ne pas substituer automatiquement le type de riz des recettes existantes. Ne pas déduire une portion enfant du seul tag Enfants.
+Ne pas prétendre avoir consulté des références externes si elles ne sont pas fournies. Les proportions générées restent des propositions à contrôler selon les règles AGENTS.md.
 
 N'ajoute jamais d'huile, de vinaigre, de sel ni de poivre. N'invente jamais un ingrédient absent de la liste. Choisis une recette simple et cohérente avec le nom du plat.
 Produits autorisés:
@@ -214,13 +220,34 @@ Produits autorisés:
         raw_needs = {item: value for item, value in raw_needs.items() if not is_basic_seasoning(str(item))}
     if not isinstance(raw_needs, dict) or set(raw_needs) != set(ingredients):
         raise RuntimeError("Quantités de recette générées invalides ou incomplètes")
+    servings = metadata.get("servings", 2)
+    if isinstance(servings, bool) or not isinstance(servings, int) or not (1 <= servings <= 12):
+        raise RuntimeError("Rendement de recette généré invalide")
+    # Seule la pâte brisée a actuellement une unité de recette par rouleau vérifiée.
+    # Ne pas réinterpréter silencieusement les anciennes unités des autres pâtes.
+    if any(item in ingredients for item in ("Pâte sablée", "Pâte feuilletée", "Pâte à pizza")):
+        raise RuntimeError("Unité de pâte à vérifier avant intégration automatique")
+    if "Pâte brisée" in ingredients and ("servings" not in metadata or servings > 6 or raw_needs["Pâte brisée"] != 1):
+        raise RuntimeError("Une pâte brisée par préparation, au maximum six personnes")
+    sensitive_units = {"Ail": "tête", "Pois chiches": "g égoutté", "Haricots rouges": "g égoutté", "Maïs en boîte": "g égoutté"}
+    need_units = metadata.get("need_units", {})
     needs = {}
     for item in ingredients:
         value = raw_needs[item]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not (0 < value <= 5000):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 or (item not in sensitive_units and value > 5000):
             raise RuntimeError("Quantité de recette invalide pour " + item)
+        if item in sensitive_units:
+            if not isinstance(need_units, dict) or need_units.get(item) != sensitive_units[item]:
+                raise RuntimeError("Unité ambiguë à vérifier pour " + item)
+            if round(value, 2) <= 0 or not math.isclose(value, round(value, 2), rel_tol=0, abs_tol=1e-9):
+                raise RuntimeError("Précision de quantité à vérifier pour " + item)
         needs[item] = round(float(value), 2)
-    return {"tags": tags, "ingredients": ingredients, "description": description[:500], "needs": needs}
+    result = {"tags": tags, "ingredients": ingredients, "description": description[:500], "needs": needs}
+    if servings != 2 or "Pâte brisée" in ingredients:
+        result["collective"] = {"servings": servings, "needs": needs}
+        # La base historique reste complète pour les anciens lecteurs et validateurs.
+        result["needs"] = {item: max(0.01, round(value * 2 / servings, 2)) for item, value in needs.items()}
+    return result
 
 
 BASIC_SEASONING = re.compile(r"^(?:Huile.*|Vinaigre.*|Sel|Poivre)$")
@@ -374,6 +401,16 @@ def insert_dish_needs(text: str, name: str, needs: dict[str, float]) -> str:
     return text[:start.end()] + entry + text[start.end():]
 
 
+def insert_collective_recipe(text: str, name: str, profile: dict) -> str:
+    start = re.search(r"(?m)^const COLLECTIVE_RECIPES=Object\.freeze\(\{[ \t]*\r?\n", text)
+    if not start or not re.search(r"(?m)^\}\);[ \t]*\r?$", text[start.end():]):
+        fail("COLLECTIVE_RECIPES introuvable dans js/catalog/catalog-quantities.js")
+    entry = "  " + js_quote(name) + ":Object.freeze({servings:" + str(profile["servings"]) + ",needs:Object.freeze({" + ",".join(
+        js_quote(item) + ":" + format(amount, "g") for item, amount in profile["needs"].items()
+    ) + "})}),\n"
+    return text[:start.end()] + entry + text[start.end():]
+
+
 def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tuple[int, str]:
     catalog_path = ROOT / "js/catalog/catalog.js"
     quantities_path = ROOT / "js/catalog/catalog-quantities.js"
@@ -397,6 +434,8 @@ def integrate_files(name: str, metadata: dict, child: bool, image: bytes) -> tup
     position = find_dishes_insert_position(dishes_text)
     dishes_text = dishes_text[:position] + entry + "\n" + dishes_text[position:]
     quantities_text = insert_dish_needs(quantities_text, name, metadata["needs"])
+    if metadata.get("collective"):
+        quantities_text = insert_collective_recipe(quantities_text, name, metadata["collective"])
     if child:
         dishes_text = append_child_set(dishes_text, name)
         local_text = append_child_set(local_text, name)
@@ -485,6 +524,8 @@ def main() -> None:
     quantities_text = (ROOT / "js/catalog/catalog-quantities.js").read_text(encoding="utf-8")
     if not re.search(r"(?m)^const DISH_NEEDS_FOR_TWO=Object\.freeze\(\{[ \t]*\r?\n", quantities_text):
         fail("DISH_NEEDS_FOR_TWO introuvable dans js/catalog/catalog-quantities.js")
+    if not re.search(r"(?m)^const COLLECTIVE_RECIPES=Object\.freeze\(\{[ \t]*\r?\n", quantities_text):
+        fail("COLLECTIVE_RECIPES introuvable dans js/catalog/catalog-quantities.js")
     if not api_key:
         fail("Secret GitHub OPENAI_API_KEY manquant")
     catalog_names = load_catalog_names()

@@ -44,6 +44,7 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 6. `supabase/06-famille.sql` et `supabase/07-bureau.sql` — idées et corrections, Bureau des agents.
 7. `supabase/08-notifications.sql` — notifications des demandes (voir ci-dessous), puis redéployer la fonction Edge `notifier`.
 8. `supabase/09-preferences.sql` — préférences du foyer en temps réel (voir « Préférences du compte »).
+9. `supabase/10-preferences-collectives.sql` — protège les personnalisations collectives des anciens clients (installé le 9 décembre 2026 ; voir `docs/PREFERENCES_COLLECTIVES.md`).
 
 ## Préférences du compte
 

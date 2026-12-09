@@ -406,6 +406,10 @@ const WHATS_NEW=Object.freeze({
   977:Object.freeze([
     'Vos préférences d’affichage suivent votre compte',
     'Tri de Ma liste et options identiques sur vos téléphones'
+  ]),
+  980:Object.freeze([
+    'Des portions adaptées à chaque préparation',
+    'Quantités de courses plus précises pour les recettes'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

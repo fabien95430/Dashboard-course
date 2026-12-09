@@ -82,7 +82,7 @@ const DISHES=Object.freeze([
   {name:'Gratin pommes de terre',photoId:'',tags:['Enfants'],ingredients:['Pommes de terre','Crème fraîche','Fromage râpé']},
   {name:'Pâtes jambon',photoId:'',tags:['Enfants'],ingredients:['Penne','Jambon blanc','Crème fraîche']},
   {name:'Purée carotte poulet',photoId:'',tags:['Enfants'],ingredients:['Pommes de terre','Carottes','Poulet','Lait','Beurre']},
-  {name:'Risotto poulet',photoId:'',tags:['Enfants'],ingredients:['Riz long','Poulet','Parmesan','Crème fraîche']},
+  {name:'Risotto poulet',photoId:'',tags:['Enfants'],ingredients:['Riz long','Poulet','Parmesan','Crème fraîche','Bouillon cubes','Oignons jaunes']},
   {name:'Saumon brocoli',photoId:'',tags:['Enfants'],ingredients:['Saumon','Brocoli','Riz basmati']},
   {name:'Steak frites',photoId:'',tags:['Enfants'],ingredients:['Steaks hachés','Frites surgelées']},
   {name:'Velouté carottes',photoId:'',tags:['Enfants'],ingredients:['Carottes','Pommes de terre','Crème fraîche','Oignons jaunes']},
@@ -205,7 +205,8 @@ function persistRecipeCustomizations(){
 }
 function selectedDefaultsForDish(dish){
   if(!dish)return [];
-  return Object.prototype.hasOwnProperty.call(recipeCustomizations,dish.name)?recipeCustomizations[dish.name]:dish.ingredients;
+  if(Object.prototype.hasOwnProperty.call(recipeCustomizations,dish.name))return recipeCustomizations[dish.name];
+  return dish.ingredients;
 }
 function recipeIngredientsForDish(dish,selection=selectedDefaultsForDish(dish)){
   if(!dish)return [];
@@ -482,7 +483,7 @@ function buildRecipeCustomizationDialog(){
   recipeCustomizationDialog.autofocus=true;
   recipeCustomizationDialog.innerHTML=
     '<h3><span class="settings-sheet-icon" aria-hidden="true"><svg><use href="#i-grid"></use></svg></span><span class="settings-sheet-title">Personnalisation des recettes</span></h3>'+ 
-    '<p class="dialog-intro">Modifiez ingrédients et quantités pour 2 personnes.</p>'+ 
+    '<p class="dialog-intro">Modifiez les ingrédients et les quantités de référence du plat.</p>'+
     '<div class="recipe-customization-search-wrap" hidden><label class="recipe-customization-search"><svg aria-hidden="true"><use href="#i-search"></use></svg><input type="search" autocomplete="off" placeholder="Rechercher un plat…" aria-label="Rechercher un plat" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeCustomizationSuggestions"></label><div id="recipeCustomizationSuggestions" class="recipe-customization-suggestions" role="listbox" hidden></div></div>'+ 
     '<div class="recipe-dish-picker" aria-label="Choisir un plat"></div>'+
     '<p class="recipe-customization-status" aria-live="polite"></p>'+ 
@@ -569,7 +570,9 @@ function showRecipeCustomizationFeedback(message){
   recipeCustomizationFeedback._t=setTimeout(clearRecipeCustomizationFeedback,3000);
 }
 function recipeQuantities(){return window.COURSES_QUANTITIES||null}
-function recipeUnitLabel(unit){return unit==='piece'?'pièce':unit}
+function recipeEditServings(dish){return recipeQuantities()?.getRecipeEditServings?.(dish?.name)||RECIPE_CUSTOMIZATION_SERVINGS}
+const REFERENCE_NET_PRODUCTS=new Set(['Haricots rouges','Pois chiches','Maïs en boîte']);
+function recipeUnitLabel(unit,name){return REFERENCE_NET_PRODUCTS.has(name)?'g net (réf.)':name==='Ail'?'tête':unit==='piece'?'pièce':unit}
 /* Choix du plat sans clavier : catégories repliables avec leur nombre de plats, une seule ouverte à la fois. */
 function renderRecipeCustomizationPicker(){
   if(!recipeCustomizationPicker)return;
@@ -614,7 +617,7 @@ function loadRecipeCustomizationDish(name,keepCategory){
   }
   recipeCustomizationSelection=new Set(selectedDefaultsForDish(dish));
   recipeIngredientsForDish(dish,recipeCustomizationSelection).forEach(ingredient=>{
-    const amount=Number(recipeQuantities()?.getNeed?.(dish.name,ingredient,RECIPE_CUSTOMIZATION_SERVINGS));
+    const amount=Number(recipeQuantities()?.getRecipeEditNeed?.(dish.name,ingredient));
     if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[ingredient]=amount;
   });
   hideRecipeCustomizationIngredientPicker();
@@ -676,7 +679,7 @@ function addRecipeCustomizationIngredient(name){
   const dish=recipeCustomizationDish;
   if(!dish||!CATALOG_NAMES.has(name))return;
   recipeCustomizationSelection.add(name);
-  const amount=Number(recipeQuantities()?.getNeed?.(dish.name,name,RECIPE_CUSTOMIZATION_SERVINGS));
+  const amount=Number(recipeQuantities()?.getRecipeEditNeed?.(dish.name,name));
   if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[name]=amount;
   else recipeCustomizationNeeds[name]=defaultRecipeNeed(name);
   hideRecipeCustomizationIngredientPicker();
@@ -692,7 +695,7 @@ function resetRecipeCustomizationDraft(){
   recipeCustomizationSelection=new Set(dish.ingredients);
   recipeCustomizationNeeds={};
   dish.ingredients.forEach(name=>{
-    const amount=Number(recipeQuantities()?.getBaseNeed?.(dish.name,name,RECIPE_CUSTOMIZATION_SERVINGS));
+    const amount=Number(recipeQuantities()?.getRecipeEditBaseNeed?.(dish.name,name));
     if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[name]=amount;
   });
   hideRecipeCustomizationIngredientPicker();
@@ -701,10 +704,10 @@ function resetRecipeCustomizationDraft(){
 }
 function recipeCustomizationMatchesBase(){
   const dish=recipeCustomizationDish;
-  if(!dish||!selectionMatchesBase(dish,recipeCustomizationSelection))return false;
+  if(!dish||!selectionMatchesBase(dish,recipeCustomizationSelection)||recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name))return false;
   const api=recipeQuantities();
   return dish.ingredients.every(name=>{
-    const base=Number(api?.getBaseNeed?.(dish.name,name,RECIPE_CUSTOMIZATION_SERVINGS));
+    const base=Number(api?.getRecipeEditBaseNeed?.(dish.name,name));
     const current=Number(recipeCustomizationNeeds[name]);
     if(!(Number.isFinite(base)&&base>0))return !(Number.isFinite(current)&&current>0);
     return Number.isFinite(current)&&Math.abs(current-base)<0.001;
@@ -721,7 +724,7 @@ function syncRecipeCustomizationActions(){
     return;
   }
   const count=recipeCustomizationSelection.size;
-  recipeCustomizationStatus.textContent='Quantités pour 2 personnes';
+  recipeCustomizationStatus.textContent='Quantités pour '+recipeEditServings(dish)+' personnes'+(recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name)?' (ancienne base)':'');
   recipeCustomizationReset.disabled=recipeCustomizationMatchesBase();
   recipeCustomizationSave.disabled=count===0;
   if(recipeCustomizationAddButton)recipeCustomizationAddButton.disabled=false;
@@ -742,7 +745,7 @@ function renderRecipeCustomizationIngredients(){
     const unit=api?.getRecipeUnit?.(name)||'g';
     const hasAmount=Number.isFinite(amount)&&amount>0;
     // Chaque ingrédient a sa quantité, y compris un ingrédient ajouté sans quantité de référence.
-    const quantity='<label class="recipe-customization-quantity"><input type="number" inputmode="decimal" min="'+(unit==='piece'?'0.25':'1')+'" step="'+(unit==='piece'?'0.25':'1')+'" value="'+(hasAmount?escapeHtml(amount):'')+'" placeholder="—" data-recipe-quantity="'+escapeHtml(name)+'" aria-label="Quantité de '+escapeHtml(name)+' pour 2 personnes" '+(selected?'':'disabled')+'><span>'+escapeHtml(recipeUnitLabel(unit))+'</span></label>';
+    const quantity='<label class="recipe-customization-quantity"><input type="number" inputmode="decimal" min="'+(name==='Ail'||REFERENCE_NET_PRODUCTS.has(name)?'0.01':unit==='piece'?'0.25':'1')+'" step="'+(name==='Ail'||REFERENCE_NET_PRODUCTS.has(name)?'0.01':unit==='piece'?'0.25':'1')+'" value="'+(hasAmount?escapeHtml(amount):'')+'" placeholder="—" data-recipe-quantity="'+escapeHtml(name)+'" aria-label="Quantité de '+escapeHtml(name)+' pour '+recipeEditServings(dish)+' personnes" '+(selected?'':'disabled')+'><span>'+escapeHtml(recipeUnitLabel(unit,name))+'</span></label>';
     return '<div class="recipe-customization-item '+(selected?'is-selected':'')+'" data-ingredient="'+escapeHtml(name)+'">'+
       '<button type="button" class="recipe-customization-toggle" aria-pressed="'+(selected?'true':'false')+'"><i aria-hidden="true">✓</i><span class="recipe-customization-name">'+escapeHtml(name)+'</span></button>'+quantity+'</div>';
   }).join('');
@@ -761,7 +764,7 @@ function renderRecipeCustomizationIngredients(){
     const name=input.dataset.recipeQuantity||'';
     const value=Number(input.value);
     if(Number.isFinite(value)&&value>0){recipeCustomizationNeeds[name]=value;return}
-    const fallback=Number(recipeQuantities()?.getBaseNeed?.(dish.name,name,RECIPE_CUSTOMIZATION_SERVINGS));
+    const fallback=Number(recipeQuantities()?.getRecipeEditBaseNeed?.(dish.name,name));
     if(Number.isFinite(fallback)&&fallback>0){recipeCustomizationNeeds[name]=fallback;input.value=String(fallback)}
     syncRecipeCustomizationActions();
   }));

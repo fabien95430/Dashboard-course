@@ -53,6 +53,7 @@ const PURCHASE_REFERENCES=Object.freeze({
   'Maïs en boîte':{amount:300,unit:'g'},
   'Thon en boîte':{amount:140,unit:'g'},
   'Lentilles':{amount:400,unit:'g'},
+  'Bouillon cubes':{amount:120,unit:'g'},
   'Farine':{amount:1000,unit:'g'},
   'Sucre':{amount:1000,unit:'g'},
   'Beurre':{amount:250,unit:'g'},
@@ -396,7 +397,7 @@ const NEED_PER_PERSON=Object.freeze({
   'Tomates':100,'Carottes':85,'Courgettes':100,'Aubergines':80,'Poivrons':85,'Champignons':100,
   'Brocoli':150,'Haricots verts':150,'Épinards':100,'Poireaux':150,'Pommes de terre':225,
   'Oignons jaunes':50,'Oignons rouges':50,'Salade verte':0.25,'Avocat':0.5,'Concombres':0.25,
-  'Citrons':0.25,'Ail':0.5,'Piments':0.5,'Gingembre':10,'Basilic':4,'Romarin frais':2,'Noix':25,
+  'Citrons':0.25,'Ail':0.05,'Piments':0.5,'Gingembre':10,'Basilic':4,'Romarin frais':2,'Noix':25,
   'Farine':65,'Sucre':25,'Beurre':20,'Lait':75,'Lait entier':250,'Vin blanc':20,'Gélatine':1.5,'Chapelure':20,'Croûtons':25,'Vanille':0.25
 });
 
@@ -415,29 +416,29 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Salade gésiers':{'Salade verte':0.5,'Gésiers':200,'Bacon':100,'Croûtons':40,'Noix':25},
   'Steak tartare':{'Bœuf':300,'Cornichon':40,'Échalotes':50,'Moutarde':15,'Œufs':2,'Persil':8},
   'Spaghetti carbonara':{'Spaghetti':200,'Lardons':100,'Œufs':2,'Parmesan':80},
-  'Spaghetti bolognaise':{'Spaghetti':200,'Viande hachée':200,'Sauce tomate':200,'Oignons jaunes':100,'Carottes':100,'Ail':1},
+  'Spaghetti bolognaise':{'Spaghetti':200,'Viande hachée':200,'Sauce tomate':200,'Oignons jaunes':100,'Carottes':100,'Ail':0.2},
   'Penne poulet crème':{'Penne':200,'Poulet':250,'Crème fraîche':100,'Champignons':200,'Parmesan':40},
   'Pâtes tomate mozzarella':{'Penne':200,'Sauce tomate':200,'Mozzarella':125,'Basilic':8},
   'Lasagnes bolognaise':{'Lasagnes':200,'Viande hachée':250,'Sauce tomate':250,'Fromage râpé':80,'Crème fraîche':100},
-  'Tagliatelles au saumon':{'Tagliatelles':200,'Saumon':250,'Crème fraîche':80,'Citrons':0.5},
+  'Tagliatelles au saumon':{'Tagliatelles':200,'Saumon':250,'Crème fraîche':150,'Citrons':0.5},
   'Pâtes pesto poulet':{'Penne':200,'Poulet':250,'Pesto':30,'Parmesan':30},
   'Penne chorizo poivrons':{'Penne':180,'Chorizo':80,'Sauce tomate':200,'Poivrons':200},
   'Burger maison':{'Pains burger':2,'Steaks hachés':2,'Emmental':60,'Tomates':120,'Salade verte':0.5,'Oignons rouges':50},
   'Tacos bœuf':{'Galettes de blé':2,'Viande hachée':200,'Fromage râpé':60,'Tomates':120,'Salade verte':0.5,'Avocat':1},
   'Chili con carne':{'Viande hachée':200,'Haricots rouges':200,'Tomates pelées':200,'Oignons jaunes':50,'Riz basmati':140,'Chili':6},
-  'Couscous merguez':{'Couscous':80,'Merguez':4,'Carottes':300,'Courgettes':150,'Pois chiches':100,'Tomates':250},
+  'Couscous merguez':{'Couscous':100,'Merguez':4,'Carottes':300,'Courgettes':150,'Pois chiches':100,'Tomates':250},
   'Steak pommes de terre':{'Steaks hachés':2,'Pommes de terre':500,'Salade verte':0.5},
   'Saucisses pommes de terre':{'Saucisses':2,'Pommes de terre':500,'Oignons jaunes':100},
   'Tartiflette':{'Pommes de terre':500,'Reblochon':200,'Lardons':100,'Oignons jaunes':100,'Crème fraîche':30,'Vin blanc':40},
   'Raclette':{'Raclette':400,'Pommes de terre':500,'Jambon blanc':2,'Jambon cru':50,'Rosette':50},
-  'Poulet curry':{'Poulet':250,'Riz basmati':140,'Lait de coco':60,'Oignons jaunes':100,'Curry':10},
+  'Poulet curry':{'Poulet':250,'Riz basmati':140,'Lait de coco':150,'Oignons jaunes':100,'Curry':10},
   'Poulet riz légumes':{'Poulet':250,'Riz basmati':140,'Poivrons':150,'Courgettes':150,'Carottes':150},
   'Wrap poulet crudités':{'Wraps':2,'Poulet':200,'Salade verte':0.5,'Tomates':150,'Avocat':1},
   'Poulet crème champignons':{'Poulet':250,'Crème fraîche':100,'Champignons':250,'Riz basmati':140},
   'Salade César':{'Salade verte':0.5,'Filets de poulet':200,'Parmesan':40,'Croûtons':50,'Sauce César':60},
   'Poulet tomate mozzarella':{'Escalopes de poulet':250,'Mozzarella':125,'Tomates':200,'Sauce tomate':100},
   'Poulet brocoli riz':{'Poulet':250,'Brocoli':300,'Riz basmati':140,'Crème fraîche':60},
-  'Fajitas poulet':{'Galettes de blé':2,'Poulet':200,'Poivrons':200,'Oignons rouges':100,'Avocat':1},
+  'Fajitas poulet':{'Galettes de blé':4,'Poulet':250,'Poivrons':200,'Oignons rouges':100,'Avocat':1},
   'Saumon riz brocoli':{'Saumon':300,'Riz basmati':140,'Brocoli':300,'Citrons':0.5},
   'Cabillaud pommes de terre':{'Cabillaud':300,'Pommes de terre':300,'Haricots verts':300,'Citrons':0.5},
   'Crevettes nouilles asiatiques':{'Crevettes':200,'Nouilles chinoises':180,'Poivrons':150,'Carottes':150,'Sauce soja':30},
@@ -450,10 +451,10 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Pizza wrap':{'Wraps':2,'Sauce tomate':150,'Mozzarella':125,'Jambon blanc':2},
   'Bruschetta tomate mozzarella':{'Baguette':120,'Tomates':250,'Mozzarella':125,'Basilic':8},
   'Sandwich poulet':{'Pain':200,'Blanc de poulet':4,'Salade verte':0.5,'Tomates':150},
-  'Curry pois chiches':{'Pois chiches':200,'Lait de coco':120,'Tomates pelées':200,'Épinards':200,'Riz basmati':140,'Curry':10},
+  'Curry pois chiches':{'Pois chiches':200,'Lait de coco':150,'Tomates pelées':200,'Épinards':200,'Riz basmati':140,'Curry':10},
   'Buddha bowl quinoa':{'Quinoa':140,'Avocat':1,'Pois chiches':160,'Carottes':150,'Concombres':0.5},
   'Gratin de courgettes':{'Courgettes':500,'Crème fraîche':100,'Fromage râpé':80,'Œufs':2},
-  'Ratatouille':{'Tomates':250,'Courgettes':160,'Aubergines':160,'Poivrons':160,'Oignons jaunes':100,'Ail':1},
+  'Ratatouille':{'Tomates':250,'Courgettes':160,'Aubergines':160,'Poivrons':160,'Oignons jaunes':100,'Ail':0.1},
   'Salade chèvre noix':{'Salade verte':0.5,'Chèvre':100,'Noix':50,'Tomates':150},
   'Pâtes pesto mozzarella':{'Penne':200,'Pesto':30,'Mozzarella':125,'Tomates':150},
   'Chili sin carne':{'Haricots rouges':200,'Maïs en boîte':100,'Tomates pelées':200,'Poivrons':150,'Oignons jaunes':100,'Riz basmati':140,'Carottes':100,'Chili':6},
@@ -463,12 +464,12 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Poulet teriyaki riz':{'Poulet':250,'Riz basmati':140,'Sauce soja':30,'Miel':20,'Gingembre':20},
   'Poulet paprika crème':{'Poulet':250,'Crème fraîche':80,'Riz basmati':140,'Oignons jaunes':100,'Paprika':8},
   'Poulet pommes de terre au four':{'Poulet':250,'Pommes de terre':400,'Oignons jaunes':100,'Romarin frais':4},
-  'Riz poulet curry coco':{'Poulet':250,'Riz basmati':140,'Lait de coco':100,'Curry':10},
+  'Riz poulet curry coco':{'Poulet':250,'Riz basmati':140,'Lait de coco':150,'Curry':10},
   'Riz sauté poulet légumes':{'Poulet':200,'Riz basmati':140,'Poivrons':150,'Carottes':100,'Œufs':2,'Sauce soja':30},
   'Riz crevettes légumes':{'Crevettes':200,'Riz basmati':140,'Poivrons':150,'Carottes':100,'Œufs':2,'Sauce soja':30},
   'Bœuf riz poivrons':{'Bœuf':250,'Riz basmati':140,'Poivrons':200,'Oignons jaunes':100,'Sauce soja':30},
   'Bœuf sauce tomate pommes de terre':{'Bœuf':250,'Pommes de terre':400,'Sauce tomate':200,'Oignons jaunes':100,'Carottes':150},
-  'Hachis parmentier':{'Viande hachée':250,'Pommes de terre':400,'Lait':100,'Beurre':20,'Oignons jaunes':50,'Fromage râpé':40},
+  'Hachis parmentier':{'Viande hachée':250,'Pommes de terre':500,'Lait':100,'Beurre':20,'Oignons jaunes':50,'Fromage râpé':40},
   'Boulettes sauce tomate':{'Viande hachée':250,'Sauce tomate':200,'Œufs':1,'Chapelure':40,'Oignons jaunes':50},
   'Gratin pommes de terre jambon':{'Pommes de terre':500,'Jambon blanc':2,'Crème fraîche':100,'Fromage râpé':100},
   'Gratin brocoli poulet':{'Brocoli':350,'Poulet':250,'Crème fraîche':100,'Fromage râpé':80},
@@ -481,9 +482,9 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Saumon pommes de terre':{'Saumon':300,'Pommes de terre':400,'Citrons':0.5},
   'Saumon crème épinards':{'Saumon':300,'Crème fraîche':60,'Épinards':200,'Riz basmati':140},
   'Cabillaud riz légumes':{'Cabillaud':300,'Riz basmati':140,'Poivrons':150,'Courgettes':150,'Carottes':150},
-  'Crevettes curry coco':{'Crevettes':200,'Riz basmati':140,'Lait de coco':100,'Curry':10},
+  'Crevettes curry coco':{'Crevettes':200,'Riz basmati':140,'Lait de coco':150,'Curry':10},
   'Poêlée pommes de terre saucisses':{'Saucisses':2,'Pommes de terre':500,'Oignons jaunes':100},
-  'Poêlée poulet courgettes':{'Poulet':250,'Courgettes':300,'Oignons jaunes':100,'Ail':1},
+  'Poêlée poulet courgettes':{'Poulet':250,'Courgettes':300,'Oignons jaunes':100,'Ail':0.1},
   'Croque poulet fromage':{'Pain de mie':140,'Blanc de poulet':4,'Emmental':80,'Crème fraîche':60},
   'Boulettes riz':{'Viande hachée':250,'Riz basmati':140,'Sauce tomate':200,'Œufs':1,'Chapelure':40},
   'Coquillettes jambon':{'Coquillettes':200,'Jambon blanc':2,'Crème fraîche':60,'Fromage râpé':60},
@@ -491,7 +492,7 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Gratin pommes de terre':{'Pommes de terre':500,'Crème fraîche':100,'Fromage râpé':80},
   'Pâtes jambon':{'Penne':200,'Jambon blanc':2,'Crème fraîche':60},
   'Purée carotte poulet':{'Pommes de terre':300,'Carottes':300,'Poulet':200,'Lait':120,'Beurre':20},
-  'Risotto poulet':{'Riz long':160,'Poulet':200,'Parmesan':40,'Crème fraîche':40},
+  'Risotto poulet':{'Riz long':160,'Poulet':200,'Parmesan':40,'Crème fraîche':40,'Bouillon cubes':10,'Oignons jaunes':50},
   'Saumon brocoli':{'Saumon':250,'Brocoli':300,'Riz basmati':120},
   'Steak frites':{'Steaks hachés':2,'Frites surgelées':400},
   'Velouté carottes':{'Carottes':500,'Pommes de terre':200,'Crème fraîche':60,'Oignons jaunes':80},
@@ -499,9 +500,23 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Crème brûlée':{'Crème liquide':250,'Œufs':3,'Sucre':50,'Vanille':0.5},
 
   'Riz au lait':{'Lait entier':500,'Riz long':60,'Sucre':40,'Vanille':0.5},
-  'Rougail saucisse':{'Saucisses':2,'Tomates pelées':200,'Oignons jaunes':50,'Ail':1,'Piments':1,'Riz long':140,'Gingembre':10,'Curcuma':5}
+  'Rougail saucisse':{'Saucisses':2,'Tomates pelées':400,'Oignons jaunes':50,'Ail':0.1,'Piments':1,'Riz long':140,'Gingembre':10,'Curcuma':5}
 });
 
+// Préparations entières : besoins pour un moule, conservés séparément des bases historiques.
+const COLLECTIVE_RECIPES=Object.freeze({
+  'Quiche lorraine':Object.freeze({servings:6,needs:Object.freeze({'Pâte brisée':1,'Œufs':3,'Lardons':200,'Crème fraîche':200,'Lait':200})}),
+  'Quiche poireaux chèvre':Object.freeze({servings:6,needs:Object.freeze({'Pâte brisée':1,'Poireaux':450,'Chèvre':200,'Œufs':3,'Crème fraîche':200})}),
+  'Tarte tomate mozzarella':Object.freeze({servings:4,needs:Object.freeze({'Pâte brisée':1,'Tomates':600,'Mozzarella':125,'Moutarde':20,'Basilic':8})}),
+  'Terrine de saumon':Object.freeze({servings:6,needs:Object.freeze({'Saumon':500,'Œufs':3,'Crème fraîche':250,'Ciboulette':10,'Citrons':1})}),
+});
+// Les notes partagées gardent les grammes nets de référence (pas une nouvelle unité).
+const DRAINED_REFERENCES=Object.freeze({'Haricots rouges':240,'Pois chiches':240,'Maïs en boîte':280});
+function nativeReferenceNeed(name,amount){
+  if(name==='Œufs')return Math.ceil(amount);
+  const drained=Object.hasOwn(DRAINED_REFERENCES,name)?DRAINED_REFERENCES[name]:null;
+  return drained?Math.floor(amount*PURCHASE_REFERENCES[name].amount/drained*100+1e-8)/100:amount;
+}
 const BASE_SERVINGS=2;
 let dialog=null;
 let list=null;
@@ -517,9 +532,11 @@ let migrationSignature='';
 let migrationGeneration=0;
 const STORAGE_SERVINGS='courses-dish-servings-v1';
 const STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v2';
+const STORAGE_COLLECTIVE_NEEDS='courses-dish-collective-overrides-v1';
 const LEGACY_STORAGE_RECIPE_NEEDS='courses-dish-need-overrides-v1';
 const STORAGE_DISH_CONTRIBUTIONS='courses-dish-contributions-v1';
 let recipeNeedOverrides=readRecipeNeedOverrides();
+let collectiveNeedOverrides=readCollectiveNeedOverrides();
 let dishContributions=readDishContributions();
 
 window.COURSES_PRODUCT_PACKS=PURCHASE_REFERENCES;
@@ -594,6 +611,16 @@ function readRecipeNeedOverrides(){
     return migrated;
   }catch(_){return {}}
 }
+function readCollectiveNeedOverrides(){
+  try{
+    const raw=sanitizeRecipeNeeds(JSON.parse(localStorage.getItem(STORAGE_COLLECTIVE_NEEDS)||'{}'));
+    return Object.fromEntries(Object.entries(raw).filter(([dish])=>Object.hasOwn(COLLECTIVE_RECIPES,dish)));
+  }catch(_){return {}}
+}
+function persistCollectiveNeedOverrides(dish){
+  try{localStorage.setItem(STORAGE_COLLECTIVE_NEEDS,JSON.stringify(collectiveNeedOverrides))}catch(_){return}
+  window.COURSES_FAMILY?.collectiveNeedsChanged?.(dish);
+}
 function persistRecipeNeedOverrides(){
   try{localStorage.setItem(STORAGE_RECIPE_NEEDS,JSON.stringify(recipeNeedOverrides))}catch(_){}
 }
@@ -617,21 +644,62 @@ function readDishContributions(){
 function persistDishContributions(){
   try{localStorage.setItem(STORAGE_DISH_CONTRIBUTIONS,JSON.stringify(dishContributions))}catch(_){}
 }
-function baseNeedFor(name,dish=currentDish(),count=servings()){
+function legacyBaseNeedFor(name,dish=currentDish(),count=servings()){
   const currentServings=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
   const dishNeed=Number(DISH_NEEDS_FOR_TWO[dish]?.[name]);
   if(Number.isFinite(dishNeed)&&dishNeed>0)return dishNeed*currentServings/BASE_SERVINGS;
   const perPerson=Number(NEED_PER_PERSON[name]);
   return Number.isFinite(perPerson)&&perPerson>0?perPerson*currentServings:null;
 }
-function needFor(name,dish=currentDish(),count=servings()){
-  const currentServings=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
+function collectiveRecipeFor(dish){
+  return Object.hasOwn(COLLECTIVE_RECIPES,dish)?COLLECTIVE_RECIPES[dish]:null;
+}
+function isLegacyRecipeCustomization(dish){
+  return Boolean(collectiveRecipeFor(dish)&&Object.keys(recipeNeedOverrides[dish]||{}).length);
+}
+function recipeEditServings(dish){
+  return isLegacyRecipeCustomization(dish)?BASE_SERVINGS:(collectiveRecipeFor(dish)?.servings||BASE_SERVINGS);
+}
+function baseNeedFor(name,dish=currentDish(),count=servings()){
+  const n=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
+  const profile=collectiveRecipeFor(dish);
+  if(profile){
+    const batches=Math.ceil(n/profile.servings);
+    const amount=Number(profile.needs[name]);
+    if(Number.isFinite(amount)&&amount>0)return nativeReferenceNeed(name,amount*batches);
+    const perPerson=Number(NEED_PER_PERSON[name]);
+    // Les ingrédients ajoutés utilisent la référence nette de l’éditeur, comme les recettes proportionnelles.
+    return Number.isFinite(perPerson)&&perPerson>0?perPerson*profile.servings*batches:null;
+  }
+  const amount=legacyBaseNeedFor(name,dish,n);
+  return amount!==null&&Object.hasOwn(DISH_NEEDS_FOR_TWO[dish]||{},name)?nativeReferenceNeed(name,amount):amount;
+}
+function getRecipeEditBaseNeed(dish,name){
+  return isLegacyRecipeCustomization(dish)?legacyBaseNeedFor(name,dish,BASE_SERVINGS):baseNeedFor(name,dish,recipeEditServings(dish));
+}
+function getRecipeEditNeed(dish,name){
+  if(!isLegacyRecipeCustomization(dish))return needFor(name,dish,recipeEditServings(dish));
   const custom=Number(recipeNeedOverrides[dish]?.[name]);
-  if(Number.isFinite(custom)&&custom>0)return custom*currentServings/BASE_SERVINGS;
-  return baseNeedFor(name,dish,currentServings);
+  return Number.isFinite(custom)&&custom>0?custom:legacyBaseNeedFor(name,dish,BASE_SERVINGS);
+}
+function needFor(name,dish=currentDish(),count=servings()){
+  const n=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
+  const profile=collectiveRecipeFor(dish);
+  if(profile&&!isLegacyRecipeCustomization(dish)){
+    const custom=Number(collectiveNeedOverrides[dish]?.[name]);
+    if(Number.isFinite(custom)&&custom>0)return (name==='Pâte brisée'?Math.max(1,Math.ceil(custom)):custom)*Math.ceil(n/profile.servings);
+    return baseNeedFor(name,dish,n);
+  }
+  const custom=Number(recipeNeedOverrides[dish]?.[name]);
+  const legacy=isLegacyRecipeCustomization(dish);
+  const amount=Number.isFinite(custom)&&custom>0?custom*n/BASE_SERVINGS:legacy?legacyBaseNeedFor(name,dish,n):baseNeedFor(name,dish,n);
+  // Même une ancienne personnalisation ne peut utiliser moins d'une pâte pour 6 parts.
+  return name==='Pâte brisée'&&amount!==null?Math.max(Math.ceil(n/6),Math.ceil(amount)):amount;
 }
 function quantityForNeed(name,need,present=true){
   if(!present)return 0;
+  // Normaliser le bruit flottant des sommes de notes à deux décimales.
+  if((name==='Ail'||Object.hasOwn(DRAINED_REFERENCES,name))&&Number.isFinite(need))need=Math.round(need*100)/100;
   const purchaseUnit=purchaseReferenceFor(name)||variablePurchaseStepFor(name);
   if(!(Number.isFinite(need)&&need>0))return 1;
   if(!purchaseUnit)return recipeUnitFor(name)==='piece'?Math.max(1,Math.ceil(need)):1;
@@ -814,9 +882,10 @@ function shoppingAmount(name){
   const pack=purchaseReferenceFor(name);
   // Nombre choisi (œufs) : les besoins des plats s'y ajoutent à la pièce près, sans arrondi à la boîte.
   if(pack&&pack.unit===unit&&!(measured>0&&unit==='piece')){
-    const packs=aggregate.present?Math.ceil(aggregate.total/pack.amount):0;
+    const packs=quantityForNeed(name,aggregate.total,aggregate.present);
     return formatNeed(name,(packs+aggregate.manual)*pack.amount+measured);
   }
+  if(name==='Ail')return formatNeed(name,aggregate.manual+quantityForNeed(name,aggregate.total,aggregate.present));
   const manualWeight=unit==='piece'?1:unit==='g'?MANUAL_UNIT_GRAMS[name]:null;
   if(aggregate.manual&&!(manualWeight>0))return formatNeed(name,aggregate.total+measured)+' + '+aggregate.manual+' unité'+(aggregate.manual>1?'s':'');
   return formatNeed(name,aggregate.total+measured+aggregate.manual*(manualWeight||0));
@@ -824,19 +893,28 @@ function shoppingAmount(name){
 function setRecipeNeeds(dish,values){
   const dishName=String(dish||'').trim();
   if(!dishName)return false;
+  const collective=Boolean(collectiveRecipeFor(dishName)&&!isLegacyRecipeCustomization(dishName));
+  const legacy=isLegacyRecipeCustomization(dishName);
   const clean={};
   Object.entries(values||{}).forEach(([name,value])=>{
     if(!PRODUCT_META.has(name))return;
     const amount=Number(value);
     if(!Number.isFinite(amount)||amount<=0)return;
     const rounded=Math.round(amount*100)/100;
-    const base=baseNeedFor(name,dishName,BASE_SERVINGS);
-    if(base!==null&&Math.abs(base-rounded)<0.001)return;
-    clean[name]=rounded;
+    const base=getRecipeEditBaseNeed(dishName,name);
+    if(!legacy&&base!==null&&Math.abs(base-rounded)<0.001)return;
+    clean[name]=collective&&name==='Pâte brisée'?Math.max(1,Math.ceil(rounded)):rounded;
   });
-  if(Object.keys(clean).length)recipeNeedOverrides[dishName]=clean;
-  else delete recipeNeedOverrides[dishName];
-  persistRecipeNeedOverrides();
+  if(collective){
+    if(Object.keys(clean).length)collectiveNeedOverrides[dishName]=clean;
+    else delete collectiveNeedOverrides[dishName];
+    persistCollectiveNeedOverrides(dishName);
+  }else{
+    if(Object.keys(clean).length)recipeNeedOverrides[dishName]=clean;
+    else if(legacy)return false;
+    else delete recipeNeedOverrides[dishName];
+    persistRecipeNeedOverrides();
+  }
   if(currentDish()===dishName)decorateDishRows();
   return true;
 }
@@ -844,18 +922,22 @@ function resetRecipeNeeds(dish){
   const dishName=String(dish||'').trim();
   if(!dishName)return false;
   delete recipeNeedOverrides[dishName];
+  delete collectiveNeedOverrides[dishName];
   persistRecipeNeedOverrides();
+  persistCollectiveNeedOverrides(dishName);
   if(currentDish()===dishName)decorateDishRows();
   return true;
 }
 function hasRecipeNeeds(dish){
-  return Boolean(Object.keys(recipeNeedOverrides[String(dish||'')]||{}).length);
+  const name=String(dish||'');
+  return Boolean(Object.keys(recipeNeedOverrides[name]||{}).length||Object.keys(collectiveNeedOverrides[name]||{}).length);
 }
 function formatNumber(value){
   return Number.isInteger(value)?String(value):String(Math.round(value*10)/10).replace('.',',');
 }
 function formatNeed(name,need){
   if(!(Number.isFinite(need)&&need>0))return '';
+  if(name==='Ail')return String(Math.round(need*100)/100).replace('.',',')+' '+(need>1?'têtes':'tête');
   const unit=recipeUnitFor(name);
   if(unit==='piece'){
     const rounded=Math.max(0.25,Math.round(need*4)/4);
@@ -975,6 +1057,28 @@ function decorateShoppingList(){
   });
   if(synced)migrateLegacyQuantities();
 }
+const DRY_RECIPE_PRODUCTS=new Set(['Spaghetti','Penne','Coquillettes','Tagliatelles','Lasagnes','Riz basmati','Riz long','Riz arborio','Riz à sushi','Quinoa','Couscous','Nouilles chinoises']);
+const YOLK_RECIPES=new Set(['Crème brûlée','Steak tartare']);
+function formatDishNeed(dish,name,need){
+  if(!(Number.isFinite(need)&&need>0))return '';
+  const custom=Object.hasOwn(recipeNeedOverrides[dish]||{},name)||Object.hasOwn(collectiveNeedOverrides[dish]||{},name);
+  if(name==='Ail'){
+    const cloves=Math.round(need*100)/10;
+    return 'env. '+formatNumber(cloves)+' '+(cloves>1?'gousses':'gousse');
+  }
+  if(Object.hasOwn(DRAINED_REFERENCES,name)&&Object.hasOwn(DISH_NEEDS_FOR_TWO[dish]||{},name)&&!custom&&!isLegacyRecipeCustomization(dish)){
+    const edible=need*DRAINED_REFERENCES[name]/PURCHASE_REFERENCES[name].amount;
+    return 'env. '+formatNeed(name,Math.round(edible*10)/10)+' égouttés';
+  }
+  if(name==='Bouillon cubes'&&!custom){
+    const cubes=need/10;
+    return 'env. '+formatNumber(cubes)+' '+(cubes>1?'cubes':'cube')+' ('+formatNeed(name,need)+')';
+  }
+  if(name==='Œufs'&&YOLK_RECIPES.has(dish)&&!custom)return String(Math.round(need*100)/100).replace('.',',')+' '+(need>1?'jaunes':'jaune');
+  const label=formatNeed(name,need);
+  if(DRY_RECIPE_PRODUCTS.has(name)&&!custom&&Object.hasOwn(DISH_NEEDS_FOR_TWO[dish]||{},name))return label+' (sec)';
+  return label;
+}
 function decorateDishRows(){
   if(!dialog?.open||!list)return;
   reconcileDishContributions();
@@ -991,7 +1095,7 @@ function decorateDishRows(){
     const label=row.querySelector('.dish-ingredient-name');
     if(label){
       let reference=label.querySelector('.dish-ingredient-pack');
-      const text=need!==null?'Besoin : '+formatNeed(name,need):purchaseReference?purchaseLabel(name):'';
+      const text=need!==null?'Besoin : '+formatDishNeed(currentDish(),name,need):purchaseReference?purchaseLabel(name):'';
       if(text){
         if(!reference){
           reference=document.createElement('small');
@@ -1045,8 +1149,11 @@ function bindUiEvents(){
     scheduleDishRefresh();
   });
   document.addEventListener('courses:dish-ingredients-rendered',scheduleDishRefresh);
+  document.addEventListener('courses:collective-needs-updated',()=>{
+    collectiveNeedOverrides=readCollectiveNeedOverrides();scheduleDishRefresh();
+  });
   document.addEventListener('courses:account-changed',()=>{
-    migrationGeneration++;recipeNeedOverrides=readRecipeNeedOverrides();dishContributions=readDishContributions();migrationSignature='';
+    migrationGeneration++;recipeNeedOverrides=readRecipeNeedOverrides();collectiveNeedOverrides=readCollectiveNeedOverrides();dishContributions=readDishContributions();migrationSignature='';
     scheduleShoppingListRefresh();scheduleDishRefresh();
   });
 }
@@ -1133,10 +1240,15 @@ window.COURSES_QUANTITIES=Object.freeze({
   getCumulativeQuantity:(dish,name,count)=>cumulativeQuantityFor(name,dish,count),
   getNeed:(dish,name,count)=>needFor(name,dish,count),
   getBaseNeed:(dish,name,count)=>baseNeedFor(name,dish,count),
+  getRecipeEditServings:recipeEditServings,
+  getRecipeEditBaseNeed,
+  getRecipeEditNeed,
+  isLegacyRecipeCustomization,
   getRecipeUnit:recipeUnitFor,
   getPurchaseQuantity:(name,amount)=>quantityForNeed(name,amount,amount>0),
   getShoppingAmount:shoppingAmount,
   formatNeed,
+  formatDishNeed,
   hasRecipeNeeds,
   setRecipeNeeds,
   resetRecipeNeeds,

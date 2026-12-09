@@ -137,14 +137,25 @@ function familyHarness({local={},server={}}={}){
   let row={donnees:plain(server)};
   const context={localStorage};
   const events=withService(context);
+  // v980 : l'envoi passe par l'écriture conditionnelle de la PR #147 (update … eq('donnees', lu)), d'où update/eq/insert.
   const db={from(table){
-    if(table==='preferences')return {
-      select(){return {async maybeSingle(){return {data:plain(row)}}}},
-      async upsert(value){row={donnees:plain(value.donnees)};return {}}
-    };
+    if(table==='preferences'){
+      let op='select',payload=null;const filters={};
+      const q={
+        select(){return q},eq(k,v){filters[k]=v;return q},
+        update(value){op='update';payload=value;return q},insert(value){op='insert';payload=value;return q},
+        async maybeSingle(){
+          if(op==='update'){if(filters.donnees!==JSON.stringify(row.donnees))return {data:null,error:null};row={donnees:plain(payload.donnees)}}
+          if(op==='insert')row={donnees:plain(payload.donnees)};
+          return {data:plain(row),error:null};
+        },
+        async upsert(value){row={donnees:plain(value.donnees)};return {}}
+      };
+      return q;
+    }
     return {select:async()=>({data:[]})};
   }};
-  Object.assign(context,{console:{warn(){}},session:{user:{id:'foyer'}},client:null,preferencesChannel:null,
+  Object.assign(context,{console:{warn(){}},document:{dispatchEvent(){}},session:{user:{id:'foyer'}},client:null,preferencesChannel:null,
     PREFERENCE_KEYS:[KEY,'courses-dish-favorites-v1'],KEYS:{customizations:'custom',needs:'needs'},
     preferenceSnapshot:'',customizationSnapshot:'',familyClient:async()=>db,
     readJson:(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch(_){return fallback}},

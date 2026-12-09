@@ -33,6 +33,7 @@ const PREFERENCE_KEYS=Object.freeze([
   'courses-dish-servings-v1',
   'courses-dish-preferred-servings-v1',
   'courses-dish-need-overrides-v2',
+  'courses-dish-collective-overrides-v1',
   'courses-dish-contributions-v1',
   'courses-external-usage-v1',
   'courses-purchase-intelligence-enabled-v1',
@@ -265,71 +266,251 @@ function preferencePayload(){
   PREFERENCE_KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null)out[key]=raw});
   return out;
 }
+// Point de synchronisation durable, propre à chaque famille ; jamais envoyé au serveur.
+const COLLECTIVE_KEY='courses-dish-collective-overrides-v1';
+const COLLECTIVE_SYNC_PREFIX='courses-family-collective-sync-v1:';
+let collectiveSync=null,preferencesInFlight=null;
+function collectiveMap(raw){
+  const value=typeof raw==='string'?JSON.parse(raw):raw??{};
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Préférences collectives invalides : copie conservée.');
+  return {...value};
+}
+function entry(map,name){return Object.hasOwn(map,name)?map[name]:undefined}
+function copyEntry(target,name,source){
+  if(Object.hasOwn(source,name))Object.defineProperty(target,name,{value:source[name],enumerable:true,writable:true,configurable:true});
+  else delete target[name];
+}
+function sameEntry(a,b,name){return stableJson(entry(a,name))===stableJson(entry(b,name))}
+function mergeCollective(base,local,remote,unverified=[]){
+  const value={...remote},conflicts=[];
+  for(const name of new Set([...Object.keys(base),...Object.keys(local),...Object.keys(remote)])){
+    if(sameEntry(local,remote,name))continue;
+    if(unverified.includes(name)){conflicts.push(name);continue}
+    if(sameEntry(local,base,name))continue;
+    if(sameEntry(remote,base,name))copyEntry(value,name,local);
+    else conflicts.push(name);
+  }
+  return {value,conflicts};
+}
+function saveCollectiveSync(value){
+  if(!writeJson(COLLECTIVE_SYNC_PREFIX+value.userId,value))throw new Error('Sauvegarde locale des personnalisations impossible.');
+  collectiveSync=value;
+}
+function captureCollective(owner=session){
+  if(!owner||collectiveSync?.userId!==owner.user.id)return;
+  const raw=localStorage.getItem(COLLECTIVE_KEY);
+  if(raw===null)return; // absence n'est jamais un reset explicite
+  saveCollectiveSync({...collectiveSync,local:collectiveMap(raw)});
+}
+function collectiveSyncNotice(conflicts=[]){
+  const key='family:collective-preferences';
+  if(!conflicts.length){window.CoursesErrors?.resolve(key);return}
+  window.CoursesErrors?.report({key,severity:'error',source:'Service famille',title:'Recettes en conflit',
+    message:'Copie locale conservée pour : '+conflicts.join(', ')+'. Vérifiez les quantités puis enregistrez la recette pour confirmer votre choix.'});
+  document.dispatchEvent(new CustomEvent('courses:family-preferences-conflict',{detail:{recipes:conflicts}}));
+}
+function receiveCollective(owner,remote,previousRaw){
+  const saved=collectiveSync?.userId===owner.user.id?collectiveSync:readJson(COLLECTIVE_SYNC_PREFIX+owner.user.id);
+  let base={...remote},local={...remote},unverified=[];
+  if(saved?.userId===owner.user.id){
+    base=collectiveMap(saved.base);local=collectiveMap(saved.local);unverified=saved.unverified||[];
+  }else if(previousRaw!==null){
+    // Une préversion n'a pas de base attestée : conserver sa copie, ne pas deviner son intention.
+    const previous=collectiveMap(previousRaw);
+    for(const name of new Set([...Object.keys(previous),...Object.keys(remote)]))if(!sameEntry(previous,remote,name)){
+      copyEntry(local,name,previous);unverified.push(name);
+    }
+  }
+  const nextBase={...remote},nextLocal={...remote};
+  for(const name of new Set([...Object.keys(base),...Object.keys(local)])){
+    if(!sameEntry(local,base,name)||unverified.includes(name)){
+      copyEntry(nextBase,name,base);copyEntry(nextLocal,name,local);
+    }
+  }
+  const {conflicts}=mergeCollective(nextBase,nextLocal,remote,unverified);
+  saveCollectiveSync({userId:owner.user.id,base:nextBase,local:nextLocal,remote,unverified,conflicts});
+  return nextLocal;
+}
+function collectiveNeedsChanged(dish){
+  try{
+    if(!session||collectiveSync?.userId!==session.user.id)return;
+    const next={...collectiveSync,base:{...collectiveSync.base}};
+    // Enregistrer de nouveau une recette en conflit constitue une confirmation explicite.
+    if(next.conflicts?.includes(dish)||next.unverified?.includes(dish)){
+      copyEntry(next.base,dish,next.remote);
+      next.unverified=(next.unverified||[]).filter(name=>name!==dish);
+      next.conflicts=(next.conflicts||[]).filter(name=>name!==dish);
+    }
+    saveCollectiveSync({...next,local:collectiveMap(localStorage.getItem(COLLECTIVE_KEY))});
+    collectiveSyncNotice(next.conflicts);
+  }catch(error){console.warn('courses-family: sauvegarde personnalisations',error);window.CoursesErrors?.report({key:'family:collective-storage',severity:'error',source:'Service famille',title:'Sauvegarde impossible',message:error.message})}
+}
+function acceptCollective(owner,written,start,conflicts){
+  captureCollective(owner);
+  const latest=collectiveSync.local,base={...written},local={...written};
+  for(const name of conflicts){copyEntry(base,name,start.base);copyEntry(local,name,start.local)}
+  // Une édition survenue pendant la requête reste à envoyer, y compris un reset.
+  for(const name of new Set([...Object.keys(start.local),...Object.keys(latest)])){
+    if(!sameEntry(latest,start.local,name))copyEntry(local,name,latest);
+  }
+  const unverified=(collectiveSync.unverified||[]).filter(name=>conflicts.includes(name));
+  saveCollectiveSync({userId:owner.user.id,base,local,remote:written,unverified,conflicts});
+  localStorage.setItem(COLLECTIVE_KEY,JSON.stringify(local));
+  document.dispatchEvent(new CustomEvent('courses:collective-needs-updated'));
+  collectiveSyncNotice(conflicts);
+}
 async function pullPreferences(){
+  const owner=session;
+  captureCollective(owner);
+  const previousRaw=localStorage.getItem(COLLECTIVE_KEY);
   const db=await familyClient();
-  const [{data:prefs},{data:custom}]=await Promise.all([
+  const [{data:prefs,error:prefsError},{data:custom,error:customError}]=await Promise.all([
     db.from('preferences').select('donnees').maybeSingle(),
     db.from('personnalisations').select('recette_id,donnees')
   ]);
+  if(session!==owner)return;
+  if(prefsError||customError)throw prefsError||customError;
+  captureCollective(owner);
+  const collective=receiveCollective(owner,collectiveMap(prefs?.donnees?.[COLLECTIVE_KEY]),previousRaw);
+  // Les préférences d'affichage passent par COURSES_PREFERENCES (mise à jour immédiate de l'écran).
   const displayKey=window.COURSES_PREFERENCES?.storageKey;
   PREFERENCE_KEYS.forEach(key=>{if(key!==displayKey)removeKey(key)});
   Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(key!==displayKey&&PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
   if(displayKey)applyDisplayPreferences(prefs?.donnees?.[displayKey]);
+  localStorage.setItem(COLLECTIVE_KEY,JSON.stringify(collective));
+  collectiveSyncNotice(collectiveSync.conflicts);
   const {custom:customizations,needs}=splitCustomizations(custom);
   if(Object.keys(customizations).length)writeJson(KEYS.customizations,customizations);else removeKey(KEYS.customizations);
   // Les quantités voyagent aussi dans les préférences (copie complète) ; à défaut, celles des plats modifiés.
   if(!Object.prototype.hasOwnProperty.call(prefs?.donnees||{},KEYS.needs)&&Object.keys(needs).length)writeJson(KEYS.needs,needs);
-  preferenceSnapshot=JSON.stringify(preferencePayload());
+  const baseline={};
+  // Référence des préférences d'affichage : la valeur adoptée (normalisée) ; une simple normalisation n'est pas une modification locale.
+  PREFERENCE_KEYS.forEach(key=>{const raw=key===displayKey?localStorage.getItem(key):prefs?.donnees?.[key];if(typeof raw==='string')baseline[key]=raw});
+  preferenceSnapshot=JSON.stringify(baseline);
   // Référence = ce que le serveur connaît : des quantités encore jamais envoyées partent au prochain envoi.
   const server={};
   (custom||[]).forEach(row=>{if(row?.recette_id)server[row.recette_id]=row.donnees});
   customizationSnapshot=stableJson(server);
 }
 async function pushPreferences(){
-  if(!session)return;
+  const owner=session;
+  if(!owner)return false;
+  // Sérialiser les envois d'un appareil ; les autres appareils sont protégés par le CAS SQL.
+  if(preferencesInFlight){await preferencesInFlight;if(session!==owner)return false;return pushPreferences()}
+  let release;
+  preferencesInFlight=new Promise(resolve=>{release=resolve});
+  try{
+    const saved=await pushPreferenceSnapshot(owner);
+    if(saved&&session===owner)window.CoursesErrors?.resolve('family:preferences-sync');
+    return saved;
+  }catch(error){
+    console.warn('courses-family: synchronisation préférences',error);
+    if(session===owner)window.CoursesErrors?.report({key:'family:preferences-sync',severity:'error',source:'Service famille',title:'Préférences non envoyées',message:(error.message||'Service indisponible.')+' Les modifications locales sont conservées.'});
+    return false;
+  }
+  finally{preferencesInFlight=null;release()}
+}
+async function pushPreferenceSnapshot(owner){
+  captureCollective(owner);
   const prefs=preferencePayload(),prefsText=JSON.stringify(prefs);
   const custom=localCustomizationPayload(),customText=stableJson(custom);
-  if(prefsText===preferenceSnapshot&&customText===customizationSnapshot)return;
-  try{
-    const db=await familyClient();
-    if(prefsText!==preferenceSnapshot){
-      const {error}=await db.from('preferences').upsert({famille:session.user.id,donnees:prefs},{onConflict:'famille'});
-      if(error)throw error;
-      preferenceSnapshot=prefsText;
+  const start=collectiveSync?.userId===owner.user.id?readJson(COLLECTIVE_SYNC_PREFIX+owner.user.id):null;
+  const pending=start&&stableJson(start.base)!==stableJson(start.local);
+  if(prefsText===preferenceSnapshot&&customText===customizationSnapshot&&!pending)return true;
+  const db=await familyClient();
+  let conflicts=[];
+  if(prefsText!==preferenceSnapshot||pending){
+    const before=JSON.parse(preferenceSnapshot||'{}');
+    let confirmed=null;
+    // Reprises bornées après collision, sans attente ni polling.
+    for(let attempt=0;attempt<4;attempt++){
+      const {data:remote,error:readError}=await db.from('preferences').select('donnees').eq('famille',owner.user.id).maybeSingle();
+      if(session!==owner)return false;
+      if(readError)throw readError;
+      const remoteData=remote?.donnees||{},merged={...remoteData};
+      for(const key of PREFERENCE_KEYS){
+        if(key===COLLECTIVE_KEY||prefs[key]===before[key])continue;
+        if(Object.hasOwn(prefs,key))merged[key]=prefs[key];else delete merged[key];
+      }
+      if(start){
+        const result=mergeCollective(start.base,start.local,collectiveMap(remoteData[COLLECTIVE_KEY]),start.unverified);
+        merged[COLLECTIVE_KEY]=JSON.stringify(result.value);conflicts=result.conflicts;
+      }
+      if(stableJson(merged)===stableJson(remoteData)){confirmed=remoteData;break}
+      let outcome;
+      if(remote){
+        // Le prédicat porte sur TOUT le JSON lu : une écriture v976 invalide aussi le CAS.
+        outcome=await db.from('preferences').update({donnees:merged})
+          .eq('famille',owner.user.id).eq('donnees',JSON.stringify(remoteData)).select('donnees').maybeSingle();
+      }else{
+        outcome=await db.from('preferences').insert({famille:owner.user.id,donnees:merged}).select('donnees').maybeSingle();
+      }
+      if(session!==owner)return false;
+      if(outcome.error){if(outcome.error.code==='23505')continue;throw outcome.error}
+      if(outcome.data){confirmed=outcome.data.donnees;break}
     }
-    if(customText!==customizationSnapshot){
-      const before=JSON.parse(customizationSnapshot||'{}');
-      const rows=Object.entries(custom).filter(([id,value])=>stableJson(value)!==stableJson(before[id])).map(([recette_id,donnees])=>({famille:session.user.id,recette_id,donnees}));
-      const gone=Object.keys(before).filter(id=>!(id in custom));
-      if(rows.length){const {error}=await db.from('personnalisations').upsert(rows,{onConflict:'famille,recette_id'});if(error)throw error}
-      if(gone.length){const {error}=await db.from('personnalisations').delete().in('recette_id',gone);if(error)throw error}
-      customizationSnapshot=customText;
-    }
-  }catch(error){console.warn('courses-family: synchronisation préférences',error)}
+    if(!confirmed)throw new Error('Préférences modifiées simultanément : modifications locales conservées pour le prochain envoi.');
+    if(start)acceptCollective(owner,collectiveMap(confirmed[COLLECTIVE_KEY]),start,conflicts);
+    preferenceSnapshot=JSON.stringify(start?{...prefs,[COLLECTIVE_KEY]:confirmed[COLLECTIVE_KEY]}:prefs);
+  }
+  if(session!==owner)return false;
+  if(customText!==customizationSnapshot){
+    const before=JSON.parse(customizationSnapshot||'{}');
+    const rows=Object.entries(custom).filter(([id,value])=>stableJson(value)!==stableJson(before[id])).map(([recette_id,donnees])=>({famille:owner.user.id,recette_id,donnees}));
+    const gone=Object.keys(before).filter(id=>!(id in custom));
+    if(rows.length){const {error}=await db.from('personnalisations').upsert(rows,{onConflict:'famille,recette_id'});if(error)throw error}
+    if(session!==owner)return false;
+    if(gone.length){const {error}=await db.from('personnalisations').delete().in('recette_id',gone);if(error)throw error}
+    if(session!==owner)return false;
+    customizationSnapshot=customText;
+  }
+  return !conflicts.length;
 }
 /* Préférences changées sur un autre téléphone du foyer (temps réel, ou retour au premier plan).
    Seules les préférences d'affichage sont reprises en direct : les autres données gardent leur
    chargement à l'ouverture. Une modification locale pas encore envoyée l'emporte (elle part juste après). */
-function receivePreferences(donnees){
+/* Les personnalisations collectives ont leur propre journal de fusion plat par plat : leur copie locale
+   peut légitimement différer du serveur sans être une préférence d'affichage en attente. */
+function pendingComparable(raw){
+  let value={};
+  try{value=typeof raw==='string'?JSON.parse(raw||'{}')||{}:{...(raw||{})}}catch(_){value={}}
+  delete value[COLLECTIVE_KEY];
+  return JSON.stringify(value);
+}
+function receivePreferences(donnees,owner=session){
   const displayKey=window.COURSES_PREFERENCES?.storageKey;
-  if(!session||!displayKey||!donnees||typeof donnees!=='object'||Array.isArray(donnees))return;
+  // Un événement ou une relecture d'une autre famille (changement de compte) est ignoré.
+  if(!session||session!==owner||!displayKey||!donnees||typeof donnees!=='object'||Array.isArray(donnees))return;
   if(!Object.prototype.hasOwnProperty.call(donnees,displayKey))return;
-  if(JSON.stringify(preferencePayload())!==preferenceSnapshot)return;
+  if(pendingComparable(preferencePayload())!==pendingComparable(preferenceSnapshot))return;
   applyDisplayPreferences(donnees[displayKey]);
-  preferenceSnapshot=JSON.stringify(preferencePayload());
+  // Seule la clé d'affichage est réputée synchronisée ; la référence des recettes collectives reste celle du dernier échange.
+  const before=JSON.parse(preferenceSnapshot||'{}'),local=preferencePayload(),next={};
+  PREFERENCE_KEYS.forEach(key=>{
+    const value=key===displayKey?local[key]:before[key];
+    if(typeof value==='string')next[key]=value;
+  });
+  preferenceSnapshot=JSON.stringify(next);
 }
 async function refreshPreferences(){
-  if(!session)return;
+  const owner=session;
+  if(!owner)return;
   try{
     const db=await familyClient();
     const {data,error}=await db.from('preferences').select('donnees').maybeSingle();
-    if(!error&&data)receivePreferences(data.donnees);
+    if(!error&&data)receivePreferences(data.donnees,owner);
   }catch(_){}
 }
+let preferencesChannelUser='';
 function subscribePreferences(){
-  if(!client||!session||preferencesChannel)return;
+  if(!client||!session)return;
+  if(preferencesChannel&&preferencesChannelUser===session.user.id)return;
+  // Changement de famille sans déconnexion préalable : l'abonnement de l'ancienne famille est retiré.
+  if(preferencesChannel){const old=preferencesChannel;preferencesChannel=null;void Promise.resolve().then(()=>client.removeChannel(old)).catch(()=>{})}
+  const owner=session;
+  preferencesChannelUser=owner.user.id;
   preferencesChannel=client.channel('famille-preferences')
-    .on('postgres_changes',{event:'*',schema:'public',table:'preferences',filter:'famille=eq.'+session.user.id},payload=>receivePreferences(payload?.new?.donnees))
+    .on('postgres_changes',{event:'*',schema:'public',table:'preferences',filter:'famille=eq.'+session.user.id},payload=>receivePreferences(payload?.new?.donnees,owner))
     .subscribe();
 }
 function scheduleLocalSync(){
@@ -434,6 +615,7 @@ async function revoked(){
 
 /* ---------- Session ---------- */
 function clearFamilyLocalData(){
+  captureCollective();collectiveSync=null;
   [KEYS.list,KEYS.listSync,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
@@ -510,7 +692,7 @@ async function signOut(){
   try{if(listChannel)await client?.removeChannel(listChannel)}catch(_){}
   try{if(deviceChannel)await client?.removeChannel(deviceChannel)}catch(_){}
   try{if(preferencesChannel)await client?.removeChannel(preferencesChannel)}catch(_){}
-  listChannel=null;deviceChannel=null;preferencesChannel=null;
+  listChannel=null;deviceChannel=null;preferencesChannel=null;preferencesChannelUser='';
   try{await client?.auth.signOut()}catch(_){}
   removeKey(KEYS.auth);removeKey(KEYS.device);
   clearFamilyLocalData();
@@ -679,7 +861,7 @@ const api=Object.freeze({
   config:CONFIG,
   events:Object.freeze({list:LIST_EVENT,revoked:REVOKED_EVENT}),
   emailFor,displayName,ensureUuids,rowToItem,itemToRow,customizationPayload,splitCustomizations,
-  signIn,resume,signOut,listChanged,pushList,refreshList:pullList,
+  signIn,resume,signOut,listChanged,pushList,refreshList:pullList,collectiveNeedsChanged,
   registerDevice,listDevices,touchDevice,
   saveSubscription,removeSubscription,countSubscriptions,listSubscriptions,
   sendFeedback,listFeedback,
