@@ -145,15 +145,25 @@ test('chargement : préférences d’affichage adoptées par le service, clés f
   assert.equal(shared.writes,0,'aucune écriture inutile juste après le chargement');
 });
 
-test('v980 : versions, cache et notes de nouveautés cohérents après l’intégration',()=>{
+test('versions, cache et notes de nouveautés cohérents après l’intégration',()=>{
   const html=read('index.html'),sw=read('sw.js'),ui=read('js/ui/app-ui.js');
   const markers=[...html.matchAll(/page-version">(v\d+)</g)].map(m=>m[1]);
-  assert.deepEqual(markers,['v980','v980','v980']);
-  assert.match(sw,/const CACHE='courses-app-v980-r1'/);
-  assert.match(read('js/catalog/dish-local-images.js'),/APP_VERSION='v980'/);
-  for(const file of ['catalog.js','catalog-quantities.js','dishes-ui.js','dish-local-images.js'])assert.match(sw,new RegExp('js/catalog/'+file.replace('.','\\.')+'\\?v=980'));
-  assert.match(sw,/js\/family\/family-service\.js\?v=980/);assert.match(sw,/js\/ui\/app-ui\.js\?v=980/);
-  assert.match(html,/js\/family\/family-service\.js\?v=980/);assert.match(html,/js\/ui\/app-ui\.js\?v=980/);
+  const version=markers[0];
+  assert.match(version||'',/^v\d+$/);
+  assert.ok(Number(version.slice(1))>=980);
+  assert.deepEqual(markers,[version,version,version]);
+  assert.match(sw,new RegExp("const CACHE='courses-app-"+version+"-r\\d+'"));
+  assert.ok(read('js/catalog/dish-local-images.js').includes("APP_VERSION='"+version+"'"));
+  const catalog=read('js/catalog/catalog.js');
+  const scripts=['js/catalog/catalog.js','js/catalog/catalog-quantities.js','js/catalog/dishes-ui.js','js/catalog/dish-local-images.js','js/family/family-service.js','js/ui/app-ui.js'];
+  for(const file of scripts){
+    const re=new RegExp(file.replaceAll('.','\\.')+'\\?v=(\\d+)','g');
+    const cached=[...sw.matchAll(re)].map(m=>m[1]);
+    const loaded=[...(html+'\n'+catalog).matchAll(re)].map(m=>m[1]);
+    assert.ok(cached.length&&loaded.length,file+' : scripts présents');
+    assert.ok(cached.every(v=>v===cached[0])&&loaded.every(v=>v===cached[0]),file+' : cache et chargement cohérents');
+    assert.ok(Number(cached[0])>=980&&Number(cached[0])<=Number(version.slice(1)),file+' : version cohérente');
+  }
   // Les deux notes « Nouveautés » existent sous des clés distinctes (aucune n’écrase l’autre).
   assert.match(ui,/977:Object\.freeze\(\[\s*'Vos préférences d’affichage suivent votre compte'/);
   assert.match(ui,/980:Object\.freeze\(\[\s*'Des portions adaptées à chaque préparation'/);
