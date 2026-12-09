@@ -147,13 +147,22 @@ test('chargement : préférences d’affichage adoptées par le service, clés f
 
 test('v980 : versions, cache et notes de nouveautés cohérents après l’intégration',()=>{
   const html=read('index.html'),sw=read('sw.js'),ui=read('js/ui/app-ui.js');
+  // Version lue dans le dépôt : les intégrations OpenAI incrémentent la version
+  // (v981, v982…) et ne doivent pas être bloquées par une valeur figée.
+  const version=sw.match(/const CACHE='courses-app-v(\d+)-r\d+'/)?.[1];
+  assert.ok(version&&Number(version)>=980,'version du cache lisible et ≥ v980');
   const markers=[...html.matchAll(/page-version">(v\d+)</g)].map(m=>m[1]);
-  assert.deepEqual(markers,['v980','v980','v980']);
-  assert.match(sw,/const CACHE='courses-app-v980-r1'/);
-  assert.match(read('js/catalog/dish-local-images.js'),/APP_VERSION='v980'/);
-  for(const file of ['catalog.js','catalog-quantities.js','dishes-ui.js','dish-local-images.js'])assert.match(sw,new RegExp('js/catalog/'+file.replace('.','\\.')+'\\?v=980'));
-  assert.match(sw,/js\/family\/family-service\.js\?v=980/);assert.match(sw,/js\/ui\/app-ui\.js\?v=980/);
-  assert.match(html,/js\/family\/family-service\.js\?v=980/);assert.match(html,/js\/ui\/app-ui\.js\?v=980/);
+  assert.deepEqual(markers,Array(3).fill('v'+version));
+  assert.match(read('js/catalog/dish-local-images.js'),new RegExp("APP_VERSION='v"+version+"'"));
+  // Les intégrations n’incrémentent que les fichiers qu’elles modifient : chaque asset
+  // doit rester au moins en v980 et référencé de façon identique par sw.js et index.html.
+  const assetVersion=(source,path)=>Number(source.match(new RegExp(path.replace(/[./]/g,'\\$&')+'\\?v=(\\d+)'))?.[1]||0);
+  for(const file of ['catalog.js','catalog-quantities.js','dishes-ui.js','dish-local-images.js'])assert.ok(assetVersion(sw,'js/catalog/'+file)>=980,file+' ≥ v980 dans sw.js');
+  for(const file of ['js/family/family-service.js','js/ui/app-ui.js']){
+    const inSw=assetVersion(sw,file);
+    assert.ok(inSw>=980,file+' ≥ v980');
+    assert.equal(assetVersion(html,file),inSw,file+' identique dans sw.js et index.html');
+  }
   // Les deux notes « Nouveautés » existent sous des clés distinctes (aucune n’écrase l’autre).
   assert.match(ui,/977:Object\.freeze\(\[\s*'Vos préférences d’affichage suivent votre compte'/);
   assert.match(ui,/980:Object\.freeze\(\[\s*'Des portions adaptées à chaque préparation'/);
