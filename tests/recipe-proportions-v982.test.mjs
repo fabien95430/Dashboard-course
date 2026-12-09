@@ -185,3 +185,40 @@ test('cumul de crème de deux plats et annulation via les notes partagées',()=>
   manual=0;
   assert.equal(a.getShoppingAmount('Crème fraîche'),'20 cl');
 });
+
+test('v985 : ingrédients de base ajoutés, calculs et anciennes personnalisations conservés',()=>{
+  const additions=[["Poulet parmesan tomate",{"Farine":25,"Œufs":1}],["Riz poulet curry coco",{"Oignons jaunes":100}],["Crevettes curry coco",{"Oignons jaunes":50}],["Curry pois chiches",{"Oignons jaunes":80,"Ail":0.1}],["Couscous merguez",{"Bouillon cubes":10}],["Couscous poulet légumes",{"Oignons jaunes":100,"Bouillon cubes":10}],["Crème brûlée",{"Sucre roux":20}]];
+  const dishes=read('js/catalog/dishes-ui.js');
+  const a=load();
+  for(const [dish,entries] of additions){
+    const row=dishes.split('\n').find(line=>line.includes("{name:'"+dish+"',photoId:"));
+    assert.ok(row,dish);
+    for(const [name,amount] of Object.entries(entries)){
+      assert.ok(row.includes("'"+name+"'"),dish+' / '+name);
+      for(let n=1;n<=12;n++){
+        const expected=name==='Œufs'?Math.ceil(amount*n/2):amount*n/2;
+        assert.ok(Math.abs(a.getNeed(dish,name,n)-expected)<1e-8);
+        assert.equal(a.getQuantity(dish,name,n),a.getPurchaseQuantity(name,expected));
+      }
+      const recorded=JSON.stringify({[dish]:{[name]:amount*2}});
+      const store=new Map([[legacy,recorded],[history,recorded]]),custom=load(store);
+      assert.equal(custom.getNeed(dish,name,2),amount*2);
+      assert.equal(store.get(history),recorded);
+    }
+  }
+});
+test('v985 : une ancienne sélection de recette reste inchangée, nouvelle sélection complète',()=>{
+  const dishes=read('js/catalog/dishes-ui.js'),marker='recipeCustomizations=readRecipeCustomizations();';
+  assert.ok(dishes.includes(marker));
+  const prefix=dishes.slice(0,dishes.indexOf(marker)+marker.length)+'\nwindow.testSelect=name=>selectedDefaultsForDish(DISHES.find(d=>d.name===name));})();';
+  const base={"Poulet parmesan tomate":["Escalopes de poulet","Sauce tomate","Parmesan","Mozzarella","Chapelure"],"Riz poulet curry coco":["Poulet","Riz basmati","Lait de coco","Curry"],"Crevettes curry coco":["Crevettes","Riz basmati","Lait de coco","Curry"],"Curry pois chiches":["Pois chiches","Lait de coco","Tomates pelées","Épinards","Riz basmati","Curry"],"Couscous merguez":["Couscous","Merguez","Carottes","Courgettes","Pois chiches","Tomates"],"Couscous poulet légumes":["Couscous","Poulet","Carottes","Courgettes"],"Crème brûlée":["Crème liquide","Œufs","Sucre","Vanille"]};
+  for(const custom of [false,true]){
+    const context={window:{COURSES_TEXT:{key:s=>s,slug:s=>s}},document:{readyState:'loading',addEventListener(){}},localStorage:{getItem:k=>custom&&k==='courses-dish-customizations-v1'?JSON.stringify(base):null,setItem(){throw Error('écriture inattendue')}}};
+    vm.runInNewContext(catalog.slice(0,catalog.indexOf('})();')+5),context);
+    vm.runInNewContext(prefix,context);
+    for(const [dish,previous] of Object.entries(base)){
+      const expected=custom?previous:[...previous,...Object.keys(Object.fromEntries([["Poulet parmesan tomate",{"Farine":25,"Œufs":1}],["Riz poulet curry coco",{"Oignons jaunes":100}],["Crevettes curry coco",{"Oignons jaunes":50}],["Curry pois chiches",{"Oignons jaunes":80,"Ail":0.1}],["Couscous merguez",{"Bouillon cubes":10}],["Couscous poulet légumes",{"Oignons jaunes":100,"Bouillon cubes":10}],["Crème brûlée",{"Sucre roux":20}]])[dish])];
+      assert.deepEqual(Array.from(context.window.testSelect(dish)),expected);
+    }
+  }
+});
