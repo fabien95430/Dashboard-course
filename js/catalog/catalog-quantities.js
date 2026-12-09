@@ -1092,6 +1092,8 @@ function decorateDishRows(){
     row.dataset.recipeAlreadyPlanned=String(recorded!==undefined&&(recorded===null||Math.abs(recorded-need)<0.001));
     row.dataset.recipeQuantity=String(cumulativeQuantityFor(name));
     row.dataset.dishQuantity=String(quantity);
+    // Les pas de stockage au gramme ne sont pas des pièces à acheter.
+    row.dataset.dishSelectionBadge=String(variableStep?.unit==='g');
     const label=row.querySelector('.dish-ingredient-name');
     if(label){
       let reference=label.querySelector('.dish-ingredient-pack');
@@ -1109,7 +1111,10 @@ function decorateDishRows(){
     }
     const badge=row.querySelector('.dish-ingredient-check');
     if(badge){
-      if(purchaseReference){
+      if(variableStep?.unit==='g'){
+        badge.textContent=row.classList.contains('is-selected')?'✓':'';
+        badge.removeAttribute('aria-label');
+      }else if(purchaseReference){
         badge.textContent='×'+quantity;
         badge.setAttribute('aria-label',quantity+' '+purchaseLabel(name)+(quantity>1?'s':'')+' à acheter pour ce plat');
       }else if(variableStep&&need!==null){

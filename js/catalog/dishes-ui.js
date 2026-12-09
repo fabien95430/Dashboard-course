@@ -1034,9 +1034,9 @@ function toggleDishIngredient(row){
   if(selected)selectedIngredients.add(name);else selectedIngredients.delete(name);
   row.classList.toggle('is-selected',selected);
   row.setAttribute('aria-pressed',selected?'true':'false');
-  // Tant que js/catalog/catalog-quantities.js n'a pas posé sa quantité, la pastille garde la coche d'origine.
+  // Les produits au poids gardent la coche, sans exposer leurs unités techniques.
   const check=row.querySelector('.dish-ingredient-check');
-  if(check&&!row.dataset.dishQuantity)check.textContent=selected?'✓':'';
+  if(check&&(!row.dataset.dishQuantity||row.dataset.dishSelectionBadge==='true'))check.textContent=selected?'✓':'';
   syncDishSheetSummary();
   document.dispatchEvent(new CustomEvent('courses:dish-selection-changed',{detail:{dish:currentDish.name,ingredient:name,selected}}));
 }
