@@ -397,3 +397,22 @@ assert p.PRODUCT_VISUAL_FAMILY['Vinaigre de riz']=='vinegars'
   const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr||result.stdout);
 });
+
+test('les consignes de famille décrivent les visuels réellement validés',()=>{
+  const program=String.raw`
+import sys
+sys.path.insert(0,'scripts')
+import integrate_product_openai as p
+F,S=p.VISUAL_FAMILY_RULES,p.SUBGROUP_VISUAL_GUIDANCE
+assert 'blister' in F['house_batteries'] and 'hors boîte ni blister' not in F['house_batteries']
+assert 'blister' in S['Maison / Équipement']
+assert 'paquets bleus' not in S['Épicerie / Pâtes, riz & céréales'] and 'bleu nuit' in S['Épicerie / Pâtes, riz & céréales']
+assert 'contenu réel' in F['preserves']
+assert 'NOM GÉNÉRIQUE' in F['yogurt_round'] and 'NOM GÉNÉRIQUE' in F['fresh_creams']
+from pathlib import Path
+for path in ('www/Items/piles-aa.webp','www/Items/haricots-rouges.webp'):
+    assert Path(path).is_file(), path
+`;
+  const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr||result.stdout);
+});
