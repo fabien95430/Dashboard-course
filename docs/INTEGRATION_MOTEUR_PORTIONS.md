@@ -1,4 +1,6 @@
-# Intégration du moteur de portions — v977, correctifs v978
+# Intégration du moteur de portions — finalisation v979
+
+Les sections v977/v978 sont historiques. L’état de livraison courant figure dans « Finalisation v979 — A4 et A5 » et dans la procédure d’installation SQL.
 
 ## Périmètre et provenance
 
@@ -83,3 +85,26 @@ A5 : le code livré ne peut pas changer un client v976/v977 déjà en mémoire o
 Fichiers du correctif : `AGENTS.md`, `index.html`, `js/catalog/catalog-quantities.js`, `js/catalog/catalog.js`, `js/catalog/dish-local-images.js`, `js/catalog/dishes-ui.js`, `js/family/family-service.js`, `scripts/integrate_dish.py`, `sw.js`, `tests/browser-quantities.cjs`, `tests/browser-sync-quantities.cjs`, `tests/portions-counter-audit.test.mjs`, `tests/fixtures/family-preferences-v976.json`, et ce rapport. Cache et trois marqueurs globaux passés à v978 ; URLs des seuls modules modifiés alignées. Les nouveautés v977 restent disponibles ; aucun nouvel écran ni visuel.
 
 À vérifier par Claude : les diagnostics A7, les sauvegardes et changements de famille A1, les unités explicites A6 ; décider d’une protection serveur pour A5 et d’une transaction commune pour A4 avant d’annoncer ces garanties. Rejouer séparément les vérifications réelles HA/Supabase et iOS déjà mentionnées plus haut. Aucune fusion ou publication sur main autorisée.
+
+
+## Finalisation v979 — A4 et A5
+
+Base vérifiée : `c56ffac79f712ae92ccf0dc210bf64ffe0641862`, branche dédiée propre, main toujours v976. `AGENTS.md` relu intégralement. La v979 était disponible. Un seul commit supplémentaire pour cette intervention ; aucune publication sur main et aucune migration exécutée sur Supabase.
+
+- **A4 : substitution reportée.** Risotto poulet et Sushis utilisent de nouveau le Riz long, 160 g pour deux personnes. Le bouillon et les oignons du risotto restent présents. Suppression du mapping de substitution, de la détection de riz historique, du préflight spécifique et de ses messages. Les personnalisations explicites, anciennes notes, contributions et articles ne sont pas migrés, renommés ou supprimés. Le générateur ne demande plus une substitution automatique. Les assertions portant sur les substitutions ont été remplacées par celles du comportement explicitement demandé, sans retirer les contrôles de conservation du manuel et des autres plats.
+- **A5 : sécurisée pour v976/v977 et v979, sous réserve d’installer la migration préparée avant publication.** Le trigger de `supabase/09-preferences-collectives.sql` conserve la clé absente d’un envoi ancien. Il ne change aucune politique RLS, aucun droit ni aucune donnée existante et accepte les resets explicites. Le client fusionne les personnalisations plat par plat depuis la base connue, la copie locale et le serveur, puis utilise un UPDATE conditionnel sur la famille ET le JSON lu. Après collision, il relit et fusionne à nouveau (quatre tentatives bornées), sans nouvel upsert inconditionnel ni nouveau polling.
+- **Hors ligne :** journal durable par famille, sauvegardé dès l’édition, conservant base, propositions, état distant et conflits. Une récupération ne remplace pas un changement local non acquitté. Les conflits du même plat restent explicitement à confirmer ; les autres recettes peuvent être synchronisées. Une copie de préversion sans base attestée reste récupérable, y compris un reset `{}`. Un changement de famille n’envoie pas l’ancien journal dans la nouvelle famille.
+
+Installation, sauvegarde, vérifications et retour arrière : **[docs/PREFERENCES_COLLECTIVES.md](PREFERENCES_COLLECTIVES.md)**. Le retour arrière supprime uniquement les définitions du trigger/fonction ; il n’efface aucune préférence. Conserver le trigger est conseillé même en cas de retour à v976.
+
+### Vérifications de cette intervention
+
+- Tests ciblés Node : fusion de recettes différentes, écritures simultanées avec collision effective du CAS, envoi tardif v976, écriture v976 entre lecture et UPDATE, anciennes quiches personnalisées, reset, hors ligne/rechargement, édition pendant requête, changement de famille, isolation, conflit du même plat et première insertion concurrente.
+- SDK Supabase embarqué : transport simulé, filtre conditionnel et famille vérifiés.
+- PostgreSQL local : migration réexécutée sans erreur ; vrai upsert historique, resets chaîne et objet, rejet d’un CAS périmé, isolation RLS, droits inchangés et rollback sans modification des lignes. **Aucune exécution Supabase.**
+- Validation complète finale : **637 tests réussis, 0 échec**, contrôles de syntaxe compris ; `bash scripts/validate_repo.sh` exécuté une seule fois pour cette intervention.
+- Navigateurs : **14 scénarios de quantités et 18 scénarios de synchronisation réussis, 0 échec**, sur transports HA/famille simulés, sans relance complète. Le scénario A4 vérifie désormais le riz long commun aux deux appareils et la conservation du manuel/autre plat.
+
+Limites : les services HA/Supabase et Safari/iOS réels restent non testés. La migration doit être autorisée et installée avant publication. Le trigger d’omission ne protège pas contre une préversion v978 qui transmettrait explicitement une ancienne valeur complète : vérifier qu’aucune préversion non publiée n’utilise une liste réelle, ou migrer ces appareils avant livraison en conservant leurs copies. Ne pas effacer de files d’attente hors ligne pour forcer une mise à jour. Aucun mécanisme côté client ne peut réparer une donnée déjà perdue avant la protection sans copie attestée.
+
+Fichiers de production modifiés : quantités, interface des plats, service famille, consigne riz du générateur, marqueurs et URLs de cache v979. Fichiers ajoutés : migration SQL, procédure d’installation, tests de synchronisation collective, banc de test partagé et qualification PostgreSQL locale. Les modules OAuth, WebSocket, coffre, biométrie, liste HA, CSS et les visuels restent inchangés.

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import vm from 'node:vm';
 import test from 'node:test';
+import {family} from './fixtures/family-preferences-harness.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const collective='courses-dish-collective-overrides-v1',legacy='courses-dish-need-overrides-v2',Q='Quiche lorraine';
 function quantities(store=new Map(),service){
@@ -14,31 +15,15 @@ function quantities(store=new Map(),service){
   vm.runInNewContext(src,c);
   return {api:c.window.COURSES_QUANTITIES,change:()=>listeners['courses:account-changed']()};
 }
-function family(source=read('js/family/family-service.js')){
-  const store=new Map(),server={donnees:{},custom:[],error:null},events={};let writes=0;
-  const db={from(table){let payload,deleted;const b={select:()=>b,maybeSingle:()=>b,upsert:p=>{payload=p;return b},delete:()=>b,in:(_,ids)=>{deleted=ids;return b},then(resolve,reject){
-    if(table==='preferences'&&!payload)server.onRead?.();
-    if(server.error)return Promise.resolve({error:server.error}).then(resolve,reject);
-    if(table==='preferences'&&payload){server.donnees=structuredClone(payload.donnees);writes++}
-    if(table==='personnalisations'&&payload)server.custom=payload;
-    if(deleted)server.custom=server.custom.filter(x=>!deleted.includes(x.recette_id));
-    return Promise.resolve({data:table==='preferences'?{donnees:structuredClone(server.donnees)}:structuredClone(server.custom),error:null}).then(resolve,reject);
-  }};return b}};
-  const c={console:{warn(){}},crypto:globalThis.crypto,setTimeout:()=>0,clearTimeout(){},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},document:{addEventListener:(n,f)=>{events[n]=f},dispatchEvent(){},visibilityState:'visible'},CustomEvent:class{}};
-  c.window=c;c.addEventListener=()=>{};c.mockDb=db;
-  source=source.replace('const api=Object.freeze({',"client=mockDb;session={user:{id:'qa'}};window.qa={pullPreferences,pushPreferences,clearFamilyLocalData,setAccount:id=>{session={user:{id}}}};\nconst api=Object.freeze({");
-  vm.runInNewContext(source,c);
-  return {store,server,api:c.qa,writes:()=>writes};
-}
 test('A1 : sauvegarde, récupération, reset collectif et changement de famille rechargent le moteur',async()=>{
   const f=family();await f.api.pullPreferences();const q=quantities(f.store);
   q.api.setRecipeNeeds(Q,{Lardons:300});await f.api.pushPreferences();
   assert.equal(JSON.parse(f.server.donnees[collective])[Q].Lardons,300);
   f.store.clear();await f.api.pullPreferences();q.change();assert.equal(q.api.getNeed(Q,'Lardons',7),600);
   q.api.resetRecipeNeeds(Q);await f.api.pushPreferences();assert.deepEqual(JSON.parse(f.server.donnees[collective]),{});
-  f.api.clearFamilyLocalData();f.server.donnees={[collective]:JSON.stringify({[Q]:{Lardons:450}})};
+  f.api.clearFamilyLocalData();f.api.setAccount('family-b');f.server.donnees={[collective]:JSON.stringify({[Q]:{Lardons:450}})};
   await f.api.pullPreferences();q.change();assert.equal(q.api.getNeed(Q,'Lardons',6),450);
-  f.api.clearFamilyLocalData();f.server.donnees={};await f.api.pullPreferences();q.change();assert.equal(q.api.getNeed(Q,'Lardons',6),200);
+  f.api.clearFamilyLocalData();f.api.setAccount('family-c');f.server.donnees={};await f.api.pullPreferences();q.change();assert.equal(q.api.getNeed(Q,'Lardons',6),200);
 });
 test('A1/A5 : le nouveau client conserve les clés inconnues et les changements distants non modifiés',async()=>{
   const f=family();f.server.donnees={[legacy]:'{}',future:'opaque'};await f.api.pullPreferences();
@@ -81,12 +66,10 @@ test('A3 : conserves ajoutées et personnalisées sont nettes dans les deux mode
   assert.equal(a.getNeed('Curry pois chiches','Pois chiches',2),333.33);
   a.setRecipeNeeds('Curry pois chiches',{'Pois chiches':200});assert.equal(a.getNeed('Curry pois chiches','Pois chiches',2),200);
 });
-test('A7 : indisponibilité et conflit riz ont des codes et messages distincts',()=>{
-  const service={recipeState:()=>null},a=quantities(new Map(),service).api;
-  const unavailable=a.getRecipeIngredientIssue('Risotto poulet',['Riz arborio']);assert.equal(unavailable.code,'list-unavailable');
-  service.recipeState=()=>({links:['Risotto poulet'],pendingOwners:{}});
-  const conflict=a.getRecipeIngredientIssue('Risotto poulet',['Riz arborio']);assert.equal(conflict.code,'rice-conflict');assert.notEqual(conflict.message,unavailable.message);
-  service.recipeState=()=>({links:['Autre plat'],manual:1,pendingOwners:{}});assert.equal(a.getRecipeIngredientIssue('Risotto poulet',['Riz arborio']),null);
+test('A4 : les personnalisations explicites et anciennes notes de riz restent valables',()=>{
+ const store=new Map([[legacy,JSON.stringify({'Risotto poulet':{'Riz arborio':220}})]]),a=quantities(store).api;
+ assert.equal(a.getNeed('Risotto poulet','Riz arborio',2),220);assert.equal(a.getNeed('Risotto poulet','Riz long',2),160);
+ assert.equal(JSON.parse(store.get(legacy))['Risotto poulet']['Riz arborio'],220);
 });
 test('A6 : unités explicites et nombres finis sans plafond culinaire arbitraire, génération simulée',()=>{
  const py=String.raw`

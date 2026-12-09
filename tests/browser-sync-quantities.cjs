@@ -143,30 +143,29 @@ const seed=[
         assert.deepEqual(info.links.sort(),['QA A','QA B']);
       }
     });
-    await check('A4 : substitution simultanée reproduite, manuel et autre plat conservés',async()=>{
+    await check('A4 : riz long sur deux appareils, manuel et autre plat conservés',async()=>{
       haItems.push({uid:'qa-manual-rice',summary:'Riz arborio',status:'needs_action',description:'Origine : manuelle'});
       haItems.push({uid:'qa-other-rice',summary:'Riz long',status:'needs_action',description:'Plat : QA autre riz (1)\nAjouté pour : QA autre riz\nBesoins recettes v1 : [["QA autre riz",500,"g"]]'});
       broadcast();
       for(const page of [haA,haB])await page.waitForFunction(()=>COURSES_LIST.recipeState('Riz arborio')?.manual===1&&COURSES_LIST.recipeState('Riz long')?.needs['QA autre riz']?.[0]===500);
-      await haA.evaluate(()=>COURSES_QUANTITIES.setRecipeNeeds('Risotto poulet',{'Riz long':200}));
-      for(const [page,rice] of [[haA,'Riz long'],[haB,'Riz arborio']]){
+      for(const [page,rice] of [[haA,'Riz long'],[haB,'Riz long']]){
         // Ce scénario cible la concurrence du moteur, indépendamment des animations de navigation.
         await page.locator('.dish-card[data-dish="Risotto poulet"]').evaluate(card=>card.click());
         await page.locator('#dishDialog').waitFor({state:'visible'});
         const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of selected)if(name!==rice)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
         assert.deepEqual(await page.locator('.dish-ingredient.is-selected').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient)),[rice]);
-        assert.equal(await page.evaluate(rice=>COURSES_QUANTITIES.canAddRecipeIngredients('Risotto poulet',[rice]),rice),true);
+        assert.equal(await page.evaluate(rice=>COURSES_QUANTITIES.getNeed('Risotto poulet',rice,2),rice),160);
       }
       holdAdds=true;
       const outcomes=await Promise.all([haA,haB].map(page=>page.evaluate(()=>COURSES_QUANTITIES.addSelected())));
       for(const outcome of outcomes)assert.equal(outcome.failed,0);
-      for(const page of [haA,haB])await page.waitForFunction(()=>COURSES_LIST.recipeState('Riz long')?.links.includes('Risotto poulet')&&COURSES_LIST.recipeState('Riz arborio')?.links.includes('Risotto poulet'));
+      for(const page of [haA,haB])await page.waitForFunction(()=>COURSES_LIST.recipeState('Riz long')?.links.includes('Risotto poulet')&&!COURSES_LIST.recipeState('Riz arborio')?.links.includes('Risotto poulet'));
       const state=await haA.evaluate(()=>({old:COURSES_LIST.recipeState('Riz long'),next:COURSES_LIST.recipeState('Riz arborio')}));
       assert.equal(state.next.manual,1);assert.equal(state.old.needs['QA autre riz'][0],500);
-      assert.equal(state.old.needs['Risotto poulet'][0],200);assert.equal(state.next.needs['Risotto poulet'][0],140);
+      assert.equal(state.old.needs['Risotto poulet'][0],160);assert.equal(state.next.needs['Risotto poulet'],undefined);
       for(const page of [haA,haB])await page.keyboard.press('Escape');
-      return 'Risque résiduel attesté : deux riz liés au même plat, sans suppression automatique.';
+      return 'Aucune substitution native ; riz manuel et autres contributions préservés.';
     });
     async function portionsAcrossDevices(a,b,label){
       async function add(page,product,dish,amount){
@@ -222,7 +221,14 @@ const seed=[
         }
         if(query.table==='preferences'){
           if(!preferencesByFamily.has(family))preferencesByFamily.set(family,{'courses-dish-contributions-v1':JSON.stringify({Curry:{Carottes:300}}),'courses-external-usage-v1':JSON.stringify({pain:{count:12}})});
-          if(query.op==='upsert'){preferencesByFamily.set(family,copy(query.payload[0].donnees));preferenceSaved?.();}
+          if(['upsert','update','insert'].includes(query.op)){
+            const current=preferencesByFamily.get(family);
+            if(query.op==='update'&&query.filters?.donnees!==JSON.stringify(current))return {data:null,error:null};
+            if(query.op==='insert')return {data:null,error:{code:'23505'}};
+            const next=copy(query.payload[0].donnees),key='courses-dish-collective-overrides-v1';
+            if(Object.hasOwn(current,key)&&!Object.hasOwn(next,key))next[key]=current[key];
+            preferencesByFamily.set(family,next);preferenceSaved?.();
+          }
           return {data:{donnees:copy(preferencesByFamily.get(family))},error:null};
         }
         return {data:query.single?null:[],error:null};
@@ -231,11 +237,11 @@ const seed=[
         const listeners=[];window.qaNotify=()=>listeners.forEach(fn=>fn());
         window.supabase={createClient:()=>({
           auth:{signInWithPassword:async()=>({data:{session:{user:{id:family,email:family+'@famille.invalid'}}}}),getSession:async()=>({data:{session:null}}),signOut:async()=>({})},
-          from(table){const query={table,op:'select'};const builder={
-            select(){return builder},order(){return builder},eq(){return builder},limit(){return builder},
+          from(table){const query={table,op:'select',filters:{}};const builder={
+            select(){return builder},order(){return builder},eq(key,value){query.filters[key]=value;return builder},limit(){return builder},
             maybeSingle(){query.single=true;return builder},single(){query.single=true;return builder},
             upsert(payload){Object.assign(query,{op:'upsert',payload:Array.isArray(payload)?payload:[payload]});return builder},
-            insert(payload){return builder.upsert(payload)},update(payload){return builder.upsert(payload)},
+            insert(payload){if(table!=='preferences')return builder.upsert(payload);Object.assign(query,{op:'insert',payload:[payload]});return builder},update(payload){if(table!=='preferences')return builder.upsert(payload);Object.assign(query,{op:'update',payload:[payload]});return builder},
             delete(){query.op='delete';return builder},in(key,ids){query.ids=ids;return builder},
             then(resolve,reject){return window.qaDatabase(query).then(resolve,reject)}
           };return builder},

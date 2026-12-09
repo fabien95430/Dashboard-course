@@ -492,11 +492,11 @@ const DISH_NEEDS_FOR_TWO=Object.freeze({
   'Gratin pommes de terre':{'Pommes de terre':500,'Crème fraîche':100,'Fromage râpé':80},
   'Pâtes jambon':{'Penne':200,'Jambon blanc':2,'Crème fraîche':60},
   'Purée carotte poulet':{'Pommes de terre':300,'Carottes':300,'Poulet':200,'Lait':120,'Beurre':20},
-  'Risotto poulet':{'Riz arborio':140,'Poulet':200,'Parmesan':40,'Crème fraîche':40,'Bouillon cubes':10,'Oignons jaunes':50},
+  'Risotto poulet':{'Riz long':160,'Poulet':200,'Parmesan':40,'Crème fraîche':40,'Bouillon cubes':10,'Oignons jaunes':50},
   'Saumon brocoli':{'Saumon':250,'Brocoli':300,'Riz basmati':120},
   'Steak frites':{'Steaks hachés':2,'Frites surgelées':400},
   'Velouté carottes':{'Carottes':500,'Pommes de terre':200,'Crème fraîche':60,'Oignons jaunes':80},
-  'Sushis':{'Saumon':200,'Riz à sushi':160,'Avocat':1,'Concombres':0.5},
+  'Sushis':{'Saumon':200,'Riz long':160,'Avocat':1,'Concombres':0.5},
   'Crème brûlée':{'Crème liquide':250,'Œufs':3,'Sucre':50,'Vanille':0.5},
 
   'Riz au lait':{'Lait entier':500,'Riz long':60,'Sucre':40,'Vanille':0.5},
@@ -512,7 +512,6 @@ const COLLECTIVE_RECIPES=Object.freeze({
 });
 // Les notes partagées gardent les grammes nets de référence (pas une nouvelle unité).
 const DRAINED_REFERENCES=Object.freeze({'Haricots rouges':240,'Pois chiches':240,'Maïs en boîte':280});
-const LEGACY_RICE_RECIPES=Object.freeze({'Risotto poulet':'Riz arborio','Sushis':'Riz à sushi'});
 function nativeReferenceNeed(name,amount){
   if(name==='Œufs')return Math.ceil(amount);
   const drained=Object.hasOwn(DRAINED_REFERENCES,name)?DRAINED_REFERENCES[name]:null;
@@ -618,8 +617,9 @@ function readCollectiveNeedOverrides(){
     return Object.fromEntries(Object.entries(raw).filter(([dish])=>Object.hasOwn(COLLECTIVE_RECIPES,dish)));
   }catch(_){return {}}
 }
-function persistCollectiveNeedOverrides(){
-  try{localStorage.setItem(STORAGE_COLLECTIVE_NEEDS,JSON.stringify(collectiveNeedOverrides))}catch(_){}
+function persistCollectiveNeedOverrides(dish){
+  try{localStorage.setItem(STORAGE_COLLECTIVE_NEEDS,JSON.stringify(collectiveNeedOverrides))}catch(_){return}
+  window.COURSES_FAMILY?.collectiveNeedsChanged?.(dish);
 }
 function persistRecipeNeedOverrides(){
   try{localStorage.setItem(STORAGE_RECIPE_NEEDS,JSON.stringify(recipeNeedOverrides))}catch(_){}
@@ -646,8 +646,6 @@ function persistDishContributions(){
 }
 function legacyBaseNeedFor(name,dish=currentDish(),count=servings()){
   const currentServings=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
-  // Les anciennes sélections de riz restent valables jusqu'à annulation ou réinitialisation.
-  if(name==='Riz long'&&Object.hasOwn(LEGACY_RICE_RECIPES,dish))return 80*currentServings;
   const dishNeed=Number(DISH_NEEDS_FOR_TWO[dish]?.[name]);
   if(Number.isFinite(dishNeed)&&dishNeed>0)return dishNeed*currentServings/BASE_SERVINGS;
   const perPerson=Number(NEED_PER_PERSON[name]);
@@ -661,26 +659,6 @@ function isLegacyRecipeCustomization(dish){
 }
 function recipeEditServings(dish){
   return isLegacyRecipeCustomization(dish)?BASE_SERVINGS:(collectiveRecipeFor(dish)?.servings||BASE_SERVINGS);
-}
-function usesLegacyRice(dish){
-  if(!Object.hasOwn(LEGACY_RICE_RECIPES,dish))return false;
-  if(Object.hasOwn(recipeNeedOverrides[dish]||{},'Riz long'))return true;
-  return Boolean(window.COURSES_LIST?.recipeState?.('Riz long')?.links?.includes(dish));
-}
-// Vérifier à nouveau au moment de l'écriture : une autre session a pu ajouter le riz historique.
-function getRecipeIngredientIssue(dish,names){
-  if(!Object.hasOwn(LEGACY_RICE_RECIPES,dish))return null;
-  const replacement=LEGACY_RICE_RECIPES[dish];
-  const old=names.includes('Riz long'), next=names.includes(replacement);
-  const conflict={code:'rice-conflict',message:'Vérifiez le type de riz ou annulez d’abord le plat dans Ma liste.'};
-  if(old&&next)return conflict;
-  if(!old&&!next)return null;
-  const state=window.COURSES_LIST?.recipeState?.(old?replacement:'Riz long');
-  if(!state)return {code:'list-unavailable',message:'Liste indisponible : déverrouillez-la ou attendez la fin du chargement.'};
-  return state.links.includes(dish)||Object.hasOwn(state.pendingOwners||{},dish)?conflict:null;
-}
-function canAddRecipeIngredients(dish,names){
-  return !getRecipeIngredientIssue(dish,names);
 }
 function baseNeedFor(name,dish=currentDish(),count=servings()){
   const n=Math.max(1,Math.min(12,Math.round(Number(count)||BASE_SERVINGS)));
@@ -930,7 +908,7 @@ function setRecipeNeeds(dish,values){
   if(collective){
     if(Object.keys(clean).length)collectiveNeedOverrides[dishName]=clean;
     else delete collectiveNeedOverrides[dishName];
-    persistCollectiveNeedOverrides();
+    persistCollectiveNeedOverrides(dishName);
   }else{
     if(Object.keys(clean).length)recipeNeedOverrides[dishName]=clean;
     else if(legacy)return false;
@@ -946,7 +924,7 @@ function resetRecipeNeeds(dish){
   delete recipeNeedOverrides[dishName];
   delete collectiveNeedOverrides[dishName];
   persistRecipeNeedOverrides();
-  persistCollectiveNeedOverrides();
+  persistCollectiveNeedOverrides(dishName);
   if(currentDish()===dishName)decorateDishRows();
   return true;
 }
@@ -1171,6 +1149,9 @@ function bindUiEvents(){
     scheduleDishRefresh();
   });
   document.addEventListener('courses:dish-ingredients-rendered',scheduleDishRefresh);
+  document.addEventListener('courses:collective-needs-updated',()=>{
+    collectiveNeedOverrides=readCollectiveNeedOverrides();scheduleDishRefresh();
+  });
   document.addEventListener('courses:account-changed',()=>{
     migrationGeneration++;recipeNeedOverrides=readRecipeNeedOverrides();collectiveNeedOverrides=readCollectiveNeedOverrides();dishContributions=readDishContributions();migrationSignature='';
     scheduleShoppingListRefresh();scheduleDishRefresh();
@@ -1215,8 +1196,6 @@ async function addSelectedQuantities(){
   const count=servings();
   if(!dishName)throw new Error('Plat indisponible');
   const rows=[...list.querySelectorAll('.dish-ingredient.is-selected[data-ingredient]')];
-  const issue=getRecipeIngredientIssue(dishName,rows.map(row=>String(row.dataset.ingredient||'')));
-  if(issue)throw Object.assign(new Error(issue.message),{code:issue.code});
   const proposed={};
   rows.forEach(row=>{
     const name=String(row.dataset.ingredient||'');
@@ -1265,9 +1244,6 @@ window.COURSES_QUANTITIES=Object.freeze({
   getRecipeEditBaseNeed,
   getRecipeEditNeed,
   isLegacyRecipeCustomization,
-  usesLegacyRice,
-  canAddRecipeIngredients,
-  getRecipeIngredientIssue,
   getRecipeUnit:recipeUnitFor,
   getPurchaseQuantity:(name,amount)=>quantityForNeed(name,amount,amount>0),
   getShoppingAmount:shoppingAmount,

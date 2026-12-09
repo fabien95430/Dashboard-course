@@ -82,11 +82,11 @@ const DISHES=Object.freeze([
   {name:'Gratin pommes de terre',photoId:'',tags:['Enfants'],ingredients:['Pommes de terre','Crème fraîche','Fromage râpé']},
   {name:'Pâtes jambon',photoId:'',tags:['Enfants'],ingredients:['Penne','Jambon blanc','Crème fraîche']},
   {name:'Purée carotte poulet',photoId:'',tags:['Enfants'],ingredients:['Pommes de terre','Carottes','Poulet','Lait','Beurre']},
-  {name:'Risotto poulet',photoId:'',tags:['Enfants'],ingredients:['Riz arborio','Poulet','Parmesan','Crème fraîche','Bouillon cubes','Oignons jaunes']},
+  {name:'Risotto poulet',photoId:'',tags:['Enfants'],ingredients:['Riz long','Poulet','Parmesan','Crème fraîche','Bouillon cubes','Oignons jaunes']},
   {name:'Saumon brocoli',photoId:'',tags:['Enfants'],ingredients:['Saumon','Brocoli','Riz basmati']},
   {name:'Steak frites',photoId:'',tags:['Enfants'],ingredients:['Steaks hachés','Frites surgelées']},
   {name:'Velouté carottes',photoId:'',tags:['Enfants'],ingredients:['Carottes','Pommes de terre','Crème fraîche','Oignons jaunes']},
-  {name:'Sushis',photoId:'',tags:['Poissons'],ingredients:['Saumon','Riz à sushi','Avocat','Concombres']},
+  {name:'Sushis',photoId:'',tags:['Poissons'],ingredients:['Saumon','Riz long','Avocat','Concombres']},
   {name:'Crème brûlée',photoId:'',tags:['Végé','Dessert'],ingredients:['Crème liquide','Œufs','Sucre','Vanille']},
   {name:'Riz au lait',photoId:'',tags:['Dessert'],ingredients:['Lait entier','Riz long','Sucre','Vanille']},
   {name:'Rougail saucisse',photoId:'',tags:['Viandes'],ingredients:['Saucisses','Tomates pelées','Oignons jaunes','Ail','Piments','Riz long','Gingembre','Curcuma']},
@@ -206,10 +206,6 @@ function persistRecipeCustomizations(){
 function selectedDefaultsForDish(dish){
   if(!dish)return [];
   if(Object.prototype.hasOwnProperty.call(recipeCustomizations,dish.name))return recipeCustomizations[dish.name];
-  if(window.COURSES_QUANTITIES?.usesLegacyRice?.(dish.name)){
-    if(dish.name==='Risotto poulet')return ['Riz long','Poulet','Parmesan','Crème fraîche'];
-    if(dish.name==='Sushis')return ['Saumon','Riz long','Avocat','Concombres'];
-  }
   return dish.ingredients;
 }
 function recipeIngredientsForDish(dish,selection=selectedDefaultsForDish(dish)){
@@ -1106,9 +1102,6 @@ async function confirmDishAdd(){
   const addSelected=window.COURSES_QUANTITIES?.addSelected;
   if(typeof addSelected!=='function')return;
   const ingredients=selectedDishIngredients();
-  const selected=[...dishDialog.querySelectorAll('.dish-ingredient.is-selected[data-ingredient]')].map(row=>String(row.dataset.ingredient||''));
-  const issue=window.COURSES_QUANTITIES?.getRecipeIngredientIssue?.(dish.name,selected);
-  if(issue){showToast(issue.message);return}
   window.CoursesHaptics?.vibrate([10,28,10]);
   let operation;
   try{
@@ -1129,7 +1122,7 @@ async function confirmDishAdd(){
   document.documentElement.classList.remove('is-dish-background-sync');
   if(outcome.error){
     publishDishAddResult(dish.name,ingredients,null);
-    showToast(['rice-conflict','list-unavailable'].includes(outcome.error?.code)?outcome.error.message:'Ajout impossible');
+    showToast('Ajout impossible');
     return;
   }
   const result=outcome.result||{added:0,failed:1,present:0};

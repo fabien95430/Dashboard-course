@@ -36,7 +36,7 @@ const server=http.createServer((req,res)=>{
       {dish:'Tarte tomate mozzarella',ingredient:'Tomates',servings:2,expected:6},
       {dish:'Spaghetti bolognaise',ingredient:'Ail',servings:2,expected:1,badge:'1',needLabel:'Besoin : env. 2 gousses'},
       {dish:'Curry pois chiches',ingredient:'Pois chiches',servings:2,expected:1},
-      {dish:'Risotto poulet',ingredient:'Riz long',servings:2,expected:1,ricePreflight:true},
+      {dish:'Risotto poulet',ingredient:'Riz long',servings:2,expected:1,riceDefaults:true},
       {dish:'Pâtes tomate mozzarella',ingredient:'Mozzarella',servings:4,expected:2},
       {dish:'Penne poulet crème',ingredient:'Poulet',servings:8,expected:10},
       {dish:'Crème brûlée',ingredient:'Crème liquide',servings:4,expected:3},
@@ -47,17 +47,13 @@ const server=http.createServer((req,res)=>{
       {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,workflow:true},
       {dish:'Spaghetti bolognaise',ingredient:'Sauce tomate',servings:2,expected:1,initial:1,workflow:true,tablet:true}
     ];
-    for(const scenario of cases.filter(scenario=>(!process.env.QA_WORKFLOW_ONLY||scenario.workflow)&&(!process.env.QA_RICE_ONLY||scenario.ricePreflight)&&(!process.env.QA_EDITOR_ONLY||scenario.editor))){
+    for(const scenario of cases.filter(scenario=>(!process.env.QA_WORKFLOW_ONLY||scenario.workflow)&&(!process.env.QA_RICE_ONLY||scenario.riceDefaults)&&(!process.env.QA_EDITOR_ONLY||scenario.editor))){
       const context=await browser.newContext({viewport:scenario.tablet?{width:820,height:1180}:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
       try{
         await context.route('**/*',route=>route.request().url().startsWith(origin)||route.request().url().startsWith('data:')?route.continue():route.abort());
         const page=await context.newPage();page.setDefaultTimeout(15000);
         await page.goto(origin+'/qa.html');
-        await page.evaluate(async({ingredient,initial,hideAdded,ricePreflight})=>{
-          if(ricePreflight){
-            localStorage.setItem('courses-dish-customizations-v1',JSON.stringify({'Risotto poulet':['Riz long','Riz arborio','Poulet']}));
-            localStorage.setItem('courses-dish-need-overrides-v2',JSON.stringify({'Risotto poulet':{'Riz long':160}}));
-          }
+        await page.evaluate(async({ingredient,initial,hideAdded,riceDefaults})=>{
           const utf8=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
           const material=await crypto.subtle.importKey('raw',utf8.encode('Local-QA-only-123'),'PBKDF2',false,['deriveKey']);
           const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt']);
@@ -69,7 +65,7 @@ const server=http.createServer((req,res)=>{
           localStorage.setItem('courses-preferences-v1',JSON.stringify({hideAdded:Boolean(hideAdded)}));
           localStorage.setItem('courses-purchase-intelligence-enabled-v1','0');
           localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(Array.from({length:initial||0},(_,i)=>({uid:'seed-'+i,summary:ingredient,status:'needs_action'}))));
-          if(ricePreflight){const items=JSON.parse(localStorage.getItem('courses-external-demo-items-v2'));items.push({uid:'manual-rice',summary:'Riz arborio',status:'needs_action'});localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(items));}
+          if(riceDefaults){const items=JSON.parse(localStorage.getItem('courses-external-demo-items-v2'));items.push({uid:'manual-rice',summary:'Riz arborio',status:'needs_action'});localStorage.setItem('courses-external-demo-items-v2',JSON.stringify(items));}
         },scenario);
         const errors=[];page.on('pageerror',error=>errors.push(error.message));
         await page.evaluate(version=>localStorage.setItem('courses-whats-new-seen-v1',version),fs.readFileSync(path.join(root,'index.html'),'utf8').match(/page-version">v(\d+)/)[1]);
@@ -123,22 +119,10 @@ const server=http.createServer((req,res)=>{
         assert.equal(await row.getAttribute('data-recipe-quantity'),String(scenario.expected+(scenario.initial||0)),'quantity after blur');
         assert.equal(await row.locator('.dish-ingredient-check').textContent(),scenario.badge||'×'+scenario.expected);
         if(scenario.needLabel)assert.equal(await row.locator('.dish-ingredient-pack').textContent(),scenario.needLabel);
-        if(scenario.ricePreflight){
-          await page.locator('.dish-sheet-add').click();
-          assert.equal(await page.locator('#toast').textContent(),'Vérifiez le type de riz ou annulez d’abord le plat dans Ma liste.');
-          assert.equal(await page.locator('#dishDialog').evaluate(dialog=>dialog.open),true);
-        }
         const names=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
         for(const name of names){
           if(name===scenario.ingredient||(scenario.partial&&name==='Sucre'))continue;
           await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
-        }
-        if(scenario.ricePreflight){
-          await page.evaluate(()=>{window.qaOriginalList=COURSES_LIST;window.COURSES_LIST={...COURSES_LIST,recipeState:()=>null}});
-          await page.locator('.dish-sheet-add').click();
-          assert.equal(await page.locator('#toast').textContent(),'Liste indisponible : déverrouillez-la ou attendez la fin du chargement.');
-          assert.equal(await page.locator('#dishDialog').evaluate(dialog=>dialog.open),true);
-          await page.evaluate(()=>{window.COURSES_LIST=window.qaOriginalList;delete window.qaOriginalList});
         }
         if(scenario.partial)await page.evaluate(()=>{
           const original=window.COURSES_LIST;
@@ -149,6 +133,7 @@ const server=http.createServer((req,res)=>{
         await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
         const result=await page.evaluate(()=>({items:JSON.parse(localStorage.getItem('courses-external-demo-items-v2')||'[]'),toast:document.getElementById('toast').textContent,appVersion:window.COURSES_APP_VERSION,versions:[...document.querySelectorAll('.page-version')].map(el=>el.textContent)}));
         assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected+(scenario.initial||0),'added quantity after double click');
+        if(scenario.riceDefaults)assert.equal(result.items.find(item=>item.uid==='manual-rice')?.summary,'Riz arborio','article manuel conservé');
         assert.match(result.appVersion,/^v\d+$/);
         assert.deepEqual(result.versions,Array(3).fill(result.appVersion));
         if(scenario.partial){assert.match(result.toast,/Ajout partiel.*1 erreur/);assert.equal(result.items.filter(item=>item.summary==='Sucre').length,0);}
