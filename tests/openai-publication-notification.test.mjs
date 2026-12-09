@@ -9,3 +9,8 @@ test('un blocage de publication est distingué d un échec de génération OpenA
   assert.ok(source.includes("publicationBlocked?'Publication bloquée':deleteProduct?'Suppression échouée':'Intégration échouée'"));
   assert.ok(source.includes('`« ${itemName} » est prêt, mais sa publication a été bloquée.`'));
 });
+
+test('un crédit OpenAI épuisé est annoncé tel quel dans la notification d échec',()=>{
+  assert.match(source,/const openAiCreditExhausted=\/credit_balance_exhausted\|insufficient_quota\/\.test\(rawError\);/);
+  assert.ok(source.includes("const failureStageLabel=openAiCreditExhausted?'Crédit OpenAI épuisé':{"));
+});

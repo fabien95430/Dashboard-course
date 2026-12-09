@@ -285,6 +285,9 @@ sauce=p('Sauce au poivre','Épicerie','Sauces & condiments')
 assert 'www/Items/mayonnaise.webp' in sauce and 'SANS TEXTE NI PICTOGRAMME' in sauce
 spice=p('Paprika','Épicerie','Monde & pratique')
 assert 'www/Items/paprika.webp' in spice and 'www/Items/mayonnaise.webp' not in spice
+laurier=p('Laurier','Épicerie','Monde & pratique')
+assert 'www/Items/paprika.webp' in laurier and 'Feuilles de laurier SÉCHÉES' in laurier
+assert product.FAMILY_DISPLAY_MODE.get(product.select_visual_family('Laurier','Épicerie','Monde & pratique'))=='Flacon'
 cream=p('Crème fraîche','Frais','Laits & crèmes')
 assert 'Pot de crème fraîche fermé' in cream and 'www/Items/mayonnaise.webp' not in cream
 assert 'opercule SOUPLE CARRÉ' in p('Yaourts vanille','Frais','Yaourts & desserts')
