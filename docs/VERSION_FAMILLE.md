@@ -43,6 +43,15 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 5. `supabase/05-famille.sql` — notifications des familles (abonnements + déclencheurs), après la fonction Edge ci-dessous. Fait le 18/11/2026, avec les secrets VAPID et les deux fonctions Edge.
 6. `supabase/06-famille.sql` et `supabase/07-bureau.sql` — idées et corrections, Bureau des agents.
 7. `supabase/08-notifications.sql` — notifications des demandes (voir ci-dessous), puis redéployer la fonction Edge `notifier`.
+8. `supabase/09-preferences.sql` — préférences du foyer en temps réel (voir « Préférences du compte »).
+
+## Préférences du compte
+
+Réglages › Préférences › Affichage et liste (tri de Ma liste, ouverture, produits déjà ajoutés, favoris intelligents) suit le compte, plus l'appareil :
+
+- **Foyer** : ligne du foyer dans `preferences` (Supabase). Un changement s'applique aussitôt sur les autres téléphones du foyer (temps réel, `09-preferences.sql`), et est relu au retour au premier plan. Une modification pas encore envoyée l'emporte.
+- **Administrateur** : article « Préférences » de `todo.courses_demandes` (Home Assistant), mis à jour par le même abonnement WebSocket que les favoris. La version enregistrée le plus récemment l'emporte ; un appareil qui n'a jamais enregistré ses préférences reprend celles du compte.
+- L'ouverture choisie s'applique au lancement suivant ; le tri et les options s'affichent tout de suite. Le mode test ne publie rien.
 
 ## Notifications des familles
 

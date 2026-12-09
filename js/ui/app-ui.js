@@ -402,6 +402,10 @@ const WHATS_NEW=Object.freeze({
     'Historique : appui long sur une course pour la déplacer',
     'Lâchez-la sur une autre course : les deux fusionnent',
     '« Annuler » reste disponible 5 secondes'
+  ]),
+  977:Object.freeze([
+    'Vos préférences d’affichage suivent votre compte',
+    'Tri de Ma liste et options identiques sur vos téléphones'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
