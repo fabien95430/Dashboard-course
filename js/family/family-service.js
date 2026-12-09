@@ -45,7 +45,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOCAL_SYNC_DELAY_MS=15000;
 
 let libraryPromise=null,client=null,adminClient=null;
-let session=null,device=null,listChannel=null,deviceChannel=null;
+let session=null,device=null,listChannel=null,deviceChannel=null,preferencesChannel=null;
 let serverRows=new Map(),pushTimer=0,pushing=null,pushAgain=false,localTimer=0;
 let listRevision=0,listGeneration=0;
 let preferenceSnapshot='',customizationSnapshot='';
@@ -251,6 +251,15 @@ function splitCustomizations(rows){
 function localCustomizationPayload(){
   return customizationPayload(readJson(KEYS.customizations,{})||{},readJson(KEYS.needs,{})||{});
 }
+/* Préférences d'affichage du foyer : passées par COURSES_PREFERENCES pour que l'écran se mette à jour
+   sans attendre le lancement suivant. */
+function applyDisplayPreferences(raw){
+  const service=window.COURSES_PREFERENCES;
+  if(!service)return;
+  let value={};
+  if(typeof raw==='string')try{value=JSON.parse(raw)||{}}catch(_){value={}}
+  service.adopt(value);
+}
 function preferencePayload(){
   const out={};
   PREFERENCE_KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null)out[key]=raw});
@@ -262,8 +271,10 @@ async function pullPreferences(){
     db.from('preferences').select('donnees').maybeSingle(),
     db.from('personnalisations').select('recette_id,donnees')
   ]);
-  PREFERENCE_KEYS.forEach(removeKey);
-  Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
+  const displayKey=window.COURSES_PREFERENCES?.storageKey;
+  PREFERENCE_KEYS.forEach(key=>{if(key!==displayKey)removeKey(key)});
+  Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(key!==displayKey&&PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
+  if(displayKey)applyDisplayPreferences(prefs?.donnees?.[displayKey]);
   const {custom:customizations,needs}=splitCustomizations(custom);
   if(Object.keys(customizations).length)writeJson(KEYS.customizations,customizations);else removeKey(KEYS.customizations);
   // Les quantités voyagent aussi dans les préférences (copie complète) ; à défaut, celles des plats modifiés.
@@ -295,6 +306,31 @@ async function pushPreferences(){
       customizationSnapshot=customText;
     }
   }catch(error){console.warn('courses-family: synchronisation préférences',error)}
+}
+/* Préférences changées sur un autre téléphone du foyer (temps réel, ou retour au premier plan).
+   Seules les préférences d'affichage sont reprises en direct : les autres données gardent leur
+   chargement à l'ouverture. Une modification locale pas encore envoyée l'emporte (elle part juste après). */
+function receivePreferences(donnees){
+  const displayKey=window.COURSES_PREFERENCES?.storageKey;
+  if(!session||!displayKey||!donnees||typeof donnees!=='object'||Array.isArray(donnees))return;
+  if(!Object.prototype.hasOwnProperty.call(donnees,displayKey))return;
+  if(JSON.stringify(preferencePayload())!==preferenceSnapshot)return;
+  applyDisplayPreferences(donnees[displayKey]);
+  preferenceSnapshot=JSON.stringify(preferencePayload());
+}
+async function refreshPreferences(){
+  if(!session)return;
+  try{
+    const db=await familyClient();
+    const {data,error}=await db.from('preferences').select('donnees').maybeSingle();
+    if(!error&&data)receivePreferences(data.donnees);
+  }catch(_){}
+}
+function subscribePreferences(){
+  if(!client||!session||preferencesChannel)return;
+  preferencesChannel=client.channel('famille-preferences')
+    .on('postgres_changes',{event:'*',schema:'public',table:'preferences',filter:'famille=eq.'+session.user.id},payload=>receivePreferences(payload?.new?.donnees))
+    .subscribe();
 }
 function scheduleLocalSync(){
   clearTimeout(localTimer);
@@ -410,6 +446,7 @@ async function startSession(current){
   device=storedDevice();
   await Promise.all([pullPreferences(),pullList()]);
   subscribeList();
+  subscribePreferences();
   if(device){subscribeDevice();void touchDevice()}
   void pushRequests();
   scheduleLocalSync();
@@ -472,7 +509,8 @@ async function signOut(){
   }catch(_){}
   try{if(listChannel)await client?.removeChannel(listChannel)}catch(_){}
   try{if(deviceChannel)await client?.removeChannel(deviceChannel)}catch(_){}
-  listChannel=null;deviceChannel=null;
+  try{if(preferencesChannel)await client?.removeChannel(preferencesChannel)}catch(_){}
+  listChannel=null;deviceChannel=null;preferencesChannel=null;
   try{await client?.auth.signOut()}catch(_){}
   removeKey(KEYS.auth);removeKey(KEYS.device);
   clearFamilyLocalData();
@@ -484,7 +522,7 @@ window.addEventListener('courses-missing-requests-change',()=>{void pushRequests
 document.addEventListener('visibilitychange',()=>{
   if(!session)return;
   if(document.visibilityState==='hidden'){void pushPreferences();void pushList()}
-  else{void touchDevice();void pullList().catch(()=>{});void pushRequests()}
+  else{void touchDevice();void pullList().catch(()=>{});void refreshPreferences();void pushRequests()}
 });
 window.addEventListener('pagehide',()=>{if(session)void pushPreferences()});
 

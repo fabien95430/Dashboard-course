@@ -58,7 +58,7 @@ test('famille : un retour réseau de l ancien compte ne publie rien dans le nouv
 
 test('famille : le point de synchronisation conservé permet de reprendre un ajout après rechargement',async()=>{
   const c=client();c.store.set('sync',{userId:'qa-a',rows:[milk]});c.add(bread);
-  Object.assign(c.context,{storedDevice:()=>null,pullPreferences:async()=>{},subscribeList(){},touchDevice(){},subscribeDevice(){},pushRequests(){},scheduleLocalSync(){}});
+  Object.assign(c.context,{storedDevice:()=>null,pullPreferences:async()=>{},subscribeList(){},subscribePreferences(){},touchDevice(){},subscribeDevice(){},pushRequests(){},scheduleLocalSync(){}});
   const begin=source.indexOf('async function startSession(current){'),end=source.indexOf('async function signIn(',begin);
   c.context.displayName=value=>value;
   vm.runInContext(source.slice(begin,end)+';this.restart=startSession;',c.context);
