@@ -88,6 +88,36 @@ const corrections=[
     "Fromage râpé",
     80,
     50
+  ],
+  [
+    "Pâtes pesto poulet",
+    "Pesto",
+    30,
+    50
+  ],
+  [
+    "Poulet parmesan tomate",
+    "Mozzarella",
+    125,
+    75
+  ],
+  [
+    "Poulet parmesan tomate",
+    "Chapelure",
+    50,
+    35
+  ],
+  [
+    "Velouté carottes",
+    "Carottes",
+    500,
+    300
+  ],
+  [
+    "Velouté carottes",
+    "Pommes de terre",
+    200,
+    150
   ]
 ];
 const legacy='courses-dish-need-overrides-v2',history='courses-dish-contributions-v1';
