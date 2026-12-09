@@ -290,7 +290,7 @@ VISUAL_FAMILY_RULES = {
     "frozen_vegetables": "Référence www/Items/haricots-verts-surgeles.webp : sachet large fermé, bandeau courbe bleu glacier, petit flocon BLANC OPAQUE, grande fenêtre transparente et bas bleu. Montrer le contenu exact ; frites pâles non cuites, épinards hachés en portions et épinards en feuilles distincts.",
     "sprays": "Référence www/Items/nettoyant-multi-usages.webp : même flacon ménager ergonomique entier et gâchette blanche, étiquette crème courbe sans texte ; seules les couleurs déjà validées changent. Ne pas étendre aux bidons Javel, produits WC ou poudres.",
     "oils": "Flacon d'huile à anse et bouchon vert de la famille validée, huile naturelle visible, petite illustration imprimée si prévue ; jamais pot de sauce.",
-    "vinegars": "Bouteille de vinaigre élancée fermée et étiquette crème à filet olive doré de la famille validée ; couleurs et illustration de raisin/cidre seulement selon produit, jamais pot Mayonnaise.",
+    "vinegars": "Bouteille de vinaigre élancée fermée et étiquette crème à filet olive doré de la famille validée ; couleur du liquide et petite illustration (raisin, pomme, grain…) seulement selon produit, AUCUN texte ni nom imprimé sur l'étiquette, jamais pot Mayonnaise.",
     "raw_meats": "Représenter de la viande CRUE seule, sans persil, grains de poivre, décor, planche ou assiette ; forme fidèle à la coupe.",
     "fish_portions": "Poisson FRAIS en filet ou portion crue cohérente avec Saumon et Cabillaud ; Truite à chair rosée et peau argentée, jamais poisson entier avec tête et queue.",
     "cheese_grated": "Fromage râpé en petit amas naturel isolé, sans sachet, plat ni garniture ; fils longs jaunes pour Emmental, grains ivoire fins pour Parmesan, mozzarella plus blanche.",
@@ -478,6 +478,7 @@ PRODUCT_VISUAL_FAMILY = {
     "Huile de sésame": "oils",
     "Vinaigre balsamique": "vinegars",
     "Vinaigre de cidre": "vinegars",
+    "Vinaigre de riz": "vinegars",
     "Vinaigre de vin": "vinegars",
     "Dinde": "raw_meats",
     "Escalopes de poulet": "raw_meats",
@@ -560,6 +561,32 @@ def select_visual_family(name: str, category: str, subgroup: str) -> str:
         return "sauces"
     if category=="Épicerie" and name.startswith("Riz "):
         return "rice"
+    return sibling_visual_family(name,category)
+
+
+def sibling_visual_family(name: str, category: str) -> str:
+    """Nouveau produit : hérite de la famille de ses voisins de même premier mot.
+
+    Ex. « Vinaigre de riz » → vinegars (Vinaigre balsamique, de cidre, de vin).
+    Seulement si TOUS les produits de la catégorie commençant par ce mot ont la
+    même famille : « Lait … » (laits de vache sans famille + laits végétaux)
+    reste sans famille plutôt que d'en recevoir une fausse.
+    """
+    words=name.split()
+    if len(words)<2:
+        return ""
+    first=base.normalize(words[0])
+    try:
+        _,_,groups=load_groups()
+    except Exception:
+        return ""
+    peers=[
+        existing for existing in (groups.get(category) or {}).values() for existing in existing
+        if existing!=name and base.normalize(existing.split()[0])==first
+    ]
+    families={PRODUCT_VISUAL_FAMILY.get(peer,"") for peer in peers}
+    if len(peers)>=2 and len(families)==1:
+        return families.pop()
     return ""
 
 

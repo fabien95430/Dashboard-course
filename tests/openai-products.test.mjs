@@ -379,3 +379,21 @@ assert 'carton' in cereal['prompt']
   const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr||result.stdout);
 });
+
+test('un nouveau produit hérite de la famille visuelle de ses voisins de même premier mot',()=>{
+  const program=String.raw`
+import sys
+sys.path.insert(0,'scripts')
+import integrate_product_openai as p
+f=p.select_visual_family
+assert f('Vinaigre de xérès','Épicerie','Sauces & condiments')=='vinegars'
+assert f('Huile de noix','Épicerie','Sauces & condiments')=='oils'
+assert f('Piles AAAA','Maison','Équipement')=='house_batteries'
+assert f('Lait de riz','Frais','Laits & crèmes')=='', 'laits ambigus : aucune famille imposée'
+assert f('Pomme','Fruits & Légumes','Fruits classiques')==''
+assert 'AUCUN texte' in p.VISUAL_FAMILY_RULES['vinegars']
+assert p.PRODUCT_VISUAL_FAMILY['Vinaigre de riz']=='vinegars'
+`;
+  const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr||result.stdout);
+});
