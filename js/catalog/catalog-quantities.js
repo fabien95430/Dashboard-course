@@ -289,7 +289,7 @@ const DISPLAY_MODE_BY_PRODUCT=Object.freeze({
   "Nutella":"Pot",
   "Gésiers":"Barquette",
   "Mayomix":"Bouteille",
-  "Riz rond":"Paquet",
+
   "Vinaigre de riz":"Bouteille"
 });
 
