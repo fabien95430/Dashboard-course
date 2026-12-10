@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {cpSync,mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,10 +13,9 @@ const ROOT=fileURLToPath(new URL('..',import.meta.url));
 test('Bureau : bump_versions incrémente la version sans erreur et garde catalog-quantities.js cohérent',()=>{
   const copy=mkdtempSync(join(tmpdir(),'bureau-bump-'));
   try{
-    const files=execFileSync('git',['ls-files','-z'],{cwd:ROOT}).toString('utf8').split('\0').filter(Boolean);
-    for(const name of files){
-      try{cpSync(join(ROOT,name),join(copy,name))}catch{}
-    }
+    // Pas de git ici : la suite tourne aussi dans la copie de scripts/check_integration_bump.py.
+    const rootFiles=readdirSync(ROOT).filter(name=>/\.(html|js)$/.test(name));
+    for(const name of [...rootFiles,'js','css','scripts'])cpSync(join(ROOT,name),join(copy,name),{recursive:true});
     const read=file=>readFileSync(join(copy,file),'utf8');
     const before=Number(read('js/catalog/dish-local-images.js').match(/const APP_VERSION='v(\d+)'/)[1]);
     const out=execFileSync('python3',['-I','-c',
