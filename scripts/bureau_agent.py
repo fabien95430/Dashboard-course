@@ -327,7 +327,8 @@ def bump_versions(files: list[str]) -> int:
              if re.search(re.escape('./' + name) + r'\?v=\d+', texts['sw.js'])]
     texts['js/catalog/catalog.js'], texts['js/catalog/dish-local-images.js'], texts['sw.js'], texts['index.html'] = \
         catalog_tools.bump_common_versions(texts['js/catalog/catalog.js'], texts['js/catalog/dish-local-images.js'],
-                                           texts['sw.js'], texts['index.html'], new_version, shell)
+                                           texts['sw.js'], texts['index.html'], new_version, shell,
+                                           catalog_quantities_asset=f'./js/catalog/catalog-quantities.js?v={new_version}')
     for name, text in texts.items():
         (ROOT / name).write_text(text, encoding='utf-8')
     # Les fichiers modifiés prennent la nouvelle version partout où ils sont chargés.
