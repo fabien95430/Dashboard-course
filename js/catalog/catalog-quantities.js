@@ -292,7 +292,8 @@ const DISPLAY_MODE_BY_PRODUCT=Object.freeze({
   "Riz rond":"Paquet",
   "Feuilles de laurier":"Sachet",
   "Feuilles de nori":"Paquet",
-  "Noix de Saint-Jacques":"Barquette"
+  "Noix de Saint-Jacques":"Barquette",
+  "Ras el-hanout":"Sachet"
 });
 
 // Modes techniques conservés séparément pour le modèle de doublons Home Assistant.
