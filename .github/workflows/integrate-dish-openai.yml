@@ -240,7 +240,7 @@ jobs:
             done
             message="v${{ steps.result.outputs.version }}: supprime le plat ${{ steps.request.outputs.name }} du catalogue"
           elif [ "${{ steps.request.outputs.type }}" = "product" ]; then
-            git add js/catalog/catalog.js js/core/app.js js/catalog/catalog-quantities.js index.html js/catalog/product-item-images.js js/catalog/dish-local-images.js sw.js "www/Items/${{ steps.result.outputs.filename }}"
+            git add js/catalog/catalog.js js/core/app.js js/catalog/catalog-quantities.js index.html js/catalog/product-item-images.js js/catalog/dish-local-images.js sw.js "www/Items/${{ steps.result.outputs.filename }}" AGENTS.md
             message="v${{ steps.result.outputs.version }}: ajoute le produit ${{ steps.request.outputs.name }} via OpenAI"
           else
             stem="${{ steps.result.outputs.filename }}"

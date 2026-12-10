@@ -419,3 +419,49 @@ for path in ('www/Items/piles-aa.webp','www/Items/haricots-rouges.webp'):
   const result=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr||result.stdout);
 });
+
+test('un produit au poids cherche un poids de départ sourcé avant l’image et refuse un lien non consulté',()=>{
+  const program=String.raw`
+import json, sys
+sys.path.insert(0,'scripts')
+import integrate_product_openai as product
+# Seuls les nouveaux produits « Poids » comptés en grammes et sans référence demandent une recherche.
+assert product.needs_start_grams('Seiches','Poissons & traiteur','Poids')
+assert not product.needs_start_grams('Seiches','Poissons & traiteur','Barquette')
+assert not product.needs_start_grams('Kakis','Fruits classiques','Poids')
+assert not product.needs_start_grams('Crevettes','Poissons & traiteur','Poids')
+assert not product.needs_start_grams('Cabillaud','Poissons & traiteur','Poids')
+url='https://www.carrefour.fr/p/seiches-3276550000000'
+def response(answer, consulted):
+    return {'output':[
+        {'type':'web_search_call','action':{'type':'search','sources':[{'type':'url','url':u} for u in consulted]}},
+        {'type':'message','content':[{'type':'output_text','text':json.dumps(answer),'annotations':[]}]},
+    ]}
+sent=[]
+def fake(url_api,payload,key,timeout=180):
+    sent.append(payload)
+    return queue.pop(0)
+product.base.api_json=fake
+queue=[response({'grams':400,'format':'barquette de 400 g','source_url':url},[url+'?t=1'])]
+assert product.lookup_start_grams('Seiches','Viandes & poissons','Poissons & traiteur','k')==(400,'barquette de 400 g',url)
+assert sent[0]['tools']==[{'type':'web_search'}] and sent[0]['tool_choice']=='required'
+for answer,consulted in (
+    ({'grams':400,'format':'x','source_url':url},['https://example.org/autre']),
+    ({'grams':None,'format':'','source_url':''},[url]),
+    ({'grams':0,'format':'x','source_url':url},[url]),
+    ({'grams':400,'format':'x','source_url':'http://x.fr/p'},['http://x.fr/p']),
+):
+    queue=[response(answer,consulted)]
+    try:
+        product.lookup_start_grams('Seiches','Viandes & poissons','Poissons & traiteur','k')
+    except RuntimeError:
+        continue
+    raise AssertionError(answer)
+`;
+  const run=spawnSync('python3',['-c',program],{cwd:rootPath,encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr||run.stdout);
+  const script=read('scripts/integrate_product_openai.py');
+  const main=script.slice(script.indexOf('def main()'));
+  assert.ok(main.indexOf('lookup_start_grams(')<main.indexOf('generate_image('),'le poids est cherché avant l’image');
+  assert.match(read('.github/workflows/integrate-dish-openai.yml'),/sw\.js \"www\/Items\/\$\{\{ steps\.result\.outputs\.filename \}\}\" AGENTS\.md\n/);
+});

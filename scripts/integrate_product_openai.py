@@ -211,6 +211,136 @@ Catalogue avec exemples:
             raise RuntimeError(f"Classement produit invalide après nouvelle tentative: {retry_error}") from retry_error
 
 
+# Produits au poids (« Poids » et comptés en grammes) : le sélecteur du Catalogue exige un poids
+# de départ sourcé (AGENTS.md, test catalog-manual-grams). Il est cherché AVANT l'image, pour ne
+# jamais générer un visuel qui serait ensuite bloqué à la publication.
+START_GRAMS_MIN = 1
+START_GRAMS_MAX = 10000
+
+
+def _quantities_block(text: str, constant: str) -> str:
+    match=re.search(rf"const {constant}=(?:Object\.freeze\(\{{|new Set\(\[)(.*?)(?:\n?\}}\);|\]\);)",text,flags=re.S)
+    return match.group(1) if match else ""
+
+
+def _has_key(block: str, name: str) -> bool:
+    return bool(re.search(rf"(?:^|[,{{\s])(?:'{re.escape(name)}'|{re.escape(json.dumps(name,ensure_ascii=False))})\s*:",block))
+
+
+def needs_start_grams(name: str, subgroup: str, display_mode: str) -> bool:
+    """Même règle que manualEntryUnit (js/catalog/catalog-quantities.js) pour un nouveau produit."""
+    if display_mode!="Poids":
+        return False
+    text=(ROOT / "js/catalog/catalog-quantities.js").read_text(encoding="utf-8")
+    piece_subs=re.findall(r"'([^']+)'",_quantities_block(text,"RECIPE_PIECE_SUBS"))
+    if subgroup in piece_subs or _has_key(_quantities_block(text,"RECIPE_UNITS"),name):
+        return False
+    return not any(
+        _has_key(_quantities_block(text,constant),name)
+        for constant in ("MANUAL_UNIT_GRAMS","PURCHASE_REFERENCES","MANUAL_FORMAT_GRAMS")
+    )
+
+
+def _canonical_url(value: str) -> str:
+    url=str(value or "").strip().split("#",1)[0].split("?",1)[0].rstrip("/")
+    return re.sub(r"^https?://(www\.)?","",url.lower())
+
+
+def _consulted_urls(response: dict) -> set[str]:
+    urls=set()
+    for item in response.get("output") or []:
+        if not isinstance(item,dict):
+            continue
+        action=item.get("action") if item.get("type")=="web_search_call" else None
+        if isinstance(action,dict):
+            for source in action.get("sources") or []:
+                if isinstance(source,dict) and source.get("url"):
+                    urls.add(_canonical_url(source["url"]))
+            if action.get("url"):
+                urls.add(_canonical_url(action["url"]))
+        for content in item.get("content") or []:
+            for annotation in (content or {}).get("annotations") or []:
+                if isinstance(annotation,dict) and annotation.get("url"):
+                    urls.add(_canonical_url(annotation["url"]))
+    urls.discard("")
+    return urls
+
+
+def validate_start_grams_result(result: dict, consulted: set[str], name: str) -> tuple[int,str,str]:
+    grams=result.get("grams")
+    if isinstance(grams,bool) or not isinstance(grams,(int,float)) or grams!=int(grams):
+        raise RuntimeError(f"Poids de départ de « {name} » invalide")
+    grams=int(grams)
+    if not START_GRAMS_MIN<=grams<=START_GRAMS_MAX:
+        raise RuntimeError(f"Poids de départ de « {name} » hors limites ({grams} g)")
+    label=re.sub(r"\s+"," ",str(result.get("format") or "")).strip()
+    label="".join(character for character in label if ord(character)>=32 and character not in "|`")[:60]
+    url=str(result.get("source_url") or "").strip()
+    if not re.fullmatch(r"https://[^\s|<>`]{8,400}",url):
+        raise RuntimeError(f"Source du poids de « {name} » absente ou invalide")
+    # La source doit être une page réellement consultée par la recherche web : jamais un lien inventé.
+    if _canonical_url(url) not in consulted:
+        raise RuntimeError(f"Source du poids de « {name} » non vérifiée par la recherche web")
+    return grams,label,url
+
+
+def lookup_start_grams(name: str, category: str, subgroup: str, api_key: str) -> tuple[int,str,str]:
+    model=os.getenv("COURSES_TEXT_MODEL","gpt-6-luna")
+    prompt=f"""
+Produit d'une application de courses française, vendu au poids : {name!r} (rayon {category} / {subgroup}).
+Cherche sur le web le conditionnement le plus courant de ce produit en grande surface en France
+(fiche produit Carrefour, Auchan, E.Leclerc, Intermarché ou Open Food Facts), par exemple une barquette ou un sachet.
+N'invente aucun poids : si tu ne trouves pas de fiche produit précise avec son poids net, réponds "grams": null.
+
+Réponds UNIQUEMENT par un objet JSON avec exactement trois clés :
+"grams" (poids net en grammes, nombre entier), "format" (description courte, par exemple "barquette de 300 g"),
+"source_url" (lien https exact de la fiche produit consultée).
+""".strip()
+    response=base.api_json(
+        "https://api.openai.com/v1/responses",
+        {
+            "model":model,"input":prompt,"store":False,
+            "tools":[{"type":"web_search"}],"tool_choice":"required",
+            "include":["web_search_call.action.sources"],
+        },
+        api_key,
+    )
+    try:
+        result=base.parse_json_object(base.response_text(response))
+    except Exception as error:
+        raise RuntimeError(f"Poids de départ de « {name} » illisible") from error
+    if result.get("grams") is None:
+        raise RuntimeError(f"Poids de départ de « {name} » introuvable : aucune fiche produit sourcée, rien n'a été généré")
+    return validate_start_grams_result(result,_consulted_urls(response),name)
+
+
+def add_start_grams(name: str, grams: int, label: str, url: str) -> None:
+    path=ROOT / "js/catalog/catalog-quantities.js"
+    text=path.read_text(encoding="utf-8")
+    match=re.search(r"(const MANUAL_FORMAT_GRAMS=Object\.freeze\(\{)(.*?)(\n\}\);)",text,flags=re.S)
+    if not match:
+        base.fail("Table MANUAL_FORMAT_GRAMS introuvable dans js/catalog/catalog-quantities.js")
+    body=match.group(2).rstrip()
+    entry=f"  {json.dumps(name,ensure_ascii=False)}:{grams}"
+    suffix="" if body.endswith(",") else ","
+    text=text[:match.start()]+match.group(1)+body+suffix+"\n"+entry+match.group(3)+text[match.end():]
+    path.write_text(text,encoding="utf-8")
+
+    agents=ROOT / "AGENTS.md"
+    lines=agents.read_text(encoding="utf-8").split("\n")
+    try:
+        start=next(index for index,line in enumerate(lines) if line.startswith("Formats moyens de départ du sélecteur de poids"))
+        header=next(index for index in range(start,len(lines)) if lines[index].startswith("| Produit | Format | Source |"))
+    except StopIteration:
+        base.fail("Tableau des formats moyens introuvable dans AGENTS.md")
+    end=header+2
+    while end<len(lines) and lines[end].startswith("|"):
+        end+=1
+    shown=f"{grams} g"+(f" ({label})" if label and label!=f"{grams} g" else "")
+    lines.insert(end,f"| {name} | {shown} | {url} |")
+    agents.write_text("\n".join(lines),encoding="utf-8")
+
+
 
 # Une règle par famille visuelle et par sous-catégorie de js/catalog/catalog.js.
 # Les modèles d'images cités restent des références pour l'agent : l'API images/generations
@@ -989,7 +1119,7 @@ def ensure_shell_assets(text: str, assets: list[str]) -> str:
     return base.ensure_shell_assets(text,assets)
 
 
-def integrate_files(name: str, category: str, subgroup: str, display_mode: str, image: bytes, catalog_text: str, groups_match: re.Match[str], groups: dict, already_in_catalog: bool, create_subgroup: bool=False) -> tuple[int,str]:
+def integrate_files(name: str, category: str, subgroup: str, display_mode: str, image: bytes, catalog_text: str, groups_match: re.Match[str], groups: dict, already_in_catalog: bool, create_subgroup: bool=False, start_grams: tuple[int,str,str] | None=None) -> tuple[int,str]:
     local_path=ROOT / "js/catalog/dish-local-images.js"
     sw_path=ROOT / "sw.js"
     index_path=ROOT / "index.html"
@@ -1009,6 +1139,9 @@ def integrate_files(name: str, category: str, subgroup: str, display_mode: str, 
         groups[category][subgroup].append(name)
         groups[category][subgroup].sort(key=base.normalize)
         quantities_changed=update_display_mode(name,display_mode)
+        if start_grams:
+            add_start_grams(name,*start_grams)
+            quantities_changed=True
         encoded_groups=json.dumps(groups,ensure_ascii=False,separators=(",",":"))
         catalog_text=catalog_text[:groups_match.start(1)]+encoded_groups+catalog_text[groups_match.end(1):]
 
@@ -1072,6 +1205,7 @@ def main() -> None:
     existing=find_product(groups,name)
     create_subgroup=False
     display_mode=""
+    start_grams=None
     if existing:
         existing_name,category,subgroup=existing
         filename=base.slugify(existing_name)+".webp"
@@ -1090,17 +1224,21 @@ def main() -> None:
         category,subgroup,create_subgroup,display_mode=infer_location(name,selected_category,groups,image_hint,api_key)
         display_mode=FAMILY_DISPLAY_MODE.get(select_visual_family(name,category,subgroup),display_mode)
         already_in_catalog=False
+        # Avant l'image : un produit au poids sans poids de départ sourcé serait bloqué à la publication.
+        if needs_start_grams(name,subgroup,display_mode):
+            start_grams=lookup_start_grams(name,category,subgroup,api_key)
 
     if not api_key:
         base.fail("Secret GitHub OPENAI_API_KEY manquant")
     image=generate_image(name,category,subgroup,image_hint,api_key)
     version,filename=integrate_files(
-        name,category,subgroup,display_mode,image,catalog_text,groups_match,groups,already_in_catalog,create_subgroup
+        name,category,subgroup,display_mode,image,catalog_text,groups_match,groups,already_in_catalog,create_subgroup,start_grams
     )
     RESULT_PATH.write_text(json.dumps({
         "ok":True,"already_exists":False,"name":name,"version":version,
         "filename":filename,"category":category,"subgroup":subgroup,
         "created_subgroup":create_subgroup,"display_mode":display_mode,
+        "start_grams":start_grams[0] if start_grams else None,
     },ensure_ascii=False,indent=2),encoding="utf-8")
 
 

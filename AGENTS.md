@@ -98,6 +98,7 @@ Formats moyens de départ du sélecteur de poids (`MANUAL_FORMAT_GRAMS`, formats
 | Truite | 250 g (2 pavés) | https://www.carrefour.fr/p/paves-de-truite-avec-peau-desaretes-filiere-qualite-carrefour-3523680369030 |
 | Thon frais | 250 g (2 portions) | https://www.carrefour.fr/p/thon-albacore-carrefour-extra-3560070826216 |
 | Côtes de porc | 300 g (2 côtes) | https://www.carrefour.fr/p/cotes-de-porc-premiere-a-griller-filiere-qualite-carrefour-3245413534248 |
+| Noix de saint jacques | 300 g (surgelées, avec corail) | https://world.openfoodfacts.org/product/3560071003418/noix-de-saint-jacques-carrefour |
 
 Cas à arbitrer avant publication : les légumes vendus à la pièce ou en botte (notamment le poireau, 150 g à l'unité mais vendu également par bottes de 1 kg), la noix vendue au poids ou en sachet de cerneaux, la viande/poisson à la coupe dont une unité manuelle ne désigne pas nécessairement une masse fixe, l'ail tête/gousse et les conserves poids net/égoutté. Ne pas inventer une référence pour ces cas. Compléter l'audit des autres produits alimentaires du catalogue et vérifier l'impact des nouveaux conditionnements sur les occurrences héritées.
 

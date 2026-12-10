@@ -375,7 +375,8 @@ const MANUAL_FORMAT_GRAMS=Object.freeze({
   // Saumon, filets et escalopes de poulet partent de leur poids unitaire (MANUAL_UNIT_GRAMS).
   'Cabillaud':300,'Truite':250,'Thon frais':250,'Côtes de porc':300,
   'Brie':200,'Comté':250,'Emmental':250,'Gouda':300,'Roquefort':100,
-  'Cerises':500,'Haricots verts':500,'Petits pois':1000,'Gingembre':150,'Noix':125,'Noisettes':125
+  'Cerises':500,'Haricots verts':500,'Petits pois':1000,'Gingembre':150,'Noix':125,'Noisettes':125,
+  "Noix de saint jacques":300
 });
 const VARIABLE_PURCHASE_STEPS=Object.freeze({
   'Poids':{amount:100,unit:'g'},
