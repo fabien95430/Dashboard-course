@@ -78,6 +78,9 @@ def stub(url,payload,key,timeout=180):
     assert payload['size']=='1472x1104'
     assert payload['images'][0]['image_url'].startswith('data:image/png;base64,')
     assert '80 % centraux' in payload['prompt']
+    assert '65 à 70 % de la largeur' in payload['prompt']
+    assert 'pas son cadrage serré' in payload['prompt']
+    assert payload['prompt'].startswith('CADRAGE OBLIGATOIRE')
     assert 'object-fit: cover' in payload['prompt']
     calls.append(payload)
     return {'data':[{'b64_json':base64.b64encode(b'generated').decode()}]}

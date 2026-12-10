@@ -326,13 +326,19 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
     if not reference_path.is_file():
         fail("Image de référence du thème introuvable: " + reference_file)
     reference_image = "data:image/png;base64," + base64.b64encode(reference_path.read_bytes()).decode("ascii")
+    # La référence remplit presque toute la largeur : le modèle copiait son cadrage serré malgré la consigne
+    # des 80 % (assiettes coupées par la carte et sous le cœur favori). Le cadrage est donc donné en premier,
+    # en chiffres, et la référence ne sert plus qu'au style.
     framing = (
+        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE (prioritaire sur l'image jointe) : image au format 4:3, affichée avec object-fit: cover. "
+        "Plan plus large que l'image jointe : l'assiette entière occupe environ 65 à 70 % de la largeur de l'image, jamais plus des 80 % centraux. "
+        "L'assiette est centrée horizontalement, entière, jamais coupée par un bord, avec au moins 15 % de table en bois visible "
+        "à gauche et à droite, et de la table visible au-dessus et au-dessous d'elle. "
+        "Le coin supérieur droit reste de la table ou de l'arrière-plan flou, sans assiette ni nourriture (un bouton y est superposé). "
         "L'image jointe est une RÉFÉRENCE DE STYLE UNIQUEMENT : retrouve son angle trois-quarts, sa perspective "
-        "légèrement plongeante, sa lumière chaude naturelle, son assiette et son fond de table en bois. "
+        "légèrement plongeante, sa lumière chaude naturelle, le style de son assiette et son fond de table en bois, "
+        "mais pas son cadrage serré ni la taille de l'assiette dans l'image. "
         "Ne copie jamais ses ingrédients : la nourriture doit être uniquement celle du plat demandé. "
-        "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE : image au format 4:3, affichée avec object-fit: cover. "
-        "Toute l'assiette et le plat doivent tenir dans les 80 % centraux de la largeur. "
-        "L'assiette est centrée, entière ou quasi entière, avec une marge naturelle visible de table sur les côtés. "
         "Ne prends pas une vue strictement zénithale ; le bord de l'assiette et le volume du plat restent visibles. "
         "Aucun texte, main, watermark, collage, second plat, bord coupé ou angle différent de la référence."
     )
@@ -341,7 +347,7 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
         {
             "model": model,
             "images": [{"image_url": reference_image}],
-            "prompt": image_prompt(name, metadata, child) + "\n\n" + framing,
+            "prompt": framing + "\n\n" + image_prompt(name, metadata, child),
             "size": DISH_GENERATION_SIZE,
             "quality": "high",
             "output_format": "png",

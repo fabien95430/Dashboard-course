@@ -95,7 +95,7 @@ const DISHES=Object.freeze([
   {name:'Terrine de saumon',photoId:'',tags:['Poissons'],ingredients:['Saumon','Œufs','Crème fraîche','Ciboulette','Citrons']},
   {name:'Blanquette de veau',photoId:'',tags:['Viandes'],ingredients:['Veau','Carottes','Champignons','Oignons jaunes','Crème fraîche','Farine','Bouillon cubes','Beurre']},
   {name:'Bœuf bourguignon',photoId:'',tags:['Viandes'],ingredients:['Bœuf','Vin rouge','Carottes','Oignons jaunes','Champignons','Thym frais']},
-  {name:'Veau au carottes',photoId:'',tags:['Viandes'],ingredients:['Veau','Carottes','Oignons jaunes','Bouillon cubes','Thym frais']},
+  {name:'Veau aux carottes',photoId:'',tags:['Viandes'],ingredients:['Veau','Carottes','Oignons jaunes','Bouillon cubes','Thym frais']},
 ]);
 window.COURSES_DISH_NAMES=Object.freeze(DISHES.map(dish=>dish.name));
 // Ingrédients de base de chaque plat : référence pour les modifications des familles (écran « Familles »).
