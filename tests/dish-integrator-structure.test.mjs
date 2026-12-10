@@ -42,7 +42,7 @@ test('la structure DISHES est vérifiée avant les appels OpenAI payants',()=>{
   const main=script.slice(script.indexOf('def main() -> None:'));
   const guard=main.indexOf('find_dishes_insert_position(dishes_text)');
   const metadata=main.indexOf('metadata = infer_metadata(');
-  const image=main.indexOf('image = generate_image(');
+  const image=main.indexOf('image = generate_framed_image(');
   assert.ok(guard>=0&&guard<metadata&&guard<image);
   assert.equal(script.includes('const FILTERS="'),false);
 });
