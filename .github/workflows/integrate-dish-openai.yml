@@ -16,7 +16,7 @@ concurrency:
 jobs:
   integrate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DISH_NAME: ${{ github.event.client_payload.name }}
       DISH_CATEGORY: ${{ github.event.client_payload.category }}
@@ -293,7 +293,7 @@ jobs:
             else
               asset="www/Items/${file}"
             fi
-            for attempt in $(seq 1 36); do
+            for attempt in $(seq 1 90); do
               version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}js/catalog/dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               asset_status="$(curl -sSIL -o /dev/null -w '%{http_code}' --max-time 12 "${COURSES_BASE_URL}${asset}?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               if printf '%s' "$version_body" | grep -Fq "const APP_VERSION='v${version}'" \
@@ -309,7 +309,7 @@ jobs:
             else
               asset="www/Plats/${file}"
             fi
-            for attempt in $(seq 1 36); do
+            for attempt in $(seq 1 90); do
               version_body="$(curl -fsSL --max-time 12 "${COURSES_BASE_URL}js/catalog/dish-local-images.js?courses_deploy=${GITHUB_RUN_ID}-${attempt}" || true)"
               if printf '%s' "$version_body" | grep -Fq "const APP_VERSION='v${version}'" \
                 && curl -fsSIL --max-time 12 "${COURSES_BASE_URL}${asset}?courses_deploy=${GITHUB_RUN_ID}-${attempt}" >/dev/null; then
