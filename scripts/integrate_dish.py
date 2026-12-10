@@ -283,11 +283,109 @@ def image_prompt(name: str, metadata: dict, child: bool) -> str:
 
 
 # Format des photos de plats de l'app (cartes iPhone en 4:3), comme les photos existantes de www/Plats/.
-# La génération est demandée directement en 4:3 (côtés multiples de 16) : aucune partie de l'assiette
-# n'est retirée, la photo est seulement réduite à DISH_PHOTO_SIZE. Le recadrage centré de fit_dish_photo
-# ne sert plus que de garde-fou si l'API renvoyait un autre format.
+# La génération est demandée directement en 4:3 (côtés multiples de 16), en plan large. La taille de
+# l'assiette varie d'une génération à l'autre : frame_dish_photo recadre ensuite autour de l'assiette
+# repérée par locate_plate pour qu'elle occupe toujours DISH_PLATE_WIDTH_RATIO de la largeur (comme les
+# plats existants, sans toucher les bords ni passer sous le cœur favori). fit_dish_photo reste un garde-fou.
 DISH_PHOTO_SIZE = (1448, 1086)
 DISH_GENERATION_SIZE = "1472x1104"
+DISH_PLATE_WIDTH_RATIO = 0.85
+# Hauteur maximale de l'assiette dans le cadre (marge de table au-dessus et au-dessous).
+DISH_PLATE_MAX_HEIGHT_RATIO = 0.9
+# En deçà, la détection est jugée douteuse (assiette minuscule ou mal repérée).
+DISH_PLATE_MIN_DETECTED_RATIO = 0.3
+DISH_FRAMING_ATTEMPTS = 2
+
+
+class DishFramingError(RuntimeError):
+    """L'assiette générée ne peut pas être recadrée au format des cartes (coupée ou trop grande)."""
+
+
+def locate_plate(image: bytes, api_key: str) -> dict:
+    """Demande au modèle de texte la position de l'assiette (fractions 0-1 de la largeur et de la hauteur)."""
+    import io
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image)) as source:
+        preview = source.convert("RGB")
+    preview.thumbnail((768, 768))
+    buffer = io.BytesIO()
+    preview.save(buffer, "JPEG", quality=85)
+    data_url = "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    prompt = (
+        "Repère l'assiette principale (bord extérieur compris) sur cette photo culinaire. "
+        "Réponds UNIQUEMENT par un objet JSON {\"left\":…,\"top\":…,\"right\":…,\"bottom\":…} : "
+        "coordonnées du rectangle qui entoure exactement toute l'assiette, en fractions de 0 à 1 de la largeur "
+        "(left, right) et de la hauteur (top, bottom) de l'image, origine en haut à gauche. "
+        "Si l'assiette dépasse un bord de l'image, mets 0 ou 1 pour ce bord."
+    )
+    payload = api_json(
+        "https://api.openai.com/v1/responses",
+        {
+            "model": os.getenv("COURSES_TEXT_MODEL", "gpt-6-luna"),
+            "input": [{"role": "user", "content": [
+                {"type": "input_text", "text": prompt},
+                {"type": "input_image", "image_url": data_url},
+            ]}],
+            "store": False,
+        },
+        api_key,
+    )
+    try:
+        box = parse_json_object(response_text(payload))
+        box = {key: float(box[key]) for key in ("left", "top", "right", "bottom")}
+    except Exception as error:
+        raise DishFramingError(f"Position de l'assiette illisible: {error}") from error
+    if not all(math.isfinite(value) and 0 <= value <= 1 for value in box.values()):
+        raise DishFramingError("Position de l'assiette hors de l'image")
+    if box["right"] <= box["left"] or box["bottom"] <= box["top"]:
+        raise DishFramingError("Position de l'assiette incohérente")
+    return box
+
+
+def frame_dish_photo(image: bytes, box: dict) -> bytes:
+    """Recadre en 4:3 autour de l'assiette pour qu'elle fasse DISH_PLATE_WIDTH_RATIO de la largeur."""
+    import io
+    from PIL import Image
+
+    with Image.open(io.BytesIO(image)) as source:
+        photo = source.convert("RGB")
+    width, height = photo.size
+    edge = 0.005
+    if box["left"] <= edge or box["right"] >= 1 - edge or box["top"] <= edge or box["bottom"] >= 1 - edge:
+        raise DishFramingError("Assiette coupée par un bord de la photo générée")
+    if box["right"] - box["left"] < DISH_PLATE_MIN_DETECTED_RATIO:
+        raise DishFramingError("Assiette trop petite ou mal repérée")
+    plate_left, plate_right = box["left"] * width, box["right"] * width
+    plate_top, plate_bottom = box["top"] * height, box["bottom"] * height
+    ratio = DISH_PHOTO_SIZE[0] / DISH_PHOTO_SIZE[1]
+    crop_width = max((plate_right - plate_left) / DISH_PLATE_WIDTH_RATIO,
+                     (plate_bottom - plate_top) / DISH_PLATE_MAX_HEIGHT_RATIO * ratio)
+    crop_height = crop_width / ratio
+    if crop_width > width + 1 or crop_height > height + 1:
+        raise DishFramingError("Assiette trop grande pour le cadrage des cartes")
+    crop_width, crop_height = min(crop_width, width), min(crop_height, height)
+    # Centré sur l'assiette, puis ramené dans l'image (l'assiette reste entière : le cadre la contient).
+    left = min(max((plate_left + plate_right) / 2 - crop_width / 2, 0), width - crop_width)
+    top = min(max((plate_top + plate_bottom) / 2 - crop_height / 2, 0), height - crop_height)
+    photo = photo.crop((round(left), round(top), round(left + crop_width), round(top + crop_height)))
+    photo = photo.resize(DISH_PHOTO_SIZE, Image.LANCZOS)
+    output = io.BytesIO()
+    photo.save(output, "PNG", optimize=True)
+    return output.getvalue()
+
+
+def generate_framed_image(name: str, metadata: dict, child: bool, api_key: str) -> bytes:
+    """Génère la photo puis la recadre autour de l'assiette ; régénère une fois si le cadrage est impossible."""
+    error: Exception | None = None
+    for _ in range(DISH_FRAMING_ATTEMPTS):
+        image = generate_image(name, metadata, child, api_key)
+        try:
+            return frame_dish_photo(image, locate_plate(image, api_key))
+        except DishFramingError as framing_error:
+            error = framing_error
+            print(f"Cadrage de la photo impossible ({framing_error}) : nouvelle génération", file=sys.stderr)
+    raise RuntimeError(f"Photo de plat impossible à cadrer après {DISH_FRAMING_ATTEMPTS} essais: {error}")
 
 
 def fit_dish_photo(image: bytes) -> bytes:
@@ -328,7 +426,8 @@ def generate_image(name: str, metadata: dict, child: bool, api_key: str) -> byte
     reference_image = "data:image/png;base64," + base64.b64encode(reference_path.read_bytes()).decode("ascii")
     # La référence remplit presque toute la largeur : le modèle copiait son cadrage serré malgré la consigne
     # des 80 % (assiettes coupées par la carte et sous le cœur favori). Le cadrage est donc donné en premier,
-    # en chiffres, et la référence ne sert plus qu'au style.
+    # en chiffres, et la référence ne sert plus qu'au style. Le plan large demandé ici laisse de la marge :
+    # la taille finale de l'assiette est fixée ensuite par frame_dish_photo.
     framing = (
         "CADRAGE OBLIGATOIRE POUR LA CARTE IPHONE (prioritaire sur l'image jointe) : image au format 4:3, affichée avec object-fit: cover. "
         "Plan plus large que l'image jointe : l'assiette entière occupe environ 65 à 70 % de la largeur de l'image, jamais plus des 80 % centraux. "
@@ -537,7 +636,7 @@ def main() -> None:
     catalog_names = load_catalog_names()
     metadata = infer_metadata(name, selected_category, catalog_names, api_key)
     child = "Enfants" in metadata["tags"]
-    image = generate_image(name, metadata, child, api_key)
+    image = generate_framed_image(name, metadata, child, api_key)
     version, filename = integrate_files(name, metadata, child, image)
     RESULT_PATH.write_text(json.dumps({
         "ok": True,
