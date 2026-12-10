@@ -4,6 +4,7 @@
 //   { type:'demande_envoyee', id }  → plat/produit demandé : tous les téléphones du foyer
 //   { type:'demande', id }          → demande intégrée ou refusée : tous les téléphones du foyer
 //   { type:'retour_envoye', id }    → idée/correction envoyée : tous les téléphones du foyer
+//   { type:'publie', nom, genre }  → plat/produit publié (workflow GitHub) : foyers qui l'avaient demandé
 //   { type:'retour_traite', id }    → idée/correction publiée ou refusée : tous les téléphones du foyer
 // L'administrateur est prévenu à part (workflow GitHub notify-courses, sa propre clé).
 // Secrets Supabase requis : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (clé réservée aux familles).
@@ -74,8 +75,38 @@ async function subscriptionsFor(famille: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('ok');
-  let body: { type?: string; id?: string } = {};
+  let body: { type?: string; id?: string; nom?: string; genre?: string } = {};
   try { body = await req.json(); } catch (_) { /* corps invalide */ }
+  // Appelé par le workflow GitHub une fois le catalogue publié. Sans secret : on ne fait
+  // confiance qu'au catalogue réellement en ligne et aux demandes intégrées récentes.
+  if (body.type === 'publie') {
+    const raw = body as { nom?: string; genre?: string };
+    const genre = raw.genre === 'plat' ? 'plat' : 'produit';
+    const nom = String(raw.nom || '').trim().slice(0, 80);
+    const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!norm(nom)) return new Response('nom', { status: 400 });
+    const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const { data: rows } = await db.from('catalogue_perso').select('id,famille,nom')
+      .eq('statut', 'integre').eq('type', genre).is('publie_le', null).gte('traite_le', since);
+    const matches = (rows || []).filter((row) => norm(String(row.nom || '')) === norm(nom));
+    if (!matches.length) return new Response('ignored');
+    const catalog = await fetch(APP_URL + 'js/catalog/catalog.js?publie=' + Date.now()).then((r) => r.ok ? r.text() : '').catch(() => '');
+    if (!(' ' + norm(catalog) + ' ').includes(' ' + norm(nom) + ' ')) return new Response('absent');
+    let sent = 0;
+    for (const row of matches) {
+      const { data: claimed } = await db.from('catalogue_perso').update({ publie_le: new Date().toISOString() })
+        .eq('id', row.id).is('publie_le', null).select('id');
+      if (!claimed?.length) continue;
+      sent += await send(await subscriptionsFor(row.famille), {
+        title: genre === 'plat' ? 'Plat disponible' : 'Produit disponible',
+        body: (String(row.nom || '') + ' est maintenant dans le catalogue.').slice(0, 120),
+        tag: 'courses-famille-publie-' + row.id,
+        url: APP_URL,
+      });
+    }
+    return Response.json({ sent });
+  }
+
   const id = String(body.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response('id', { status: 400 });
 
