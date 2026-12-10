@@ -166,8 +166,26 @@ async function pushList(){
       if(generation!==listGeneration)return false;
       const local=ensureUuids(readJson(KEYS.list,[])||[]);
       if(local.changed)publishList(local.items);
-      const rows=local.items.map(itemToRow);
-      const changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
+      let rows=local.items.map(itemToRow);
+      let changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
+      // Article modifié ici mais supprimé ailleurs pendant une coupure : la suppression l'emporte,
+      // l'article n'est pas recréé.
+      const known=changed.filter(row=>serverRows.has(row.id)).map(row=>row.id);
+      if(known.length){
+        const {data:still,error}=await db.from('articles').select('id').in('id',known);
+        if(error)throw error;
+        if(generation!==listGeneration)return false;
+        const alive=new Set((still||[]).map(row=>row.id));
+        const gone=new Set(known.filter(id=>!alive.has(id)));
+        if(gone.size){
+          gone.forEach(id=>serverRows.delete(id));
+          saveListBaseline();
+          const kept=ensureUuids((readJson(KEYS.list,[])||[]).filter(item=>!gone.has(item.uid))).items;
+          publishList(kept);
+          rows=kept.map(itemToRow);
+          changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
+        }
+      }
       const keep=new Set(rows.map(row=>row.id));
       const removed=[...serverRows.keys()].filter(id=>!keep.has(id));
       if(changed.length){
@@ -590,7 +608,9 @@ async function touchDevice(){
   if(!session||!device)return;
   try{
     const db=await familyClient();
-    const {data}=await db.from('appareils').select('revoque').eq('id',device.id).maybeSingle();
+    const {data,error}=await db.from('appareils').select('revoque').eq('id',device.id).maybeSingle();
+    // Hors ligne, la lecture échoue : ce n'est pas une révocation, la liste de l'appareil est conservée.
+    if(error)return;
     if(!data||data.revoque){await revoked();return}
     await db.from('appareils').update({derniere_activite:new Date().toISOString()}).eq('id',device.id);
   }catch(_){}
@@ -619,6 +639,13 @@ function clearFamilyLocalData(){
   [KEYS.list,KEYS.listSync,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
+  prepareSession(current);
+  await Promise.all([pullPreferences(),pullList()]);
+  startRealtime();
+  return sessionInfo(current);
+}
+/* Ouverture locale de la session : rien ici ne dépend du réseau. */
+function prepareSession(current){
   listGeneration++;listRevision=0;pushing=null;pushAgain=false;
   session=current;
   const saved=readJson(KEYS.listSync);
@@ -626,13 +653,51 @@ async function startSession(current){
   // Sa copie locale n'est pas réinterprétée comme une série de nouveaux ajouts.
   serverRows=new Map((saved?.userId===current.user.id&&Array.isArray(saved.rows)?saved.rows:(readJson(KEYS.list,[])||[]).map(itemToRow)).map(row=>[row.id,row]));
   device=storedDevice();
-  await Promise.all([pullPreferences(),pullList()]);
+  scheduleLocalSync();
+}
+function sessionInfo(current){
+  return {identifier:current.user.email,name:displayName(current.user.email),needsDeviceName:!device};
+}
+/* Temps réel et tâches de fond, une fois le service famille joignable. */
+function startRealtime(){
   subscribeList();
   subscribePreferences();
   if(device){subscribeDevice();void touchDevice()}
   void pushRequests();
-  scheduleLocalSync();
-  return {identifier:current.user.email,name:displayName(current.user.email),needsDeviceName:!device};
+}
+/* Synchronisation d'une session reprise sans réseau : vérifie la session Supabase,
+   envoie les changements faits sur l'appareil, récupère la liste du foyer, puis ouvre le temps réel.
+   Relancée au démarrage, au retour du réseau et au retour au premier plan, jamais en boucle. */
+let syncing=null;
+function syncSession(){
+  if(!session)return Promise.resolve(false);
+  if(syncing)return syncing;
+  const owner=session;
+  syncing=(async()=>{
+    try{
+      const db=await familyClient();
+      const {data,error}=await db.auth.getSession();
+      if(session!==owner)return false;
+      if(!data?.session){
+        // Réseau absent ou serveur injoignable : la session et la liste de l'appareil sont conservées.
+        if(navigator.onLine===false||error?.name==='AuthRetryableFetchError')return false;
+        // Session refusée par Supabase (appareil retiré, compte supprimé) : retour à la connexion.
+        await revoked();return false;
+      }
+      await Promise.all([pullPreferences(),pullList()]);
+      if(session!==owner)return false;
+      startRealtime();
+      return true;
+    }catch(error){console.warn('courses-family: synchronisation hors ligne',error);return false}
+    finally{syncing=null}
+  })();
+  return syncing;
+}
+/* Retour du réseau ou de l'appli au premier plan : session reprise hors ligne d'abord synchronisée. */
+function refreshFromNetwork(){
+  if(!session)return;
+  if(!listChannel){void syncSession();return}
+  void touchDevice();void pullList().catch(()=>{});void refreshPreferences();void pushRequests();
 }
 async function signIn(identifier,password){
   const db=await familyClient();
@@ -645,12 +710,20 @@ async function signIn(identifier,password){
   return startSession(data.session);
 }
 /* Reprise sans mot de passe : la session famille reste ouverte une fois pour toutes. */
+/* La liste enregistrée sur l'appareil s'affiche tout de suite, même hors ligne ;
+   la session Supabase est vérifiée ensuite, sans bloquer l'ouverture. */
 async function resume(){
-  if(!localStorage.getItem(KEYS.auth))return null;
-  const db=await familyClient();
-  const {data}=await db.auth.getSession();
-  if(!data?.session)return null;
-  return startSession(data.session);
+  const current=storedSession();
+  if(!current)return null;
+  prepareSession(current);
+  void syncSession();
+  return sessionInfo(current);
+}
+/* Utilisateur de la session enregistrée par Supabase (clé KEYS.auth), lu sans réseau. */
+function storedSession(){
+  const saved=readJson(KEYS.auth,null);
+  const user=saved?.user||readJson(KEYS.auth+'-user',null)?.user;
+  return saved?.refresh_token&&user?.id?{user}:null;
 }
 /* ---------- Notifications (abonnements Web Push du foyer) ---------- */
 async function saveSubscription(push){
@@ -704,8 +777,9 @@ window.addEventListener('courses-missing-requests-change',()=>{void pushRequests
 document.addEventListener('visibilitychange',()=>{
   if(!session)return;
   if(document.visibilityState==='hidden'){void pushPreferences();void pushList()}
-  else{void touchDevice();void pullList().catch(()=>{});void refreshPreferences();void pushRequests()}
+  else refreshFromNetwork();
 });
+window.addEventListener('online',refreshFromNetwork);
 window.addEventListener('pagehide',()=>{if(session)void pushPreferences()});
 
 /* ---------- Accès administrateur (écran « Familles ») ---------- */

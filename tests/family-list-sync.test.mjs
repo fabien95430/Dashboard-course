@@ -12,7 +12,7 @@ function client(initial=[milk]){
   const store=new Map([['list',initial.map(row=>({uid:row.id,summary:row.nom,status:row.coche?'completed':'needs_action',...(row.description?{description:row.description}:{})}))]]);
   const timers=[];
   const db={from(){return {
-    select(){return {order(){return {async order(){if(beforeRead)await beforeRead();if(!online)return {error:new Error('hors ligne')};return {data:plain(remote)}}}}}},
+    select(){return {order(){return {async order(){if(beforeRead)await beforeRead();if(!online)return {error:new Error('hors ligne')};return {data:plain(remote)}}}},async in(key,ids){if(!online)return {error:new Error('hors ligne')};return {data:plain(remote.filter(row=>ids.includes(row[key])).map(row=>({id:row.id})))}}}},
     async upsert(rows){if(!online)return {error:new Error('hors ligne')};for(const row of plain(rows)){const index=remote.findIndex(item=>item.id===row.id);if(index<0)remote.push(row);else remote[index]=row}return {}},
     delete(){return {async in(key,ids){if(!online)return {error:new Error('hors ligne')};remote=remote.filter(row=>!ids.includes(row.id));return {}}}}
   }}};
@@ -66,4 +66,46 @@ test('famille : le point de synchronisation conservé permet de reprendre un ajo
   assert.deepEqual(c.remote().map(row=>row.nom).sort(),['Lait','Pain']);
   assert.equal(c.store.get('list').length,2);
   assert.equal(c.store.get('sync').rows.length,2);
+});
+
+test('famille : un article coché hors ligne mais supprimé ailleurs n est pas recréé au retour du réseau',async()=>{
+  const c=client([milk,bread]);c.setOnline(false);
+  c.edit(items=>{items[0].status='completed'});
+  assert.equal(await c.api.pushList(),false);
+  c.setRemote([bread]);c.setOnline(true);
+  assert.equal(await c.api.pullList(),true);
+  assert.deepEqual(c.remote().map(row=>row.nom),['Pain'],'la suppression faite ailleurs l emporte');
+  assert.deepEqual(c.store.get('list').map(item=>item.summary),['Pain']);
+});
+test('famille : un ajout hors ligne et un ajout distant se complètent au retour du réseau',async()=>{
+  const c=client([milk]);c.setOnline(false);c.add(bread);
+  const apple={...bread,id:'44444444-4444-4444-8444-444444444444',nom:'Pomme',description:null,ordre:1};
+  c.setRemote([milk,apple]);c.setOnline(true);
+  assert.equal(await c.api.pullList(),true);
+  assert.deepEqual(c.remote().map(row=>row.nom).sort(),['Lait','Pain','Pomme']);
+  assert.deepEqual(c.store.get('list').map(item=>item.summary).sort(),['Lait','Pain','Pomme']);
+});
+test('famille : reprise sans réseau, la liste de l appareil s ouvre sans attendre Supabase',async()=>{
+  const begin=source.indexOf('async function startSession(current){'),end=source.indexOf('async function signIn(',begin);
+  const rb=source.indexOf('async function resume(){'),re=source.indexOf('/* ---------- Notifications',rb);
+  const store=new Map([['auth',{refresh_token:'r',user:{id:'qa-a',email:'qa-a@famille.invalid'}}],['list',[{uid:milk.id,summary:'Lait',status:'needs_action'}]]]);
+  let warned=0;
+  const context={KEYS:{auth:'auth',list:'list',listSync:'sync'},readJson:(key,fallback=null)=>store.has(key)?plain(store.get(key)):fallback,
+    navigator:{onLine:false},console:{warn(){warned++}},storedDevice:()=>null,scheduleLocalSync(){},displayName:value=>value.split('@')[0],itemToRow:item=>({id:item.uid,nom:item.summary}),
+    familyClient:()=>new Promise(()=>{}),listGeneration:0,listRevision:0,pushing:null,pushAgain:false,session:null,serverRows:new Map(),device:null};
+  vm.createContext(context);
+  vm.runInContext(source.slice(begin,end)+source.slice(rb,re)+';this.resume=resume;this.current=()=>session;',context);
+  const info=await Promise.race([context.resume(),new Promise(resolve=>setTimeout(()=>resolve('bloqué'),200))]);
+  assert.notEqual(info,'bloqué','la reprise n attend pas le réseau');
+  assert.equal(info.name,'qa-a');
+  assert.equal(context.current().user.id,'qa-a');
+  assert.equal(context.serverRows.size,1);
+  store.delete('auth');
+  assert.equal(await context.resume(),null,'sans session enregistrée, retour à la connexion');
+});
+test('famille : hors ligne, la vérification de l appareil ne vaut pas révocation',()=>{
+  const touch=source.slice(source.indexOf('async function touchDevice(){'),source.indexOf('function subscribeDevice(){'));
+  assert.match(touch,/const \{data,error\}=await db\.from\('appareils'\)[\s\S]*?if\(error\)return;\s*if\(!data\|\|data\.revoque\)/);
+  assert.match(source,/window\.addEventListener\('online',refreshFromNetwork\)/);
+  assert.match(source,/else refreshFromNetwork\(\);/);
 });
