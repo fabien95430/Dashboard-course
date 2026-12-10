@@ -2496,10 +2496,15 @@ function enterFamilyMode(info){
   state.family=true;
   state.usage=loadJson(STORAGE.usage,{})||{};
   enterLocalMode();
-  status('','Synchronisé','Liste famille');
+  familyStatus();
   setAccountKind('family');
   if(info?.needsDeviceName)openFamilyDeviceDialog();
   void prepareFamilyUpdate();
+}
+/* Pastille du compte famille : hors ligne, la liste de l'appareil reste utilisable. */
+function familyStatus(){
+  if(navigator.onLine===false)status('is-waiting','Hors ligne','Liste famille enregistrée sur cet appareil');
+  else status('','Synchronisé','Liste famille');
 }
 function leaveFamilyMode(){
   state.family=false;state.demo=false;state.items=[];state.usage={};
@@ -4788,7 +4793,9 @@ document.addEventListener('visibilitychange',()=>{
   }
   resumeForegroundSession();
 });
+window.addEventListener('offline',()=>{if(state.family)familyStatus()});
 window.addEventListener('online',()=>{
+  if(state.family){familyStatus();return}
   if(lockExempt())return;
   if(state.locked&&state.securityMode==='unlock'){
     // Retour du réseau : pas de vérification si la saisie du mot de passe a commencé.
