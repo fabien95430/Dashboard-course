@@ -414,6 +414,7 @@ const RECIPE_UNITS=Object.freeze({
 });
 
 const DISH_NEEDS_FOR_TWO=Object.freeze({
+  'Blanquette de veau':{'Veau':300,'Carottes':2,'Champignons':150,'Oignons jaunes':1,'Crème fraîche':100,'Farine':15,'Bouillon cubes':5,'Beurre':15},
   'Terrine de saumon':{'Saumon':250,'Œufs':2,'Crème fraîche':100,'Ciboulette':10,'Citrons':1},
 
   'Salade gésiers':{'Salade verte':0.5,'Gésiers':150,'Bacon':100,'Croûtons':40,'Noix':25},
