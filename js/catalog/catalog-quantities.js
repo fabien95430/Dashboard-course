@@ -291,7 +291,8 @@ const DISPLAY_MODE_BY_PRODUCT=Object.freeze({
   "Mayomix":"Bouteille",
   "Riz rond":"Paquet",
   "Feuilles de laurier":"Sachet",
-  "Feuilles de nori":"Paquet"
+  "Feuilles de nori":"Paquet",
+  "Noix de Saint-Jacques":"Barquette"
 });
 
 // Modes techniques conservés séparément pour le modèle de doublons Home Assistant.
