@@ -410,6 +410,9 @@ const WHATS_NEW=Object.freeze({
   980:Object.freeze([
     'Des portions adaptées à chaque préparation',
     'Quantités de courses plus précises pour les recettes'
+  ]),
+  998:Object.freeze([
+    'Le choix du poids démarre à 0 g : ajoutez le poids voulu'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

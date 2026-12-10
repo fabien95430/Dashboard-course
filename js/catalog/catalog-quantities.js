@@ -364,19 +364,6 @@ const MANUAL_UNIT_GRAMS=Object.freeze({
   'Tomate cerise':15,'Choux de Bruxelles':30,'Nectarines':150,'Grenade':300,
   'Fruit de la passion':80,'Pastèque':3000,'Raisin':250
 });
-// Poids de départ du sélecteur du Catalogue pour les produits au poids sans poids unitaire :
-// format moyen vendu en grande surface (viandes, crevettes, moules, fromages, etc.).
-// Sert uniquement à préremplir le sélecteur ; jamais à convertir un ajout manuel dans Ma liste.
-// Sources (fiches produit Carrefour, Auchan, E.Leclerc) détaillées dans AGENTS.md.
-const MANUAL_FORMAT_GRAMS=Object.freeze({
-  'Viande hachée':500,'Poulet':1300,'Bœuf':340,'Veau':260,'Dinde':240,'Porc':200,'Agneau':185,
-  'Crevettes':200,'Moules':1000,
-  // Poissons et viandes vendus à la pièce, choisis au poids (v948) : barquette courante.
-  // Saumon, filets et escalopes de poulet partent de leur poids unitaire (MANUAL_UNIT_GRAMS).
-  'Cabillaud':300,'Truite':250,'Thon frais':250,'Côtes de porc':300,
-  'Brie':200,'Comté':250,'Emmental':250,'Gouda':300,'Roquefort':100,
-  'Cerises':500,'Haricots verts':500,'Petits pois':1000,'Gingembre':150,'Noix':125,'Noisettes':125
-});
 const VARIABLE_PURCHASE_STEPS=Object.freeze({
   'Poids':{amount:100,unit:'g'},
   'Coupe':{amount:100,unit:'g'},
@@ -859,8 +846,7 @@ function manualCountLabel(name){
 function manualOpensOnTap(name){
   return MANUAL_TAP_PRODUCTS.has(name)&&manualEntryUnit(name)==='piece';
 }
-// Départ du sélecteur : poids d'une unité documentée, sinon format de référence en grammes,
-// sinon format moyen sourcé ; 0 (champ vide) si aucune valeur n'est documentée.
+// Départ du sélecteur : poids toujours à 0 g, l'utilisateur ajoute lui-même le poids voulu (v998).
 // Volume : format de référence en ml (crème fraîche : pot de 20 cl). Nombre : pièces du format (boîte de 6 œufs).
 function manualStartGrams(name){
   const unit=manualEntryUnit(name);
@@ -868,12 +854,7 @@ function manualStartGrams(name){
     const pack=purchaseReferenceFor(name);
     return pack&&pack.unit===unit?pack.amount:0;
   }
-  if(unit!=='g')return 0;
-  const unitWeight=Number(MANUAL_UNIT_GRAMS[name]);
-  if(unitWeight>0)return unitWeight;
-  const pack=purchaseReferenceFor(name);
-  if(pack&&pack.unit==='g')return pack.amount;
-  return Number(MANUAL_FORMAT_GRAMS[name])||0;
+  return 0;
 }
 function shoppingAmount(name){
   const aggregate=aggregateContribution(name);
