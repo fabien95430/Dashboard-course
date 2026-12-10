@@ -27,38 +27,35 @@ test('seuls les produits affichés « Poids » et comptés en grammes ouvrent la
 });
 
 // v948 : poissons et viandes affichés « Pièce » mais comptés en grammes, liste fermée.
-test('poissons et viandes à la pièce : appui long en grammes, départ au poids unitaire ou à la barquette sourcée',()=>{
+test('poissons et viandes à la pièce : appui long en grammes, départ à 0 g',()=>{
   const api=quantities(null);
-  const starts={'Saumon':125,'Filets de poulet':150,'Escalopes de poulet':120,'Cabillaud':300,'Truite':250,'Thon frais':250,'Côtes de porc':300};
-  for(const [name,grams] of Object.entries(starts)){
+  for(const name of ['Saumon','Filets de poulet','Escalopes de poulet','Cabillaud','Truite','Thon frais','Côtes de porc']){
     assert.equal(api.getManualEntryUnit(name),'g',name);
-    assert.equal(api.getManualStartGrams(name),grams,name);
+    assert.equal(api.getManualStartGrams(name),0,name);
     assert.equal(api.getManualOpensOnTap(name),false,name);
   }
   // Les autres produits « Pièce » gardent le compteur.
   for(const name of ['Steaks hachés','Saucisses','Merguez','Camembert'])assert.equal(api.getManualEntryUnit(name),'unit',name);
-  assert.equal(api.getManualStartGrams('Raisin'),250);
+  assert.equal(api.getManualStartGrams('Raisin'),0);
   assert.equal(quantities(row({measured:600})).getShoppingAmount('Cabillaud'),'600 g');
   assert.equal(quantities(row({measured:500})).getShoppingAmount('Raisin'),'500 g');
 });
 
-test('le sélecteur démarre au poids de référence sourcé, jamais à zéro pour un produit au poids',()=>{
+// v998 (demande de Fabien) : le sélecteur de poids démarre toujours à 0 g ; l'utilisateur ajoute le poids voulu.
+// Un nouveau produit au poids n'a donc plus besoin d'un poids de départ sourcé pour être publié.
+test('le sélecteur de poids démarre toujours à 0 g, volume et nombre gardent leur format',()=>{
   const api=quantities(null);
-  // Poids unitaire documenté, format de référence, puis format moyen sourcé (AGENTS.md).
-  assert.equal(api.getManualStartGrams('Aubergines'),400);
-  assert.equal(api.getManualStartGrams('Carottes'),125);
-  assert.equal(api.getManualStartGrams('Parmesan'),100);
-  assert.equal(api.getManualStartGrams('Viande hachée'),500);
-  assert.equal(api.getManualStartGrams('Poulet'),1300);
-  assert.equal(api.getManualStartGrams('Crevettes'),200);
-  assert.equal(api.getManualStartGrams('Comté'),250);
-  // Les produits sans sélecteur n'ont pas de poids de départ.
-  for(const name of ['Bananes','Lait'])assert.equal(api.getManualStartGrams(name),0,name);
   const catalog=read('js/catalog/catalog.js');
   const names=[...new Set([...catalog.matchAll(/"([^"]+)"/g)].map(match=>match[1]))];
   const weighed=names.filter(name=>api.getManualEntryUnit(name)==='g');
   assert.ok(weighed.length>=30,'produits au poids introuvables');
-  for(const name of weighed)assert.ok(api.getManualStartGrams(name)>0,name+' démarre à zéro');
+  for(const name of weighed)assert.equal(api.getManualStartGrams(name),0,name);
+  // Les produits sans sélecteur n'ont pas de départ ; crèmes (20 cl) et œufs (6) inchangés.
+  for(const name of ['Bananes','Lait'])assert.equal(api.getManualStartGrams(name),0,name);
+  assert.equal(api.getManualStartGrams('Crème fraîche'),200);
+  assert.equal(api.getManualStartGrams('Œufs'),6);
+  // Le poids unitaire documenté sert toujours à convertir une unité manuelle restante dans Ma liste.
+  assert.equal(quantities(row({measured:1000,manual:1})).getShoppingAmount('Carottes'),'1,13 kg');
 });
 
 test('un format moyen de départ ne convertit jamais une unité manuelle dans Ma liste',()=>{

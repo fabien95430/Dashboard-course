@@ -1019,7 +1019,7 @@ function productCard(product){
    nombre par 1 (unité 'piece' : œufs, tranches, pains, wraps, galettes ; mot donné par getManualCountLabel).
    Œufs seulement (getManualOpensOnTap) : un tap ouvre le même sélecteur, au nombre d'œufs.
    La valeur se tape aussi au clavier (en g ou en cl) et s'enregistre par setManualGrams, dans l'unité de base (g ou ml).
-   Départ : quantité déjà saisie, sinon unités ajoutées × référence, sinon référence (getManualStartGrams). */
+   Départ : quantité déjà saisie, sinon unités ajoutées × référence, sinon référence (getManualStartGrams : 0 g pour le poids). */
 const PRODUCT_LONG_PRESS_MS=450;
 const PRODUCT_EDITOR_KEYBOARD_MARGIN=8;
 // Fermeture : le rebond de l'ouverture 5B joué à l'envers (sans étincelles) sur fond uni, puis le contenu
