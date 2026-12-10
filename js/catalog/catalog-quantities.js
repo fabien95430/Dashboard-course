@@ -414,6 +414,7 @@ const RECIPE_UNITS=Object.freeze({
 });
 
 const DISH_NEEDS_FOR_TWO=Object.freeze({
+  'Bœuf bourguignon':{'Bœuf':300,'Vin rouge':250,'Carottes':2,'Oignons jaunes':1,'Champignons':150,'Thym frais':2},
   'Blanquette de veau':{'Veau':300,'Carottes':2,'Champignons':150,'Oignons jaunes':1,'Crème fraîche':100,'Farine':15,'Bouillon cubes':5,'Beurre':15},
   'Terrine de saumon':{'Saumon':250,'Œufs':2,'Crème fraîche':100,'Ciboulette':10,'Citrons':1},
 
