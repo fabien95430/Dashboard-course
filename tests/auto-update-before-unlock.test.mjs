@@ -148,7 +148,7 @@ const headerStart=app.indexOf("/* Mise à jour depuis l'en-tête");
 const headerEnd=app.indexOf('function bindUiEvents(',headerStart);
 assert.ok(headerStart>0&&headerEnd>headerStart,'Rafraîchissement de l en-tête introuvable');
 const headerSource=app.slice(headerStart,headerEnd);
-function headerHarness({update='none',hang=false}={}){
+function headerHarness({update='none',hang=false,mode='test'}={}){
   const calls=[],timers=[];
   const statusEl={textContent:'',dataset:{}};
   const classes=new Set();
@@ -159,12 +159,15 @@ function headerHarness({update='none',hang=false}={}){
     document:{getElementById:()=>statusEl},
     latestAppVersionStatus:async()=>{calls.push('check');return hang?new Promise(()=>{}):update},
     refreshItems:async()=>calls.push('items'),
-    saveUpdateCarry:async()=>calls.push('carry'),
-    clearUpdateCarry:async()=>calls.push('clear-carry'),
-    location:{reload:()=>calls.push('reload')}
+    location:{reload:()=>calls.push('reload')},
+    // mode : 'test' (sans coffre), 'admin' (coffre) ou 'family'.
+    state:{family:mode==='family'},
+    vaultRecord:()=>mode==='admin'?{}:null,
+    lockExempt:()=>mode==='test',
+    familyUpdateReady:false
   };
   const refresh=vm.runInNewContext(headerSource+';refreshFromHeader',context);
-  return {refresh:()=>refresh(button,true),calls,statusEl,button,timers};
+  return {refresh:()=>refresh(button,true),calls,statusEl,button,timers,context};
 }
 
 test('la flèche distingue version à jour, nouvelle version prête et mise à jour non terminée',async()=>{
@@ -172,10 +175,23 @@ test('la flèche distingue version à jour, nouvelle version prête et mise à j
   await none.refresh();
   assert.deepEqual(none.calls,['check','items']);
   assert.match(none.statusEl.textContent,/^À jour/);
+  // Mode test (sans coffre) : redémarrage immédiat, comme avant.
   const ready=headerHarness({update:'ready'});
   await ready.refresh();
-  // La clé du coffre est transportée juste avant le redémarrage (admin resté déverrouillé).
-  assert.deepEqual(ready.calls,['check','carry','reload']);
+  assert.deepEqual(ready.calls,['check','reload']);
+  // v1013 — admin : jamais de redémarrage sous les yeux ; la liste se synchronise et la nouvelle
+  // version s'ouvrira au prochain verrouillage (contrôle de version de l'écran de connexion).
+  const admin=headerHarness({update:'ready',mode:'admin'});
+  await admin.refresh();
+  assert.deepEqual(admin.calls,['check','items']);
+  assert.equal(admin.statusEl.textContent,'Nouvelle version · au verrouillage');
+  assert.equal(admin.statusEl.dataset.state,'new');
+  // Famille : appliquée au prochain retour sur l'appli (mécanisme famille existant).
+  const family=headerHarness({update:'ready',mode:'family'});
+  await family.refresh();
+  assert.deepEqual(family.calls,['check','items']);
+  assert.equal(family.context.familyUpdateReady,true);
+  assert.equal(family.statusEl.textContent,'Nouvelle version · au prochain retour');
   const pending=headerHarness({update:'pending'});
   await pending.refresh();
   assert.deepEqual(pending.calls,['check','items']);

@@ -846,11 +846,6 @@ html #products .product.is-deferred{display:none!important}
   backdrop-filter:none;
 }
 .overlay.is-visible{display:grid}
-/* Redémarrage après une mise à jour lancée depuis Réglages : marqueur posé par le script de tête
-   d'index.html, levé par app.js une fois Réglages prêt (ou au bout de 4 s). Rien n'est peint entre-temps :
-   l'iPhone garde l'image de la page précédente ; à défaut, seul le fond de Réglages apparaît. */
-html[data-update-resume]{background:#f7f3ec url("../marble-ivory-sage-v852.jpg") center center / cover no-repeat}
-html[data-update-resume] body{visibility:hidden}
 .dialog{
   border:1px solid rgba(36,57,43,.055);
   background:rgba(255,255,255,.94);

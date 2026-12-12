@@ -394,8 +394,7 @@ let state={
   productQuery:'',
   listQuery:'',
   listCategoryFilter:'Toutes',
-  // Redémarrage après une mise à jour lancée depuis Réglages : on y reste.
-  view:document.documentElement.dataset.updateResume==='settings'?'settings':INITIAL_PREFERENCES.startView,
+  view:INITIAL_PREFERENCES.startView,
   reconnectTimer:null,
   reconnectPromise:null,
   intentionalClose:false,
@@ -2170,7 +2169,6 @@ function setSecurityPasswordVisible(visible){
   }
 }
 function showSecurity(mode,message=''){
-  endUpdateResume();
   const overlay=UI.securityOverlay;
   state.securityMode=mode;
   overlay.classList.add('is-visible');
@@ -2228,7 +2226,6 @@ function lockApp(message='Application verrouillée.'){
   clearLockTimers();
   closeSocket();
   wipeMemoryCredentials();
-  void clearUpdateCarry();
   state.locked=true;
   state.items=[];
   renderProducts();renderList();
@@ -2240,7 +2237,7 @@ function clearLocalConnectionData(){
   deleteKey(STORAGE.vault);deleteKey(LEGACY_UNLOCK_KEY);deleteKey(STORAGE.auth);deleteKey(STORAGE.haUrl);deleteKey(STORAGE.entity);deleteKey(STORAGE.entityPreference);
   // Les favoris des autres appareils appartiennent à ce Home Assistant : ne pas les garder après l'oubli.
   deleteKey(FAVORITES_REMOTE_KEY);favoritesRemoteCache=null;
-  clearOAuthState();clearUpdateCarry();clearUnlockGuard();
+  clearOAuthState();clearUnlockGuard();
   state.haUrl='';state.entity='';state.entities=[];state.items=[];state.locked=true;state.adminVault=false;
 }
 async function exchangeCodeRaw(code,returnedState){
@@ -2644,12 +2641,11 @@ function enterLocalMode(){
 }
 /* Admin dont le coffre est vide : liste locale comme le mode test, mais coffre déverrouillé
    (accès Supabase admin, rescellement) et verrouillage automatique actifs. */
-function enterAdminVaultMode(password,familyAdmin,carried=null){
+function enterAdminVaultMode(password,familyAdmin){
   enterLocalMode();
   state.adminVault=true;
   state.familyAdmin=familyAdmin?.email&&familyAdmin?.password?{email:String(familyAdmin.email),password:String(familyAdmin.password)}:null;
-  if(carried)rememberVaultSealWithKey(carried.key,carried.salt,carried.iterations);
-  else rememberVaultSeal(password);
+  rememberVaultSeal(password);
   armIdleLock();
 }
 /* Connexion Home Assistant depuis l'admin déverrouillé : la clé du coffre (dérivée du mot de passe,
@@ -2687,68 +2683,6 @@ async function takeOAuthCarry(nonce){
 function clearOAuthCarry(){
   if(!window.indexedDB)return Promise.resolve();
   return oauthCarryStore('readwrite',store=>store.delete('vault')).catch(()=>{});
-}
-/* Mise à jour lancée par l'admin déverrouillé (flèche de l'en-tête) : même transport que pour OAuth,
-   pour redémarrer sur la nouvelle version sans redemander le mot de passe. La clé (NON exportable)
-   n'est utilisable qu'une fois, dans cet onglet (jeton en sessionStorage : une réouverture de l'appli
-   ne la trouve pas), dans les 30 s, et elle est effacée dès sa lecture, au verrouillage et à la déconnexion. */
-const UPDATE_CARRY_MAX_MS=30*1000,UPDATE_CARRY_NONCE_KEY='courses-update-carry-nonce',UPDATE_CARRY_VIEW_KEY='courses-update-carry-view';
-async function saveUpdateCarry(){
-  if(state.locked||state.family||!vaultCarryKey||!vaultRecord()||!window.indexedDB)return;
-  const nonce=crypto.randomUUID?crypto.randomUUID():secureRandomToken();
-  const key=await vaultCarryKey();
-  await oauthCarryStore('readwrite',store=>store.put({key,nonce,createdAt:Date.now()},'update'));
-  try{sessionStorage.setItem(UPDATE_CARRY_NONCE_KEY,nonce);sessionStorage.setItem(UPDATE_CARRY_VIEW_KEY,state.view)}catch(_){void clearUpdateCarry()}
-}
-async function takeUpdateCarry(){
-  let nonce='';
-  try{nonce=sessionStorage.getItem(UPDATE_CARRY_NONCE_KEY)||'';sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
-  if(!window.indexedDB)return null;
-  try{
-    const carry=await oauthCarryStore('readonly',store=>store.get('update'));
-    await clearUpdateCarry();
-    if(!nonce||!carry?.key||carry.nonce!==nonce||Date.now()-Number(carry.createdAt||0)>UPDATE_CARRY_MAX_MS)return null;
-    return carry.key;
-  }catch(_){return null}
-}
-function clearUpdateCarry(){
-  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
-  if(!window.indexedDB)return Promise.resolve();
-  return oauthCarryStore('readwrite',store=>store.delete('update')).catch(()=>{});
-}
-/* Redémarrage après la mise à jour : le coffre s'ouvre avec la clé transportée, comme un déverrouillage.
-   Clé absente, expirée ou coffre modifié : écran de mot de passe habituel. */
-// Fin de la reprise : l'écran de connexion et la page ouverte reprennent leurs règles habituelles.
-function endUpdateResume(){
-  delete document.documentElement.dataset.updateResume;
-  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
-}
-async function resumeAfterUpdate(){
-  const key=await takeUpdateCarry();
-  const record=vaultRecord();
-  if(!key||!record)return false;
-  let payload;
-  try{payload=await openVaultWithKey(record,key)}catch(_){return false}
-  const {salt,iterations}=vaultParts(record);
-  state.vaultCode=!!payload.vault_code;
-  verifyAdminPasswordLater(payload.family_admin);
-  if(!payload.refresh_token){enterAdminVaultMode('',payload.family_admin,{key,salt,iterations});endUpdateResume();return true}
-  state.demo=false;state.adminVault=false;
-  state.haUrl=normalizeHaUrl(payload.ha_url);
-  state.refreshToken=String(payload.refresh_token||'');
-  state.familyAdmin=payload.family_admin||null;
-  rememberVaultSealWithKey(key,salt,iterations);
-  state.locked=false;
-  await restoreOfflineState();
-  // Icônes attendues seulement si Ma liste est la page affichée au retour.
-  if(state.view==='list')await listIconsReady();
-  hideSecurity();
-  // Réglages rendu dans son état déverrouillé avant le premier affichage.
-  renderView();
-  endUpdateResume();
-  if(state.view==='settings')setHeaderRefreshStatus('Nouvelle version installée','ok');
-  await connectFromRefresh();
-  return true;
 }
 /* Retour OAuth : l'autorisation est rangée dans le coffre existant avec la clé transportée.
    Échec (clé absente, expirée ou coffre modifié) : on revient à la saisie du mot de passe. */
@@ -4415,8 +4349,6 @@ async function init(){
     return;
   }
   if(vaultRecord()){
-    // Redémarrage sur la nouvelle version demandé depuis l'appli déverrouillée : pas de mot de passe.
-    if(await resumeAfterUpdate())return;
     state.loading=false;renderList();
     showSecurity('unlock');
     status('is-waiting',STATUS_TEXT.lockedTitle,STATUS_TEXT.passwordRequired);
@@ -4699,16 +4631,22 @@ async function refreshFromHeader(button,checkUpdate=false){
   button?.classList.remove('is-done');
   button?.classList.add('is-refreshing');
   if(button)button.disabled=true;
-  let succeeded=false,updatePending=false;
+  let succeeded=false,updatePending=false,deferredUpdateText='';
   try{
     if(checkUpdate){
       setHeaderRefreshStatus('Vérification de la mise à jour…','busy');
       const update=await headerUpdateStatus();
       if(update==='ready'){
-        setHeaderRefreshStatus('Nouvelle version · redémarrage…','new');
-        try{await saveUpdateCarry()}catch(_){void clearUpdateCarry()}
-        location.reload();
-        return;
+        // Jamais de redémarrage sous les yeux : la nouvelle version (déjà installée par le worker)
+        // s'ouvre au prochain verrouillage pour l'admin (contrôle de version de l'écran de connexion),
+        // au prochain retour sur l'appli pour une famille. Mode test : redémarrage immédiat, comme avant.
+        if(state.family){familyUpdateReady=true;deferredUpdateText='Nouvelle version · au prochain retour'}
+        else if(vaultRecord()&&!lockExempt())deferredUpdateText='Nouvelle version · au verrouillage';
+        else{
+          setHeaderRefreshStatus('Nouvelle version · redémarrage…','new');
+          location.reload();
+          return;
+        }
       }
       updatePending=update==='pending';
     }
@@ -4716,6 +4654,7 @@ async function refreshFromHeader(button,checkUpdate=false){
     await refreshItems();
     succeeded=true;
     if(updatePending)setHeaderRefreshStatus('Mise à jour non terminée · réessayez','error');
+    else if(deferredUpdateText)setHeaderRefreshStatus(deferredUpdateText,'new');
     else setHeaderRefreshStatus('À jour · vérifié à '+headerRefreshTime(),'ok');
   }catch(error){
     setHeaderRefreshStatus('Mise à jour impossible · réessayez','error');

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
-import vm from 'node:vm';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
@@ -79,7 +78,6 @@ test('déverrouillage : la liste enregistrée est prête avant de quitter l’é
   const app=read('js/core/app.js');
   // v1009 : les premières icônes de Ma liste sont aussi décodées avant de retirer la tuile.
   assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
-  assert.match(app,/await restoreOfflineState\(\);\s*\/\/[^\n]*\n\s*if\(state\.view==='list'\)await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,300}?return true;/,'même chose au redémarrage après une mise à jour, quand Ma liste est affichée');
 });
 
 test('ouverture : icônes de Ma liste décodées avant d’afficher la liste, attente bornée',async()=>{
@@ -138,7 +136,7 @@ test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fo
 test('coffre admin vide : déverrouillage local, accès admin conservé, verrouillage actif',()=>{
   const app=read('js/core/app.js');
   assert.match(app,/if\(!payload\.refresh_token\)\{enterAdminVaultMode\(password,payload\.family_admin\);return\}/);
-  assert.match(app,/function enterAdminVaultMode\(password,familyAdmin,carried=null\)\{\s*enterLocalMode\(\);\s*state\.adminVault=true;[\s\S]*?if\(carried\)rememberVaultSealWithKey\(carried\.key,carried\.salt,carried\.iterations\);\s*else rememberVaultSeal\(password\);\s*armIdleLock\(\);/);
+  assert.match(app,/function enterAdminVaultMode\(password,familyAdmin\)\{\s*enterLocalMode\(\);\s*state\.adminVault=true;[\s\S]*?rememberVaultSeal\(password\);\s*armIdleLock\(\);/);
   assert.match(app,/function lockExempt\(\)\{return state\.demo&&!state\.adminVault\}/);
   assert.match(app,/function lockApp\(message='Application verrouillée\.'\)\{\s*if\(lockExempt\(\)\|\|!vaultRecord\(\)\)return;/);
   assert.match(app,/if\(!state\.demo\|\|state\.adminVault\)state\.familyAdmin=null;/);
@@ -172,66 +170,6 @@ test('retour Home Assistant sans deuxième mot de passe : clé du coffre non exp
   assert.ok(carry.indexOf('openVaultWithKey(record,key)')<carry.indexOf('exchangeCodeRaw('));
   assert.match(carry,/catch\(_\)\{return false\}/);
   assert.match(app,/const carried=vaultRecord\(\)\?await takeOAuthCarry\(returnedState\):null;/);
-});
-
-test('mise à jour depuis la flèche : redémarrage déverrouillé, clé à usage unique, jamais à la réouverture',()=>{
-  const app=read('js/core/app.js');
-  // Bouton de l'en-tête : la clé n'est transportée que juste avant le rechargement de la mise à jour.
-  const header=app.match(/async function refreshFromHeader\(button,checkUpdate=false\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.ok(header.indexOf('await saveUpdateCarry()')>-1&&header.indexOf('await saveUpdateCarry()')<header.indexOf('location.reload()'));
-  const save=app.match(/async function saveUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.match(save,/if\(state\.locked\|\|state\.family\|\|!vaultCarryKey\|\|!vaultRecord\(\)\|\|!window\.indexedDB\)return;/,'seulement admin déverrouillé');
-  assert.match(save,/store\.put\(\{key,nonce,createdAt:Date\.now\(\)\},'update'\)/);
-  assert.match(save,/sessionStorage\.setItem\(UPDATE_CARRY_NONCE_KEY,nonce\)/,'jeton lié à l’onglet : une réouverture de l’appli ne le trouve pas');
-  assert.doesNotMatch(save,/password|secret/,'le mot de passe ne quitte pas la mémoire');
-  assert.match(app,/const UPDATE_CARRY_MAX_MS=30\*1000/);
-  const take=app.match(/async function takeUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.ok(take.indexOf('sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY)')<take.indexOf('return carry.key'));
-  assert.ok(take.indexOf('await clearUpdateCarry()')<take.indexOf('return carry.key'),'clé effacée dès sa lecture');
-  assert.match(take,/!nonce\|\|!carry\?\.key\|\|carry\.nonce!==nonce\|\|Date\.now\(\)-Number\(carry\.createdAt\|\|0\)>UPDATE_CARRY_MAX_MS/);
-  // Effacée au verrouillage et à la déconnexion.
-  assert.match(app,/wipeMemoryCredentials\(\);\s*void clearUpdateCarry\(\);\s*state\.locked=true;/);
-  assert.match(app,/clearOAuthState\(\);clearUpdateCarry\(\);clearUnlockGuard\(\);/);
-  // Démarrage : clé valide → coffre ouvert ; sinon écran de mot de passe habituel.
-  assert.match(app,/if\(vaultRecord\(\)\)\{[\s\S]{0,200}?if\(await resumeAfterUpdate\(\)\)return;[\s\S]{0,80}?showSecurity\('unlock'\);/);
-  const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.match(resume,/try\{payload=await openVaultWithKey\(record,key\)\}catch\(_\)\{return false\}/);
-  assert.ok(resume.includes('verifyAdminPasswordLater(payload.family_admin);'),'accès Supabase admin revérifié comme à un déverrouillage');
-  assert.ok(resume.indexOf('rememberVaultSealWithKey(key,salt,iterations);')<resume.indexOf('state.locked=false;'));
-  // Les autres rechargements (suppression au catalogue…) ne transportent rien.
-  assert.equal((app.match(/await saveUpdateCarry\(\)/g)||[]).length,1);
-  assert.doesNotMatch(read('js/admin/catalog-product-admin.js'),/UpdateCarry/);
-});
-
-test('mise à jour depuis Réglages : on reste sur Réglages, sans passer par l’écran d’accueil',async()=>{
-  const app=read('js/core/app.js'),html=read('index.html'),css=read('css/styles.css');
-  // La page ouverte voyage avec le jeton, dans l'onglet seulement, et disparaît avec lui.
-  assert.match(app,/sessionStorage\.setItem\(UPDATE_CARRY_NONCE_KEY,nonce\);sessionStorage\.setItem\(UPDATE_CARRY_VIEW_KEY,state\.view\)/);
-  const take=app.match(/async function takeUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.ok(take.includes('sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)'));
-  const clear=app.match(/function clearUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.ok(clear.includes('sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)'));
-  // Script de tête : marque la reprise avant le premier affichage, seulement avec le jeton et Réglages.
-  const head=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const run=entries=>{
-    const dataset={};
-    vm.runInNewContext(head,{sessionStorage:{getItem:key=>entries[key]??null},document:{documentElement:{dataset}},navigator:{},window:{},location:{}});
-    return dataset.updateResume;
-  };
-  assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'settings'}),'settings');
-  assert.equal(run({'courses-update-carry-view':'settings'}),undefined,'sans jeton : écran habituel');
-  assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'list'}),undefined);
-  // Une seule règle : rien n'est peint avant que Réglages soit prêt ; garde-fou de 4 s si app.js ne lève pas la reprise.
-  assert.match(css,/html\[data-update-resume\] body\{visibility:hidden\}/);
-  assert.equal((css.match(/data-update-resume/g)||[]).length,2,'aucune autre surcharge liée à la reprise');
-  assert.match(head,/setTimeout\(\(\)=>\{delete document\.documentElement\.dataset\.updateResume\},4000\)/);
-  // app.js démarre sur Réglages, et toute réapparition de l'écran de connexion lève la reprise.
-  assert.match(app,/view:document\.documentElement\.dataset\.updateResume==='settings'\?'settings':INITIAL_PREFERENCES\.startView,/);
-  assert.match(app,/function showSecurity\(mode,message=''\)\{\s*endUpdateResume\(\);/);
-  const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.ok(resume.lastIndexOf('renderView();')<resume.lastIndexOf('endUpdateResume();'),'Réglages rendu avant d\u2019être montré');
-  assert.ok(resume.indexOf('hideSecurity();')<resume.lastIndexOf('endUpdateResume();'),'l\u2019accueil reste masqué jusqu\u2019à la fin');
-  assert.match(resume,/enterAdminVaultMode\('',payload\.family_admin,\{key,salt,iterations\}\);endUpdateResume\(\);return true/);
 });
 
 test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton de déconnexion sur l’écran de déverrouillage',()=>{
