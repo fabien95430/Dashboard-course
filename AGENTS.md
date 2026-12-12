@@ -123,7 +123,7 @@ Organisation depuis v929 :
 - `css/` : toutes les feuilles de style ; leurs URLs sont relatives à la feuille, pas à `index.html`.
 - `scripts/`, `tests/`, `docs/`, `supabase/` et `vendor/` gardent leurs rôles existants. `requests/` conserve la file des demandes et leur historique.
 
-Conserver à la racine `index.html`, `sw.js` et `manifest.webmanifest` (URL de lancement, portée du Service Worker et installations PWA). Les icônes et les deux fonds historiques y restent pour préserver les adresses des installations et du cache visuel. Ne pas créer de dossier vide `www/icons/` ; les images de produits, plats, Bureau et lancement iOS restent à leurs emplacements historiques.
+Conserver à la racine `index.html`, `sw.js` et `manifest.webmanifest` (URL de lancement, portée du Service Worker et installations PWA). Les icônes utilisées (`apple-touch-icon.png`, `icon.svg` et les trois `icon-courses-v857-*.png`) et les deux fonds historiques y restent pour préserver les adresses des installations et du cache visuel. Ne pas créer de dossier vide `www/icons/` ; les images de produits, plats, Bureau et lancement iOS restent à leurs emplacements historiques.
 
 Les chemins JS injectés dans le DOM restent relatifs au document. Pour un module déplacé, mettre à jour ses références dans HTML, JS, `SHELL`, scripts Python, workflows et tests. Le versionnement du Bureau parcourt maintenant `js/` et `css/`. Le résolveur des anciennes adresses dans `sw.js` est nécessaire aux pages v928 encore ouvertes : ne pas le supprimer sans tester cette migration. Voir `docs/REORGANISATION.md` pour les limites de publication constatées.
 

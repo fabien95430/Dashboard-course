@@ -52,7 +52,7 @@ Dashboard-course/
 └── .github/workflows/
 ```
 
-Les listes exhaustives avant/après sont dans [REORGANISATION_ARBRES.txt](REORGANISATION_ARBRES.txt). Les empreintes SHA-256 et la correspondance de chaque fichier sont dans [REORGANISATION_INVENTAIRE.json](REORGANISATION_INVENTAIRE.json).
+Les annexes d’arborescences et d’empreintes ont été retirées lors du nettoyage du dépôt après validation ; elles restent consultables dans l’historique Git. Ce rapport et son arborescence décrivent l’état historique v929, pas l’inventaire courant.
 
 Les points d'entrée et le Service Worker restent à la racine pour conserver la portée et l'URL de démarrage. Les sept icônes et les deux fonds y restent pour les installations PWA, les notifications et le cache visuel historique. `www/icons/` n'est pas créé vide. `requests/` est nécessaire aux automatisations. Les photos PNG sources de plats restent dans `www/Plats/`.
 
@@ -116,7 +116,6 @@ Les 1 066 fichiers d'origine sont tous présents après déplacement. 921 sont i
 | `docs/IMAGE_CREDITS.md` | Références de chemins actualisées |
 | `docs/PROPOSITIONS_PRODUITS_2026-11-05.md` | Références de chemins actualisées |
 | `docs/VERSION_FAMILLE.md` | Références de chemins actualisées |
-| `docs/bureau/assets/README.md` | Références de chemins actualisées |
 | `index.html` | Chemins script/link et trois marqueurs de version v929 |
 | `js/admin/catalog-product-admin.js` | Références et commentaires de chemins |
 | `js/catalog/catalog-quantities.js` | Références et commentaires de chemins |
@@ -245,7 +244,7 @@ Les 1 066 fichiers d'origine sont tous présents après déplacement. 921 sont i
 | `tests/viandes-poissons-visuals.test.mjs` | Chemins des fichiers et des assertions uniquement |
 | `tests/yaourts-parfums.test.mjs` | Chemins des fichiers et des assertions uniquement |
 
-Les trois nouveaux fichiers de documentation sont `docs/REORGANISATION.md`, `docs/REORGANISATION_ARBRES.txt` et `docs/REORGANISATION_INVENTAIRE.json` : rapport, arborescences et inventaire vérifiable. Les captures et scripts de contrôle ponctuels restent dans le dossier local `refactor-evidence-v929`, hors dépôt applicatif.
+La réorganisation avait ajouté ce rapport et deux annexes (arborescences et inventaire vérifiable). Seul ce rapport est conservé dans le dépôt courant ; les annexes restent dans l’historique Git. Les captures et scripts de contrôle ponctuels restent dans le dossier local `refactor-evidence-v929`, hors dépôt applicatif.
 
 ## Validation automatique
 
