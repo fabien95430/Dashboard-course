@@ -2387,6 +2387,7 @@ async function completeSecurityAction(){
       // La copie chiffrée de la liste est déchiffrée avant de quitter l'écran de connexion :
       // la liste s'affiche remplie, sans passer par « La liste est vide ».
       await restoreOfflineState();
+      await listIconsReady();
       hideSecurity();
       await connectFromRefresh();
       return;
@@ -2732,6 +2733,7 @@ async function resumeAfterUpdate(){
   rememberVaultSealWithKey(key,salt,iterations);
   state.locked=false;
   await restoreOfflineState();
+  await listIconsReady();
   hideSecurity();
   await connectFromRefresh();
   return true;
@@ -4092,6 +4094,19 @@ async function persistOfflineState(){
     console.warn('courses-app: offline cache write',error);
     return false;
   }
+}
+/* Icônes de Ma liste décodées derrière la tuile de connexion avant de la retirer : la liste apparaît
+   complète, sans icônes qui arrivent après. Attente bornée : un visuel lent n'empêche jamais l'ouverture. */
+const LIST_ICONS_WAIT_MS=700,LIST_ICONS_FIRST_ROWS=14;
+function listIconsReady(){
+  const images=[...document.querySelectorAll('#listItems .premium-sprite>img')].filter(image=>!image.hidden).slice(0,LIST_ICONS_FIRST_ROWS);
+  if(!images.length)return Promise.resolve();
+  let timer=null;
+  const decoded=Promise.all(images.map(image=>{
+    try{return (typeof image.decode==='function'?image.decode():Promise.resolve()).catch(()=>{})}
+    catch(_){return Promise.resolve()}
+  }));
+  return Promise.race([decoded,new Promise(resolve=>{timer=setTimeout(resolve,LIST_ICONS_WAIT_MS)})]).finally(()=>clearTimeout(timer));
 }
 async function restoreOfflineState(){
   if(state.demo||state.locked||!state.refreshToken)return false;

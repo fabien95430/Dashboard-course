@@ -76,7 +76,38 @@ test('clavier iOS : le formulaire garde sa composition et tous ses éléments vi
 
 test('déverrouillage : la liste enregistrée est prête avant de quitter l’écran de connexion',()=>{
   const app=read('js/core/app.js');
-  assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
+  // v1009 : les premières icônes de Ma liste sont aussi décodées avant de retirer la tuile.
+  assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
+  assert.match(app,/await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,60}return true;/,'même chose au redémarrage après une mise à jour');
+});
+
+test('ouverture : icônes de Ma liste décodées avant d’afficher la liste, attente bornée',async()=>{
+  const app=read('js/core/app.js');
+  const source=app.match(/const LIST_ICONS_WAIT_MS=[\s\S]*?\nfunction listIconsReady\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(source,'listIconsReady absente');
+  assert.match(source,/#listItems \.premium-sprite>img/);
+  const run=(images,{now=false}={})=>{
+    const timers=[];
+    const fn=new Function('document','setTimeout','clearTimeout',source+';return listIconsReady;')(
+      {querySelectorAll:()=>images},
+      (cb,ms)=>{timers.push({cb,ms});if(now)cb();return timers.length},
+      ()=>{}
+    );
+    return {promise:fn(),timers};
+  };
+  // Aucune icône : rien à attendre.
+  await run([]).promise;
+  // Icônes décodées : la promesse se résout sans attendre le délai.
+  let decoded=0;
+  const ok={hidden:false,decode:async()=>{decoded++}};
+  await run([ok,ok]).promise;
+  assert.equal(decoded,2);
+  // Icône masquée (repli) ignorée ; décodage en échec : jamais bloquant.
+  await run([{hidden:true,decode:()=>{throw new Error('non')}},{hidden:false,decode:()=>Promise.reject(new Error('x'))}]).promise;
+  // Visuel qui ne se décode jamais : le délai borné libère l'ouverture.
+  const stuck=run([{hidden:false,decode:()=>new Promise(()=>{})}],{now:true});
+  await stuck.promise;
+  assert.ok(stuck.timers[0].ms>0&&stuck.timers[0].ms<=1000,'attente bornée à moins d’une seconde');
 });
 
 test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fois, sans saisie double',()=>{
