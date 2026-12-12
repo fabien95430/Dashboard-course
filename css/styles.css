@@ -240,8 +240,6 @@ svg{display:block}
   overflow:hidden;
 }
 .view.is-active{display:grid}
-html[data-update-resume="settings"] .app>#listView{display:none}
-html[data-update-resume="settings"] .app>#settingsView{display:grid}
 .app>.view{grid-row:1;grid-column:1}
 /* v574 — Catalogue gardé en mémoire hors écran : son style et sa mise en page
    ne sont plus recalculés à chaque retour. Repli display:none sans support. */
@@ -848,9 +846,11 @@ html #products .product.is-deferred{display:none!important}
   backdrop-filter:none;
 }
 .overlay.is-visible{display:grid}
-/* Redémarrage après une mise à jour lancée depuis Réglages (attribut posé par le script de tête
-   d'index.html, retiré par app.js) : Réglages reste affiché, sans passer par l'écran d'accueil. */
-html[data-update-resume] .security-overlay{display:none}
+/* Redémarrage après une mise à jour lancée depuis Réglages : marqueur posé par le script de tête
+   d'index.html, levé par app.js une fois Réglages prêt (ou au bout de 4 s). Rien n'est peint entre-temps :
+   l'iPhone garde l'image de la page précédente ; à défaut, seul le fond de Réglages apparaît. */
+html[data-update-resume]{background:#f7f3ec url("../marble-ivory-sage-v852.jpg") center center / cover no-repeat}
+html[data-update-resume] body{visibility:hidden}
 .dialog{
   border:1px solid rgba(36,57,43,.055);
   background:rgba(255,255,255,.94);

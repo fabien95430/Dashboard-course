@@ -2719,7 +2719,10 @@ function clearUpdateCarry(){
 /* Redémarrage après la mise à jour : le coffre s'ouvre avec la clé transportée, comme un déverrouillage.
    Clé absente, expirée ou coffre modifié : écran de mot de passe habituel. */
 // Fin de la reprise : l'écran de connexion et la page ouverte reprennent leurs règles habituelles.
-function endUpdateResume(){delete document.documentElement.dataset.updateResume}
+function endUpdateResume(){
+  delete document.documentElement.dataset.updateResume;
+  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
+}
 async function resumeAfterUpdate(){
   const key=await takeUpdateCarry();
   const record=vaultRecord();
@@ -2737,8 +2740,11 @@ async function resumeAfterUpdate(){
   rememberVaultSealWithKey(key,salt,iterations);
   state.locked=false;
   await restoreOfflineState();
-  await listIconsReady();
+  // Icônes attendues seulement si Ma liste est la page affichée au retour.
+  if(state.view==='list')await listIconsReady();
   hideSecurity();
+  // Réglages rendu dans son état déverrouillé avant le premier affichage.
+  renderView();
   endUpdateResume();
   if(state.view==='settings')setHeaderRefreshStatus('Nouvelle version installée','ok');
   await connectFromRefresh();

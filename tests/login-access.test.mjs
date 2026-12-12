@@ -79,7 +79,7 @@ test('déverrouillage : la liste enregistrée est prête avant de quitter l’é
   const app=read('js/core/app.js');
   // v1009 : les premières icônes de Ma liste sont aussi décodées avant de retirer la tuile.
   assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
-  assert.match(app,/await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,200}?return true;/,'même chose au redémarrage après une mise à jour');
+  assert.match(app,/await restoreOfflineState\(\);\s*\/\/[^\n]*\n\s*if\(state\.view==='list'\)await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,300}?return true;/,'même chose au redémarrage après une mise à jour, quand Ma liste est affichée');
 });
 
 test('ouverture : icônes de Ma liste décodées avant d’afficher la liste, attente bornée',async()=>{
@@ -221,12 +221,15 @@ test('mise à jour depuis Réglages : on reste sur Réglages, sans passer par l�
   assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'settings'}),'settings');
   assert.equal(run({'courses-update-carry-view':'settings'}),undefined,'sans jeton : écran habituel');
   assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'list'}),undefined);
-  assert.match(css,/html\[data-update-resume\] \.security-overlay\{display:none\}/);
-  assert.match(css,/html\[data-update-resume="settings"\] \.app>#settingsView\{display:grid\}/);
+  // Une seule règle : rien n'est peint avant que Réglages soit prêt ; garde-fou de 4 s si app.js ne lève pas la reprise.
+  assert.match(css,/html\[data-update-resume\] body\{visibility:hidden\}/);
+  assert.equal((css.match(/data-update-resume/g)||[]).length,2,'aucune autre surcharge liée à la reprise');
+  assert.match(head,/setTimeout\(\(\)=>\{delete document\.documentElement\.dataset\.updateResume\},4000\)/);
   // app.js démarre sur Réglages, et toute réapparition de l'écran de connexion lève la reprise.
   assert.match(app,/view:document\.documentElement\.dataset\.updateResume==='settings'\?'settings':INITIAL_PREFERENCES\.startView,/);
   assert.match(app,/function showSecurity\(mode,message=''\)\{\s*endUpdateResume\(\);/);
   const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(resume.lastIndexOf('renderView();')<resume.lastIndexOf('endUpdateResume();'),'Réglages rendu avant d\u2019être montré');
   assert.ok(resume.indexOf('hideSecurity();')<resume.lastIndexOf('endUpdateResume();'),'l\u2019accueil reste masqué jusqu\u2019à la fin');
   assert.match(resume,/enterAdminVaultMode\('',payload\.family_admin,\{key,salt,iterations\}\);endUpdateResume\(\);return true/);
 });
