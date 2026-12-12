@@ -394,7 +394,8 @@ let state={
   productQuery:'',
   listQuery:'',
   listCategoryFilter:'Toutes',
-  view:INITIAL_PREFERENCES.startView,
+  // Redémarrage après une mise à jour lancée depuis Réglages : on y reste.
+  view:document.documentElement.dataset.updateResume==='settings'?'settings':INITIAL_PREFERENCES.startView,
   reconnectTimer:null,
   reconnectPromise:null,
   intentionalClose:false,
@@ -2169,6 +2170,7 @@ function setSecurityPasswordVisible(visible){
   }
 }
 function showSecurity(mode,message=''){
+  endUpdateResume();
   const overlay=UI.securityOverlay;
   state.securityMode=mode;
   overlay.classList.add('is-visible');
@@ -2690,17 +2692,17 @@ function clearOAuthCarry(){
    pour redémarrer sur la nouvelle version sans redemander le mot de passe. La clé (NON exportable)
    n'est utilisable qu'une fois, dans cet onglet (jeton en sessionStorage : une réouverture de l'appli
    ne la trouve pas), dans les 30 s, et elle est effacée dès sa lecture, au verrouillage et à la déconnexion. */
-const UPDATE_CARRY_MAX_MS=30*1000,UPDATE_CARRY_NONCE_KEY='courses-update-carry-nonce';
+const UPDATE_CARRY_MAX_MS=30*1000,UPDATE_CARRY_NONCE_KEY='courses-update-carry-nonce',UPDATE_CARRY_VIEW_KEY='courses-update-carry-view';
 async function saveUpdateCarry(){
   if(state.locked||state.family||!vaultCarryKey||!vaultRecord()||!window.indexedDB)return;
   const nonce=crypto.randomUUID?crypto.randomUUID():secureRandomToken();
   const key=await vaultCarryKey();
   await oauthCarryStore('readwrite',store=>store.put({key,nonce,createdAt:Date.now()},'update'));
-  try{sessionStorage.setItem(UPDATE_CARRY_NONCE_KEY,nonce)}catch(_){void clearUpdateCarry()}
+  try{sessionStorage.setItem(UPDATE_CARRY_NONCE_KEY,nonce);sessionStorage.setItem(UPDATE_CARRY_VIEW_KEY,state.view)}catch(_){void clearUpdateCarry()}
 }
 async function takeUpdateCarry(){
   let nonce='';
-  try{nonce=sessionStorage.getItem(UPDATE_CARRY_NONCE_KEY)||'';sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY)}catch(_){}
+  try{nonce=sessionStorage.getItem(UPDATE_CARRY_NONCE_KEY)||'';sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
   if(!window.indexedDB)return null;
   try{
     const carry=await oauthCarryStore('readonly',store=>store.get('update'));
@@ -2710,12 +2712,14 @@ async function takeUpdateCarry(){
   }catch(_){return null}
 }
 function clearUpdateCarry(){
-  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY)}catch(_){}
+  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
   if(!window.indexedDB)return Promise.resolve();
   return oauthCarryStore('readwrite',store=>store.delete('update')).catch(()=>{});
 }
 /* Redémarrage après la mise à jour : le coffre s'ouvre avec la clé transportée, comme un déverrouillage.
    Clé absente, expirée ou coffre modifié : écran de mot de passe habituel. */
+// Fin de la reprise : l'écran de connexion et la page ouverte reprennent leurs règles habituelles.
+function endUpdateResume(){delete document.documentElement.dataset.updateResume}
 async function resumeAfterUpdate(){
   const key=await takeUpdateCarry();
   const record=vaultRecord();
@@ -2725,7 +2729,7 @@ async function resumeAfterUpdate(){
   const {salt,iterations}=vaultParts(record);
   state.vaultCode=!!payload.vault_code;
   verifyAdminPasswordLater(payload.family_admin);
-  if(!payload.refresh_token){enterAdminVaultMode('',payload.family_admin,{key,salt,iterations});return true}
+  if(!payload.refresh_token){enterAdminVaultMode('',payload.family_admin,{key,salt,iterations});endUpdateResume();return true}
   state.demo=false;state.adminVault=false;
   state.haUrl=normalizeHaUrl(payload.ha_url);
   state.refreshToken=String(payload.refresh_token||'');
@@ -2735,6 +2739,8 @@ async function resumeAfterUpdate(){
   await restoreOfflineState();
   await listIconsReady();
   hideSecurity();
+  endUpdateResume();
+  if(state.view==='settings')setHeaderRefreshStatus('Nouvelle version installée','ok');
   await connectFromRefresh();
   return true;
 }

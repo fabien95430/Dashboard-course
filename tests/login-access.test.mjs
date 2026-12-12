@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
+import vm from 'node:vm';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
@@ -78,7 +79,7 @@ test('déverrouillage : la liste enregistrée est prête avant de quitter l’é
   const app=read('js/core/app.js');
   // v1009 : les premières icônes de Ma liste sont aussi décodées avant de retirer la tuile.
   assert.match(app,/state\.locked=false;\s*\/\/[^\n]*\n[^\n]*\n\s*await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);\s*await connectFromRefresh\(\);/);
-  assert.match(app,/await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,60}return true;/,'même chose au redémarrage après une mise à jour');
+  assert.match(app,/await restoreOfflineState\(\);\s*await listIconsReady\(\);\s*hideSecurity\(\);[\s\S]{0,200}?return true;/,'même chose au redémarrage après une mise à jour');
 });
 
 test('ouverture : icônes de Ma liste décodées avant d’afficher la liste, attente bornée',async()=>{
@@ -200,6 +201,34 @@ test('mise à jour depuis la flèche : redémarrage déverrouillé, clé à usag
   // Les autres rechargements (suppression au catalogue…) ne transportent rien.
   assert.equal((app.match(/await saveUpdateCarry\(\)/g)||[]).length,1);
   assert.doesNotMatch(read('js/admin/catalog-product-admin.js'),/UpdateCarry/);
+});
+
+test('mise à jour depuis Réglages : on reste sur Réglages, sans passer par l’écran d’accueil',async()=>{
+  const app=read('js/core/app.js'),html=read('index.html'),css=read('css/styles.css');
+  // La page ouverte voyage avec le jeton, dans l'onglet seulement, et disparaît avec lui.
+  assert.match(app,/sessionStorage\.setItem\(UPDATE_CARRY_NONCE_KEY,nonce\);sessionStorage\.setItem\(UPDATE_CARRY_VIEW_KEY,state\.view\)/);
+  const take=app.match(/async function takeUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(take.includes('sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)'));
+  const clear=app.match(/function clearUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(clear.includes('sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)'));
+  // Script de tête : marque la reprise avant le premier affichage, seulement avec le jeton et Réglages.
+  const head=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const run=entries=>{
+    const dataset={};
+    vm.runInNewContext(head,{sessionStorage:{getItem:key=>entries[key]??null},document:{documentElement:{dataset}},navigator:{},window:{},location:{}});
+    return dataset.updateResume;
+  };
+  assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'settings'}),'settings');
+  assert.equal(run({'courses-update-carry-view':'settings'}),undefined,'sans jeton : écran habituel');
+  assert.equal(run({'courses-update-carry-nonce':'n','courses-update-carry-view':'list'}),undefined);
+  assert.match(css,/html\[data-update-resume\] \.security-overlay\{display:none\}/);
+  assert.match(css,/html\[data-update-resume="settings"\] \.app>#settingsView\{display:grid\}/);
+  // app.js démarre sur Réglages, et toute réapparition de l'écran de connexion lève la reprise.
+  assert.match(app,/view:document\.documentElement\.dataset\.updateResume==='settings'\?'settings':INITIAL_PREFERENCES\.startView,/);
+  assert.match(app,/function showSecurity\(mode,message=''\)\{\s*endUpdateResume\(\);/);
+  const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(resume.indexOf('hideSecurity();')<resume.lastIndexOf('endUpdateResume();'),'l\u2019accueil reste masqué jusqu\u2019à la fin');
+  assert.match(resume,/enterAdminVaultMode\('',payload\.family_admin,\{key,salt,iterations\}\);endUpdateResume\(\);return true/);
 });
 
 test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton de déconnexion sur l’écran de déverrouillage',()=>{
