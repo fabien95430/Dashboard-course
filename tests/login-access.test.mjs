@@ -106,7 +106,7 @@ test('admin sans coffre : mot de passe du compte admin Supabase vérifié une fo
 test('coffre admin vide : déverrouillage local, accès admin conservé, verrouillage actif',()=>{
   const app=read('js/core/app.js');
   assert.match(app,/if\(!payload\.refresh_token\)\{enterAdminVaultMode\(password,payload\.family_admin\);return\}/);
-  assert.match(app,/function enterAdminVaultMode\(password,familyAdmin\)\{\s*enterLocalMode\(\);\s*state\.adminVault=true;[\s\S]*?rememberVaultSeal\(password\);\s*armIdleLock\(\);/);
+  assert.match(app,/function enterAdminVaultMode\(password,familyAdmin,carried=null\)\{\s*enterLocalMode\(\);\s*state\.adminVault=true;[\s\S]*?if\(carried\)rememberVaultSealWithKey\(carried\.key,carried\.salt,carried\.iterations\);\s*else rememberVaultSeal\(password\);\s*armIdleLock\(\);/);
   assert.match(app,/function lockExempt\(\)\{return state\.demo&&!state\.adminVault\}/);
   assert.match(app,/function lockApp\(message='Application verrouillée\.'\)\{\s*if\(lockExempt\(\)\|\|!vaultRecord\(\)\)return;/);
   assert.match(app,/if\(!state\.demo\|\|state\.adminVault\)state\.familyAdmin=null;/);
@@ -140,6 +140,35 @@ test('retour Home Assistant sans deuxième mot de passe : clé du coffre non exp
   assert.ok(carry.indexOf('openVaultWithKey(record,key)')<carry.indexOf('exchangeCodeRaw('));
   assert.match(carry,/catch\(_\)\{return false\}/);
   assert.match(app,/const carried=vaultRecord\(\)\?await takeOAuthCarry\(returnedState\):null;/);
+});
+
+test('mise à jour depuis la flèche : redémarrage déverrouillé, clé à usage unique, jamais à la réouverture',()=>{
+  const app=read('js/core/app.js');
+  // Bouton de l'en-tête : la clé n'est transportée que juste avant le rechargement de la mise à jour.
+  const header=app.match(/async function refreshFromHeader\(button,checkUpdate=false\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(header.indexOf('await saveUpdateCarry()')>-1&&header.indexOf('await saveUpdateCarry()')<header.indexOf('location.reload()'));
+  const save=app.match(/async function saveUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(save,/if\(state\.locked\|\|state\.family\|\|!vaultCarryKey\|\|!vaultRecord\(\)\|\|!window\.indexedDB\)return;/,'seulement admin déverrouillé');
+  assert.match(save,/store\.put\(\{key,nonce,createdAt:Date\.now\(\)\},'update'\)/);
+  assert.match(save,/sessionStorage\.setItem\(UPDATE_CARRY_NONCE_KEY,nonce\)/,'jeton lié à l’onglet : une réouverture de l’appli ne le trouve pas');
+  assert.doesNotMatch(save,/password|secret/,'le mot de passe ne quitte pas la mémoire');
+  assert.match(app,/const UPDATE_CARRY_MAX_MS=30\*1000/);
+  const take=app.match(/async function takeUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(take.indexOf('sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY)')<take.indexOf('return carry.key'));
+  assert.ok(take.indexOf('await clearUpdateCarry()')<take.indexOf('return carry.key'),'clé effacée dès sa lecture');
+  assert.match(take,/!nonce\|\|!carry\?\.key\|\|carry\.nonce!==nonce\|\|Date\.now\(\)-Number\(carry\.createdAt\|\|0\)>UPDATE_CARRY_MAX_MS/);
+  // Effacée au verrouillage et à la déconnexion.
+  assert.match(app,/wipeMemoryCredentials\(\);\s*void clearUpdateCarry\(\);\s*state\.locked=true;/);
+  assert.match(app,/clearOAuthState\(\);clearUpdateCarry\(\);clearUnlockGuard\(\);/);
+  // Démarrage : clé valide → coffre ouvert ; sinon écran de mot de passe habituel.
+  assert.match(app,/if\(vaultRecord\(\)\)\{[\s\S]{0,200}?if\(await resumeAfterUpdate\(\)\)return;[\s\S]{0,80}?showSecurity\('unlock'\);/);
+  const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(resume,/try\{payload=await openVaultWithKey\(record,key\)\}catch\(_\)\{return false\}/);
+  assert.ok(resume.includes('verifyAdminPasswordLater(payload.family_admin);'),'accès Supabase admin revérifié comme à un déverrouillage');
+  assert.ok(resume.indexOf('rememberVaultSealWithKey(key,salt,iterations);')<resume.indexOf('state.locked=false;'));
+  // Les autres rechargements (suppression au catalogue…) ne transportent rien.
+  assert.equal((app.match(/await saveUpdateCarry\(\)/g)||[]).length,1);
+  assert.doesNotMatch(read('js/admin/catalog-product-admin.js'),/UpdateCarry/);
 });
 
 test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton de déconnexion sur l’écran de déverrouillage',()=>{

@@ -159,6 +159,8 @@ function headerHarness({update='none',hang=false}={}){
     document:{getElementById:()=>statusEl},
     latestAppVersionStatus:async()=>{calls.push('check');return hang?new Promise(()=>{}):update},
     refreshItems:async()=>calls.push('items'),
+    saveUpdateCarry:async()=>calls.push('carry'),
+    clearUpdateCarry:async()=>calls.push('clear-carry'),
     location:{reload:()=>calls.push('reload')}
   };
   const refresh=vm.runInNewContext(headerSource+';refreshFromHeader',context);
@@ -172,7 +174,8 @@ test('la flèche distingue version à jour, nouvelle version prête et mise à j
   assert.match(none.statusEl.textContent,/^À jour/);
   const ready=headerHarness({update:'ready'});
   await ready.refresh();
-  assert.deepEqual(ready.calls,['check','reload']);
+  // La clé du coffre est transportée juste avant le redémarrage (admin resté déverrouillé).
+  assert.deepEqual(ready.calls,['check','carry','reload']);
   const pending=headerHarness({update:'pending'});
   await pending.refresh();
   assert.deepEqual(pending.calls,['check','items']);
