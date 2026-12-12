@@ -92,16 +92,19 @@ test('collisions répétées : quatre reprises bornées, proposition durable et 
  assert.equal(await a.api.pushPreferences(),false);assert.equal(shared.collisions,4);
  assert.equal(map(a)[Q],undefined);assert.equal(JSON.parse(a.store.get(journal+'qa')).local[Q].Lardons,300);
 });
-test('SDK Supabase embarqué : UPDATE conditionnel transmet le JSON attendu et la famille',async()=>{
+test('SDK Supabase embarqué : UPDATE conditionnel transmet la date lue et la famille, pas le JSON complet',async()=>{
  const {default:vm}=await import('node:vm');let request;
  const c={console,URL,Headers,Response,Request,AbortController,WebSocket:globalThis.WebSocket,setTimeout,clearTimeout,atob,btoa,
   fetch:async(url,options)=>{request={url:new URL(url),options};return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}})}};
  vm.runInNewContext(read('vendor/supabase.min.js'),c);
  const db=c.supabase.createClient('https://qa.invalid','qa-only',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const before={[key]:'{}',future:'opaque'},after={[key]:JSON.stringify({[Q]:{Lardons:300}}),future:'opaque'};
- const result=await db.from('preferences').update({donnees:after}).eq('famille','qa').eq('donnees',JSON.stringify(before)).select('donnees').maybeSingle();
+ const lu='2026-12-10T19:29:18.448255+00:00';
+ const result=await db.from('preferences').update({donnees:after}).eq('famille','qa').eq('maj_le',lu).select('donnees').maybeSingle();
  assert.equal(result.error,null);assert.equal(result.data,null);
  assert.equal(request.options.method,'PATCH');assert.equal(request.url.searchParams.get('famille'),'eq.qa');
- assert.equal(request.url.searchParams.get('donnees'),'eq.'+JSON.stringify(before));
+ assert.equal(request.url.searchParams.get('maj_le'),'eq.'+lu);assert.equal(request.url.searchParams.has('donnees'),false);
+ // L'adresse reste courte quelle que soit la taille des préférences (limite habituelle : 16 Ko).
+ assert.ok(request.url.href.length<1000);void before;
  assert.deepEqual(JSON.parse(request.options.body),{donnees:after});
 });

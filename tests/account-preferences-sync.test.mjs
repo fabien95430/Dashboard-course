@@ -134,10 +134,10 @@ test('admin : enregistrer les préférences relance la synchronisation partagée
 function familyHarness({local={},server={}}={}){
   const block=family.slice(family.indexOf('function applyDisplayPreferences('),family.indexOf('function scheduleLocalSync(){'));
   const localStorage=memoryStorage(local);
-  let row={donnees:plain(server)};
+  let row={donnees:plain(server),maj_le:'t0'},maj=0;
   const context={localStorage};
   const events=withService(context);
-  // v980 : l'envoi passe par l'écriture conditionnelle de la PR #147 (update … eq('donnees', lu)), d'où update/eq/insert.
+  // v1007 : l'envoi passe par l'écriture conditionnelle sur la date lue (update … eq('maj_le', lue)), d'où update/eq/insert.
   const db={from(table){
     if(table==='preferences'){
       let op='select',payload=null;const filters={};
@@ -145,11 +145,11 @@ function familyHarness({local={},server={}}={}){
         select(){return q},eq(k,v){filters[k]=v;return q},
         update(value){op='update';payload=value;return q},insert(value){op='insert';payload=value;return q},
         async maybeSingle(){
-          if(op==='update'){if(filters.donnees!==JSON.stringify(row.donnees))return {data:null,error:null};row={donnees:plain(payload.donnees)}}
-          if(op==='insert')row={donnees:plain(payload.donnees)};
+          if(op==='update'){if(filters.maj_le!==row.maj_le)return {data:null,error:null};row={donnees:plain(payload.donnees),maj_le:'t'+(++maj)}}
+          if(op==='insert')row={donnees:plain(payload.donnees),maj_le:'t'+(++maj)};
           return {data:plain(row),error:null};
         },
-        async upsert(value){row={donnees:plain(value.donnees)};return {}}
+        async upsert(value){row={donnees:plain(value.donnees),maj_le:'t'+(++maj)};return {}}
       };
       return q;
     }

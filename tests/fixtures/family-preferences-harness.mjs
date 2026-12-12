@@ -15,18 +15,19 @@ export function family(source=read('js/family/family-service.js'),shared=serverF
       const actor=activeId,row=current();
       if(shared.error)return {error:shared.error};
       if(table==='preferences'&&op==='select'){
-        const snapshot=row.exists===false?null:{donnees:copy(row.donnees)};
+        const snapshot=row.exists===false?null:{donnees:copy(row.donnees),maj_le:'t'+(row.maj||0)};
         shared.onRead?.();if(shared.beforeRead)await shared.beforeRead(actor);
         return {data:snapshot,error:null};
       }
       if(table==='preferences'&&payload){
         if(shared.beforeWrite)await shared.beforeWrite(actor,payload);
         if(actor!==activeId||filters.famille&&filters.famille!==actor||payload.famille&&payload.famille!==actor)return {error:{message:'RLS'}};
-        if(op==='update'&&filters.donnees!==JSON.stringify(row.donnees)){shared.collisions++;return {data:null,error:null}}
+        // maj_le : date mise à jour par le serveur à chaque écriture (déclencheur touch_maj_le).
+        if(op==='update'&&(Object.hasOwn(filters,'maj_le')?filters.maj_le!=='t'+(row.maj||0):filters.donnees!==JSON.stringify(row.donnees))){shared.collisions++;return {data:null,error:null}}
         if(op==='insert'&&row.exists!==false)return {error:{code:'23505'}};
         const value=copy(payload.donnees),key='courses-dish-collective-overrides-v1';
         if(shared.preserveMissing&&Object.hasOwn(row.donnees,key)&&!Object.hasOwn(value,key))value[key]=row.donnees[key];
-        row.donnees=value;row.exists=true;shared.writes++;
+        row.donnees=value;row.maj=(row.maj||0)+1;row.exists=true;shared.writes++;
         return {data:{donnees:copy(value)},error:null};
       }
       if(table==='personnalisations'&&payload)row.custom=copy(payload);
@@ -43,6 +44,6 @@ export function family(source=read('js/family/family-service.js'),shared=serverF
   c.switchAccount=next=>{activeId=next;if(!shared.families.has(next))shared.families.set(next,{donnees:{},custom:[]})};
   source=source.replace('const api=Object.freeze({',"client=mockDb;session={user:{id:"+JSON.stringify(id)+"}};window.qa={pullPreferences,pushPreferences,clearFamilyLocalData,collectiveNeedsChanged,setAccount:id=>{switchAccount(id);session={user:{id}}}};\nconst api=Object.freeze({");
   vm.runInNewContext(source,c);
-  const server=new Proxy({}, {get:(_,key)=>key==='donnees'||key==='custom'?current()[key]:shared[key],set:(_,key,value)=>{if(key==='donnees'||key==='custom')current()[key]=value;else shared[key]=value;return true}});
+  const server=new Proxy({}, {get:(_,key)=>key==='donnees'||key==='custom'?current()[key]:shared[key],set:(_,key,value)=>{if(key==='donnees'||key==='custom'){current()[key]=value;if(key==='donnees')current().maj=(current().maj||0)+1}else shared[key]=value;return true}});
   return {store,server,shared,api:c.qa,writes:()=>shared.writes,events,windowEvents};
 }
