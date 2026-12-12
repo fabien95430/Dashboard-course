@@ -12,7 +12,7 @@ La migration ajoute uniquement la fonction `public.preserve_collective_preferenc
 
 Aucune table, colonne, donnée, politique RLS ou permission existante n’est modifiée. La migration est transactionnelle et réexécutable. Une clé explicitement présente avec la chaîne `"{}"` (format de l’application) ou l’objet JSON `{}` reste une réinitialisation autorisée. Un JSON global vide omettant la clé n’est pas un reset collectif.
 
-Cette protection contre les clients ignorant la clé complète le CAS de v979 : le nouveau client lit la ligne, fusionne les recettes depuis la base connue, puis effectue `UPDATE ... WHERE famille = utilisateur AND donnees = JSON_lu RETURNING donnees`. Une réponse vide signifie collision : nouvelle lecture et nouvelle fusion, au maximum quatre tentatives par envoi. Une première insertion concurrente est reprise sur le code PostgreSQL `23505`. Il n’y a pas d’`upsert` inconditionnel de préférences dans v979.
+Cette protection contre les clients ignorant la clé complète le CAS de v979 : le nouveau client lit la ligne, fusionne les recettes depuis la base connue, puis effectue `UPDATE ... WHERE famille = utilisateur AND maj_le = date_lue RETURNING donnees` (depuis v1007 : `maj_le` est remise à jour par le déclencheur `touch_maj_le` à chaque écriture, v976 comprise ; l’ancien prédicat `donnees = JSON_lu` recopiait tout le JSON dans l’adresse de la requête et dépassait la taille admise au-delà d’environ 16 Ko). Une réponse vide signifie collision : nouvelle lecture et nouvelle fusion, au maximum quatre tentatives par envoi. Une première insertion concurrente est reprise sur le code PostgreSQL `23505`. Il n’y a pas d’`upsert` inconditionnel de préférences dans v979.
 
 ## Installation, après autorisation
 

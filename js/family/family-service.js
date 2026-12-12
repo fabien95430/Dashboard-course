@@ -279,9 +279,49 @@ function applyDisplayPreferences(raw){
   if(typeof raw==='string')try{value=JSON.parse(raw)||{}}catch(_){value={}}
   service.adopt(value);
 }
+/* Historique des achats : les calculs de suggestions (`products`) sont refaits par chaque appareil
+   à l'ouverture, ils ne voyagent pas. Deux copies se complètent achat par achat (identifiant) :
+   aucune n'efface l'autre ; pour une course fusionnée, le choix le plus récent (`tripAt`) l'emporte. */
+const PURCHASE_HISTORY_KEY='courses-purchase-intelligence-v1';
+const PURCHASE_HISTORY_TYPES=['purchases','feedback','consumptions'];
+function purchaseEventId(event){
+  return event.id!=null&&event.id!==''?'id:'+event.id:'at:'+[event.at,event.firstAt,event.cycleAt,event.dish].join('|');
+}
+function mergePurchaseHistory(...raws){
+  const out={version:3,purchases:{},feedback:{},consumptions:{},products:{},household:0,updatedAt:0};
+  let valid=false;
+  for(const raw of raws){
+    let value=null;
+    try{value=typeof raw==='string'?JSON.parse(raw):raw}catch(_){value=null}
+    if(!value||typeof value!=='object'||!value.purchases||typeof value.purchases!=='object')continue;
+    valid=true;
+    out.updatedAt=Math.max(out.updatedAt,Number(value.updatedAt)||0);
+    for(const type of PURCHASE_HISTORY_TYPES){
+      const source=value[type];
+      if(!source||typeof source!=='object'||Array.isArray(source))continue;
+      for(const [key,events] of Object.entries(source)){
+        if(!Array.isArray(events))continue;
+        const list=out[type][key]||(out[type][key]=[]);
+        for(const event of events){
+          if(!event||typeof event!=='object')continue;
+          const id=purchaseEventId(event),index=list.findIndex(item=>purchaseEventId(item)===id);
+          if(index<0)list.push(event);
+          else if((Number(event.tripAt)||0)>(Number(list[index].tripAt)||0))list[index]=event;
+        }
+      }
+    }
+  }
+  if(!valid)return null;
+  for(const type of PURCHASE_HISTORY_TYPES)for(const list of Object.values(out[type]))list.sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0));
+  return JSON.stringify(out);
+}
 function preferencePayload(){
   const out={};
-  PREFERENCE_KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null)out[key]=raw});
+  PREFERENCE_KEYS.forEach(key=>{
+    let raw=localStorage.getItem(key);
+    if(raw!==null&&key===PURCHASE_HISTORY_KEY)raw=mergePurchaseHistory(raw)??raw;
+    if(raw!==null)out[key]=raw;
+  });
   return out;
 }
 // Point de synchronisation durable, propre à chaque famille ; jamais envoyé au serveur.
@@ -392,8 +432,13 @@ async function pullPreferences(){
   const collective=receiveCollective(owner,collectiveMap(prefs?.donnees?.[COLLECTIVE_KEY]),previousRaw);
   // Les préférences d'affichage passent par COURSES_PREFERENCES (mise à jour immédiate de l'écran).
   const displayKey=window.COURSES_PREFERENCES?.storageKey;
+  // Achats de cet appareil pas encore envoyés : complétés par ceux du foyer, jamais remplacés.
+  const localHistory=localStorage.getItem(PURCHASE_HISTORY_KEY);
   PREFERENCE_KEYS.forEach(key=>{if(key!==displayKey)removeKey(key)});
   Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(key!==displayKey&&PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
+  const history=mergePurchaseHistory(prefs?.donnees?.[PURCHASE_HISTORY_KEY],localHistory);
+  if(history!==null)try{localStorage.setItem(PURCHASE_HISTORY_KEY,history)}catch(_){}
+  document.dispatchEvent(new CustomEvent('courses:family-purchase-history-pulled'));
   if(displayKey)applyDisplayPreferences(prefs?.donnees?.[displayKey]);
   localStorage.setItem(COLLECTIVE_KEY,JSON.stringify(collective));
   collectiveSyncNotice(collectiveSync.conflicts);
@@ -442,13 +487,14 @@ async function pushPreferenceSnapshot(owner){
     let confirmed=null;
     // Reprises bornées après collision, sans attente ni polling.
     for(let attempt=0;attempt<4;attempt++){
-      const {data:remote,error:readError}=await db.from('preferences').select('donnees').eq('famille',owner.user.id).maybeSingle();
+      const {data:remote,error:readError}=await db.from('preferences').select('donnees,maj_le').eq('famille',owner.user.id).maybeSingle();
       if(session!==owner)return false;
       if(readError)throw readError;
       const remoteData=remote?.donnees||{},merged={...remoteData};
       for(const key of PREFERENCE_KEYS){
         if(key===COLLECTIVE_KEY||prefs[key]===before[key])continue;
-        if(Object.hasOwn(prefs,key))merged[key]=prefs[key];else delete merged[key];
+        if(key===PURCHASE_HISTORY_KEY&&Object.hasOwn(prefs,key))merged[key]=mergePurchaseHistory(remoteData[key],prefs[key])??prefs[key];
+        else if(Object.hasOwn(prefs,key))merged[key]=prefs[key];else delete merged[key];
       }
       if(start){
         const result=mergeCollective(start.base,start.local,collectiveMap(remoteData[COLLECTIVE_KEY]),start.unverified);
@@ -457,9 +503,10 @@ async function pushPreferenceSnapshot(owner){
       if(stableJson(merged)===stableJson(remoteData)){confirmed=remoteData;break}
       let outcome;
       if(remote){
-        // Le prédicat porte sur TOUT le JSON lu : une écriture v976 invalide aussi le CAS.
+        // Le prédicat porte sur la date de modification lue (maj_le, mise à jour par le serveur à chaque
+        // écriture, v976 comprise) : la recopie du JSON complet dans l'adresse dépassait la taille admise.
         outcome=await db.from('preferences').update({donnees:merged})
-          .eq('famille',owner.user.id).eq('donnees',JSON.stringify(remoteData)).select('donnees').maybeSingle();
+          .eq('famille',owner.user.id).eq('maj_le',remote.maj_le).select('donnees').maybeSingle();
       }else{
         outcome=await db.from('preferences').insert({famille:owner.user.id,donnees:merged}).select('donnees').maybeSingle();
       }

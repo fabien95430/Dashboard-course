@@ -493,6 +493,11 @@ function bindHistoryEvents(){
   document.addEventListener('courses:dish-add-requested',event=>watchDishConsumption(event.detail?.button));
   document.addEventListener('courses:purchase-settled',consumePurchaseSettled);
   document.addEventListener('courses:dish-add-settled',consumeDishAddSettled);
+  // Compte famille : l'historique du foyer vient d'être complété sur l'appareil (js/family/family-service.js).
+  document.addEventListener('courses:family-purchase-history-pulled',()=>{
+    state=readState();prune();rebuild();scheduleDish();
+    document.dispatchEvent(new CustomEvent('courses:purchase-history-changed',{detail:{enabled:isEnabled(),shared:true}}));
+  });
 }
 function bindDishEvents(){
   document.addEventListener('courses:dish-ingredients-rendered',scheduleDish);
