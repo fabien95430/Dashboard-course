@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Liste de courses synchronisée avec Home Assistant">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-FpDcqVHCHj7zmZTXA+Hf3rB75quESpA25y+DnFE310o='; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
-  <script>(()=>{'use strict';try{if(sessionStorage.getItem('courses-unlock-update-reloaded-from'))document.documentElement.dataset.unlockUpdated='1'}catch(_){}if(!('serviceWorker' in navigator))return;let reloading=false;const recover=()=>{if(!window.COURSES_APP_READY&&!reloading){reloading=true;location.reload()}};navigator.serviceWorker.addEventListener('controllerchange',recover);const update=()=>navigator.serviceWorker.getRegistration().then(r=>r?r.update():navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})).catch(()=>{});window.addEventListener('online',update);window.addEventListener('load',update,{once:true});})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: wss:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-AqX1wZGHT7BQ+pJGSWTbplHKYyNLY68La68xvNoHoZ8='; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <script>(()=>{'use strict';try{if(sessionStorage.getItem('courses-unlock-update-reloaded-from'))document.documentElement.dataset.unlockUpdated='1'}catch(_){}try{const a=JSON.parse(localStorage.getItem('courses-account-v1')||'null');if(a&&a.kind==='family')document.documentElement.dataset.familyStart='1'}catch(_){}if(!('serviceWorker' in navigator))return;let reloading=false;const recover=()=>{if(!window.COURSES_APP_READY&&!reloading){reloading=true;location.reload()}};navigator.serviceWorker.addEventListener('controllerchange',recover);const update=()=>navigator.serviceWorker.getRegistration().then(r=>r?r.update():navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})).catch(()=>{});window.addEventListener('online',update);window.addEventListener('load',update,{once:true});})();</script>
   <link rel="manifest" href="./manifest.webmanifest?v=862">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <!-- Icône de l'écran d'accueil iPhone : PNG opaque 180 × 180 (iOS ignore l'icône SVG du manifeste). -->
@@ -34,7 +34,7 @@
   <!-- Fond de Ma liste : image déjà calculée (le SVG à filtres était recalculé par Safari au déverrouillage, d'où le fond en retard). -->
   <link rel="preload" as="image" href="./marble-ivory-sage-v852.jpg">
   <title>Mes courses</title>
-  <link rel="stylesheet" href="./css/styles.css?v=1014">
+  <link rel="stylesheet" href="./css/styles.css?v=1016">
   <link rel="stylesheet" href="./css/product-item-first-paint.css?v=931">
 </head>
 <body>
@@ -72,7 +72,7 @@
         <div>
           <div class="page-title-row">
             <h1>Ma liste</h1>
-            <span class="page-version">v1015</span>
+            <span class="page-version">v1016</span>
           </div>
           <p>Votre liste de courses</p>
         </div>
@@ -95,7 +95,7 @@
         <div>
           <div class="page-title-row">
             <h1>Catalogue</h1>
-            <span class="page-version">v1015</span>
+            <span class="page-version">v1016</span>
           </div>
           <p>Ajouter vos produits</p>
         </div>
@@ -127,7 +127,7 @@
         <div>
           <div class="page-title-row">
             <h1>Réglages</h1>
-            <span class="page-version">v1015</span>
+            <span class="page-version">v1016</span>
           </div>
           <p id="settingsHeaderStatus" aria-live="polite">Personnalisez votre expérience</p>
         </div>
@@ -524,8 +524,8 @@
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
-  <script src="./js/catalog/catalog.js?v=1015"></script>
-  <script src="./js/catalog/catalog-quantities.js?v=1015" data-catalog-quantities="script"></script>
+  <script src="./js/catalog/catalog.js?v=1016"></script>
+  <script src="./js/catalog/catalog-quantities.js?v=1016" data-catalog-quantities="script"></script>
   <script src="./js/catalog/product-item-images.js?v=890" data-product-item-images="1"></script>
   <script src="./js/core/preferences-service.js?v=977"></script>
   <script src="./js/core/missing-requests-store.js?v=824"></script>

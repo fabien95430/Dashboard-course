@@ -3711,3 +3711,8 @@ html[data-security-compact="true"] .security-modal .primary{height:44px;margin-t
 .security-shell.is-scrollable{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .security-shell.is-scrollable .security-modal{padding-bottom:20px}
 @media(prefers-reduced-motion:reduce){.security-modal .field input{transition:none}}
+
+/* Compte famille (v1016) : l'écran « Bonjour » n'est jamais montré à l'ouverture. Seul le fond de lancement
+   reste visible jusqu'à ce que Ma liste soit prête, avec ses articles et ses icônes (aucun écran à moitié rempli).
+   Ne vaut que pendant l'ouverture ; si la reprise échoue, l'écran de connexion revient normalement. */
+html[data-family-start] .security-overlay:has(.security-modal.is-resuming){visibility:hidden}
