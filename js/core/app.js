@@ -2226,6 +2226,8 @@ function lockApp(message='Application verrouillée.'){
   clearLockTimers();
   closeSocket();
   wipeMemoryCredentials();
+  // Verrouillé avant d'avoir quitté l'appli : la nouvelle version s'applique sur l'écran de connexion.
+  adminUpdateReady=false;void clearUpdateCarry();
   state.locked=true;
   state.items=[];
   renderProducts();renderList();
@@ -2237,7 +2239,7 @@ function clearLocalConnectionData(){
   deleteKey(STORAGE.vault);deleteKey(LEGACY_UNLOCK_KEY);deleteKey(STORAGE.auth);deleteKey(STORAGE.haUrl);deleteKey(STORAGE.entity);deleteKey(STORAGE.entityPreference);
   // Les favoris des autres appareils appartiennent à ce Home Assistant : ne pas les garder après l'oubli.
   deleteKey(FAVORITES_REMOTE_KEY);favoritesRemoteCache=null;
-  clearOAuthState();clearUnlockGuard();
+  clearOAuthState();clearUpdateCarry();clearUnlockGuard();
   state.haUrl='';state.entity='';state.entities=[];state.items=[];state.locked=true;state.adminVault=false;
 }
 async function exchangeCodeRaw(code,returnedState){
@@ -2683,6 +2685,81 @@ async function takeOAuthCarry(nonce){
 function clearOAuthCarry(){
   if(!window.indexedDB)return Promise.resolve();
   return oauthCarryStore('readwrite',store=>store.delete('vault')).catch(()=>{});
+}
+/* Mise à jour de l'admin, appliquée quand il quitte l'appli sans la fermer (flèche de Réglages, version
+   déjà installée) : l'appli redémarre pendant qu'elle n'est pas visible et revient déverrouillée, sur la
+   même page. La clé du coffre (NON exportable, jamais le mot de passe) traverse ce redémarrage comme pour
+   l'aller-retour Home Assistant : usage unique, jeton lié à cette session de l'appli (sessionStorage, perdu
+   si l'appli est fermée), valable au plus le délai de verrouillage automatique compté depuis le départ ;
+   effacée dès sa lecture, au verrouillage et à la déconnexion. Au-delà du délai : mot de passe, comme avant. */
+let adminUpdateReady=false;
+const UPDATE_CARRY_NONCE_KEY='courses-update-carry-nonce',UPDATE_CARRY_VIEW_KEY='courses-update-carry-view';
+async function saveUpdateCarry(backgroundedAt){
+  if(state.locked||state.family||!vaultCarryKey||!vaultRecord()||!window.indexedDB)return false;
+  const nonce=crypto.randomUUID?crypto.randomUUID():secureRandomToken();
+  const key=await vaultCarryKey();
+  await oauthCarryStore('readwrite',store=>store.put({key,nonce,backgroundedAt,lockAfterMs:autoLockDelayMs()},'update'));
+  sessionStorage.setItem(UPDATE_CARRY_NONCE_KEY,nonce);
+  sessionStorage.setItem(UPDATE_CARRY_VIEW_KEY,state.view);
+  return true;
+}
+async function takeUpdateCarry(){
+  let nonce='',view='';
+  try{
+    nonce=sessionStorage.getItem(UPDATE_CARRY_NONCE_KEY)||'';view=sessionStorage.getItem(UPDATE_CARRY_VIEW_KEY)||'';
+    sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY);
+  }catch(_){}
+  if(!window.indexedDB)return null;
+  try{
+    const carry=await oauthCarryStore('readonly',store=>store.get('update'));
+    await clearUpdateCarry();
+    const backgroundedAt=Number(carry?.backgroundedAt||0),lockAfterMs=Number(carry?.lockAfterMs||0);
+    if(!nonce||!carry?.key||carry.nonce!==nonce||!backgroundedAt||Date.now()-backgroundedAt>=lockAfterMs)return null;
+    return {key:carry.key,backgroundedAt,view};
+  }catch(_){return null}
+}
+function clearUpdateCarry(){
+  try{sessionStorage.removeItem(UPDATE_CARRY_NONCE_KEY);sessionStorage.removeItem(UPDATE_CARRY_VIEW_KEY)}catch(_){}
+  if(!window.indexedDB)return Promise.resolve();
+  return oauthCarryStore('readwrite',store=>store.delete('update')).catch(()=>{});
+}
+// Départ de l'appli (non fermée) avec une nouvelle version prête : redémarrage hors de la vue.
+// Rien en cours (popup, saisie) ; sinon la version s'appliquera au verrouillage suivant.
+async function applyAdminUpdateInBackground(){
+  if(!adminUpdateReady||state.locked||state.family||lockExempt()||!vaultRecord()||familyUpdateBusy())return false;
+  adminUpdateReady=false;
+  try{if(!await saveUpdateCarry(state.backgroundedAt||Date.now()))return false}
+  catch(_){void clearUpdateCarry();return false}
+  location.reload();
+  return true;
+}
+/* Redémarrage sur la nouvelle version : le coffre s'ouvre avec la clé transportée, la page quittée est
+   rétablie et le verrouillage en arrière-plan reprend depuis l'heure du départ. Sinon : mot de passe. */
+async function resumeAfterUpdate(){
+  const carried=await takeUpdateCarry();
+  const record=vaultRecord();
+  if(!carried||!record)return false;
+  let payload;
+  try{payload=await openVaultWithKey(record,carried.key)}catch(_){return false}
+  if(!payload.refresh_token)return false;
+  const {salt,iterations}=vaultParts(record);
+  state.vaultCode=!!payload.vault_code;
+  verifyAdminPasswordLater(payload.family_admin);
+  state.demo=false;state.adminVault=false;
+  state.haUrl=normalizeHaUrl(payload.ha_url);
+  state.refreshToken=String(payload.refresh_token||'');
+  state.familyAdmin=payload.family_admin||null;
+  rememberVaultSealWithKey(carried.key,salt,iterations);
+  state.locked=false;
+  if(['list','catalog','settings'].includes(carried.view))state.view=carried.view;
+  await restoreOfflineState();
+  if(state.view==='list')await listIconsReady();
+  renderView();
+  hideSecurity();
+  state.backgroundedAt=carried.backgroundedAt;
+  if(document.visibilityState==='hidden')armBackgroundLock();
+  await connectFromRefresh();
+  return true;
 }
 /* Retour OAuth : l'autorisation est rangée dans le coffre existant avec la clé transportée.
    Échec (clé absente, expirée ou coffre modifié) : on revient à la saisie du mot de passe. */
@@ -4349,6 +4426,8 @@ async function init(){
     return;
   }
   if(vaultRecord()){
+    // Redémarré en arrière-plan sur une nouvelle version : retour déverrouillé, sur la même page.
+    if(await resumeAfterUpdate())return;
     state.loading=false;renderList();
     showSecurity('unlock');
     status('is-waiting',STATUS_TEXT.lockedTitle,STATUS_TEXT.passwordRequired);
@@ -4420,10 +4499,12 @@ function waitForServiceWorkerActivation(worker,timeoutMs=15000){
 }
 // 'none' : pas de version plus récente publiée ; 'ready' : nouvelle version installée, rechargement possible ;
 // 'pending' : une version plus récente existe mais n'a pas pu être installée maintenant.
-async function latestAppVersionStatus(){
+// onNewer : appelé dès qu'une version plus récente est publiée, avant son téléchargement.
+async function latestAppVersionStatus(onNewer){
   if(!('serviceWorker' in navigator)||navigator.onLine===false)return 'none';
   const current=currentAppVersion(),latest=await deployedAppVersion();
   if(!latest||latest<=current)return 'none';
+  try{onNewer?.()}catch(_){}
   const registration=await navigator.serviceWorker.getRegistration();
   if(!registration)return 'pending';
   try{await registration.update()}catch(_){return 'pending'}
@@ -4433,13 +4514,15 @@ async function latestAppVersionStatus(){
     return await ensureCachedShellVersion(registration.active,latest)?'ready':'pending';
   }catch(_){return 'pending'}
 }
-async function installLatestAppVersion(){
-  return await latestAppVersionStatus()==='ready';
+async function installLatestAppVersion(onNewer){
+  return await latestAppVersionStatus(onNewer)==='ready';
 }
 // Le contrôle de version au déverrouillage ne doit jamais bloquer la connexion :
 // durée bornée, et un seul rechargement par version (sinon une page encore périmée
 // rechargeait en boucle avec le bouton Connexion désactivé).
 const UNLOCK_UPDATE_TIMEOUT_MS=4000;
+// Nouvelle version publiée : l'écran de connexion attend son installation (« Mise à jour… »), au plus 20 s.
+const UNLOCK_UPDATE_INSTALL_MAX_MS=20000;
 const UNLOCK_UPDATE_RELOAD_KEY='courses-unlock-update-reloaded-from';
 function unlockUpdateAlreadyTried(version){
   try{return sessionStorage.getItem(UNLOCK_UPDATE_RELOAD_KEY)===String(version)}catch(_){return false}
@@ -4508,22 +4591,29 @@ async function checkForUpdateBeforeUnlock(){
   const fromVersion=currentAppVersion();
   if(unlockUpdateAlreadyTried(fromVersion)||unlockJustUpdated(fromVersion))return false;
   setUnlockGate(true);
-  let reloading=false,timer=null;
+  let reloading=false,timer=null,timedOut=false,finishWait=null;
+  const timeout=new Promise(resolve=>{finishWait=resolve});
+  const waitAtMost=ms=>{clearTimeout(timer);timer=setTimeout(()=>{timedOut=true;finishWait(false)},ms)};
+  waitAtMost(UNLOCK_UPDATE_TIMEOUT_MS);
+  const newerPublished=()=>{
+    if(timedOut)return;
+    waitAtMost(UNLOCK_UPDATE_INSTALL_MAX_MS);
+    if(UI.securitySubmit)UI.securitySubmit.textContent='Mise à jour…';
+  };
   const install=(async()=>{
-    try{return await installLatestAppVersion()}
+    try{return await installLatestAppVersion(newerPublished)}
     catch(error){
       console.warn('courses-app: mise à jour automatique',error);
       return false;
     }
   })();
   trackAppUpdate(install);
-  let timedOut=false;
-  const timeout=new Promise(resolve=>{timer=setTimeout(()=>{timedOut=true;resolve(false)},UNLOCK_UPDATE_TIMEOUT_MS)});
   // Installation plus longue que le délai : si elle aboutit alors que l'écran de connexion est
   // toujours affiché et que la saisie n'a pas commencé, la nouvelle version s'affiche aussitôt.
   install.then(ready=>{
     if(!ready||!timedOut||reloading||unlockUpdateAlreadyTried(fromVersion))return;
-    if(!unlockScreenIdle())return;
+    // Saisie commencée ou appli déjà déverrouillée : la version installée s'appliquera en quittant l'appli.
+    if(!unlockScreenIdle()){adminUpdateReady=true;return}
     reloading=true;
     rememberUnlockUpdateReload(fromVersion);
     location.reload();
@@ -4641,7 +4731,7 @@ async function refreshFromHeader(button,checkUpdate=false){
         // s'ouvre au prochain verrouillage pour l'admin (contrôle de version de l'écran de connexion),
         // au prochain retour sur l'appli pour une famille. Mode test : redémarrage immédiat, comme avant.
         if(state.family){familyUpdateReady=true;deferredUpdateText='Nouvelle version · au prochain retour'}
-        else if(vaultRecord()&&!lockExempt())deferredUpdateText='Nouvelle version · au verrouillage';
+        else if(vaultRecord()&&!lockExempt()){adminUpdateReady=true;deferredUpdateText='Nouvelle version · en quittant l’appli'}
         else{
           setHeaderRefreshStatus('Nouvelle version · redémarrage…','new');
           location.reload();
@@ -4811,6 +4901,7 @@ function resumeForegroundSession(){
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
     armBackgroundLock();
+    void applyAdminUpdateInBackground();
     return;
   }
   resumeForegroundSession();

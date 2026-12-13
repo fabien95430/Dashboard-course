@@ -3640,10 +3640,12 @@ html:has(#securityOverlay.is-visible),body:has(#securityOverlay.is-visible){
 /* Formulaire épuré, resserré et centré : ne déborde plus sur le décor latéral. */
 .security-modal .password-panel{width:min(100%,var(--login-panel-width),320px);margin:calc(28px + var(--login-air) * .15) auto 0;text-align:left}
 /* Ouverture : animation de chargement au milieu de l'espace libre tant que app.js n'a pas
-   choisi l'écran (compte famille : Ma liste directement ; sinon formulaire de connexion). */
+   choisi l'écran (compte famille : Ma liste directement ; sinon formulaire de connexion).
+   Redémarrage de mise à jour depuis l'écran de connexion (marqueur data-unlock-updated posé par le script
+   de tête d'index.html) : le formulaire de déverrouillage reste affiché, sans animation. */
 .security-loading{display:none}
-.security-modal.is-resuming .password-panel,.security-modal.is-resuming .setup-error{display:none}
-.security-modal.is-resuming .security-loading{
+html:not([data-unlock-updated]) .security-modal.is-resuming .password-panel,html:not([data-unlock-updated]) .security-modal.is-resuming .setup-error{display:none}
+html:not([data-unlock-updated]) .security-modal.is-resuming .security-loading{
   display:flex;justify-content:center;align-items:center;gap:10px;height:12px;
   margin:clamp(72px,calc(var(--security-screen-height) * .15),150px) auto 0;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
+import vm from 'node:vm';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
@@ -11,7 +12,10 @@ test('la tuile Accès privé est la page d accueil : plus d écran Home Assistan
   assert.doesNotMatch(index,/Tester sans Home Assistant/);
   assert.doesNotMatch(app,/showSetup|hideSetup|UI\.setup\b|haUrlInput|setupError/);
   assert.doesNotMatch(css,/#setup\b|\.setup-modal/);
-  assert.match(index,/id="securityIdentifierWrap" class="field" hidden>[\s\S]*?<span>Identifiant<\/span>[\s\S]*?id="securityIdentifier"[^>]*autocomplete="username"/);
+  // v1014 : champ visible dans le HTML (formulaire de déverrouillage déjà en place après une mise à jour) ;
+  // app.js décide de son affichage à chaque écran, et le panneau reste masqué pendant le chargement d'ouverture.
+  assert.match(index,/id="securityIdentifierWrap" class="field">[\s\S]*?<span>Identifiant<\/span>[\s\S]*?id="securityIdentifier"[^>]*autocomplete="username"/);
+  assert.match(app,/UI\.securityIdentifierWrap\.hidden=!withIdentifier;/);
   // L'identifiant précède le mot de passe dans la même tuile.
   assert.ok(index.indexOf('id="securityIdentifier"')<index.indexOf('id="securityPassword"'));
   assert.match(app,/function showLogin\(message=''\)\{\s*showSecurity\('login'\);/);
@@ -172,6 +176,69 @@ test('retour Home Assistant sans deuxième mot de passe : clé du coffre non exp
   assert.match(app,/const carried=vaultRecord\(\)\?await takeOAuthCarry\(returnedState\):null;/);
 });
 
+test('mise à jour admin appliquée en quittant l’appli : clé à usage unique, bornée au verrouillage automatique',async()=>{
+  const app=read('js/core/app.js');
+  // Départ (non fermé) : redémarrage hors de la vue, seulement admin déverrouillé et rien en cours.
+  assert.match(app,/if\(document\.visibilityState==='hidden'\)\{\s*armBackgroundLock\(\);\s*void applyAdminUpdateInBackground\(\);\s*return;/);
+  const apply=app.match(/async function applyAdminUpdateInBackground\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(apply,/if\(!adminUpdateReady\|\|state\.locked\|\|state\.family\|\|lockExempt\(\)\|\|!vaultRecord\(\)\|\|familyUpdateBusy\(\)\)return false;/);
+  assert.ok(apply.indexOf('saveUpdateCarry(')<apply.indexOf('location.reload()'));
+  const save=app.match(/async function saveUpdateCarry\(backgroundedAt\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(save,/store\.put\(\{key,nonce,backgroundedAt,lockAfterMs:autoLockDelayMs\(\)\},'update'\)/);
+  assert.match(save,/sessionStorage\.setItem\(UPDATE_CARRY_NONCE_KEY,nonce\)/,'jeton lié à la session : appli fermée → mot de passe');
+  assert.doesNotMatch(save,/password|secret/,'le mot de passe ne quitte pas la mémoire');
+  // Lecture : effacée avant usage, refusée sans jeton ou au-delà du délai de verrouillage depuis le départ.
+  const take=app.match(/async function takeUpdateCarry\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.ok(take.indexOf('await clearUpdateCarry()')<take.indexOf('return {key:carry.key'));
+  assert.match(take,/!nonce\|\|!carry\?\.key\|\|carry\.nonce!==nonce\|\|!backgroundedAt\|\|Date\.now\(\)-backgroundedAt>=lockAfterMs\)return null;/);
+  // Effacée au verrouillage et à la déconnexion ; verrouillé avant le départ : plus de redémarrage prévu.
+  assert.match(app,/wipeMemoryCredentials\(\);\s*\/\/[^\n]*\n\s*adminUpdateReady=false;void clearUpdateCarry\(\);\s*state\.locked=true;/);
+  assert.match(app,/clearOAuthState\(\);clearUpdateCarry\(\);clearUnlockGuard\(\);/);
+  // Version installée trop tard pour l'écran de connexion (> 4 s) : appliquée en quittant l'appli.
+  assert.match(app,/if\(!unlockScreenIdle\(\)\)\{adminUpdateReady=true;return\}/);
+  // Retour : coffre ouvert avec la clé, page rétablie, verrouillage en arrière-plan repris depuis le départ.
+  assert.match(app,/if\(vaultRecord\(\)\)\{[\s\S]{0,200}?if\(await resumeAfterUpdate\(\)\)return;[\s\S]{0,80}?showSecurity\('unlock'\);/);
+  const resume=app.match(/async function resumeAfterUpdate\(\)\{[\s\S]*?\n\}/)?.[0]||'';
+  assert.match(resume,/try\{payload=await openVaultWithKey\(record,carried\.key\)\}catch\(_\)\{return false\}/);
+  assert.ok(resume.includes('verifyAdminPasswordLater(payload.family_admin);'));
+  assert.match(resume,/if\(\['list','catalog','settings'\]\.includes\(carried\.view\)\)state\.view=carried\.view;/);
+  assert.ok(resume.indexOf('renderView();')<resume.indexOf('hideSecurity();'),'page prête avant de retirer l’écran de chargement');
+  assert.match(resume,/state\.backgroundedAt=carried\.backgroundedAt;\s*if\(document\.visibilityState==='hidden'\)armBackgroundLock\(\);/);
+  // Exécution réelle de la lecture : délai dépassé → mot de passe ; dans le délai → clé rendue une fois.
+  const store=new Map(),session=new Map();
+  const ctx={
+    window:{indexedDB:{}},Date,
+    sessionStorage:{getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},
+    oauthCarryStore:async(mode,run)=>{const req=run({get:k=>({result:store.get(k)}),put:(v,k)=>{store.set(k,v);return{}},delete:k=>{store.delete(k);return{}}});return req?.result},
+    UPDATE_CARRY_NONCE_KEY:'n',UPDATE_CARRY_VIEW_KEY:'v'
+  };
+  const clear=app.match(/function clearUpdateCarry\(\)\{[\s\S]*?\n\}/)[0];
+  const takeFn=new Function(...Object.keys(ctx),clear+'\n'+take+'\nreturn takeUpdateCarry;')(...Object.values(ctx));
+  const put=(age,lockAfterMs)=>{store.set('update',{key:'K',nonce:'x',backgroundedAt:Date.now()-age,lockAfterMs});session.set('n','x');session.set('v','settings')};
+  put(1000,5*60*1000);
+  assert.deepEqual({...(await takeFn()),backgroundedAt:0},{key:'K',backgroundedAt:0,view:'settings'});
+  assert.equal(await takeFn(),null,'usage unique');
+  put(6*60*1000,5*60*1000);
+  assert.equal(await takeFn(),null,'au-delà du délai de verrouillage');
+  assert.equal(store.size,0);
+  put(1000,5*60*1000);session.delete('n');
+  assert.equal(await takeFn(),null,'appli fermée : pas de jeton de session');
+});
+
+test('redémarrage de mise à jour depuis l’écran de connexion : formulaire affiché, sans points de chargement',()=>{
+  const html=read('index.html'),css=read('css/styles.css'),app=read('js/core/app.js');
+  const head=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const run=entries=>{const dataset={};vm.runInNewContext(head,{sessionStorage:{getItem:k=>entries[k]??null},document:{documentElement:{dataset}},navigator:{},window:{},location:{}});return dataset.unlockUpdated};
+  assert.equal(run({'courses-unlock-update-reloaded-from':'1013'}),'1');
+  assert.equal(run({}),undefined,'ouverture normale : chargement habituel');
+  // Même clé que celle posée par app.js juste avant le redémarrage.
+  assert.match(app,/const UNLOCK_UPDATE_RELOAD_KEY='courses-unlock-update-reloaded-from';/);
+  // Règles d'origine du chargement, limitées à l'ouverture normale ; aucune autre règle pour ce marqueur.
+  assert.match(css,/html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.password-panel,html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.setup-error\{display:none\}/);
+  assert.match(css,/html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.security-loading\{/);
+  assert.equal((css.match(/\[data-unlock-updated\]/g)||[]).length,3,'aucune autre règle pour ce marqueur');
+});
+
 test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton de déconnexion sur l’écran de déverrouillage',()=>{
   const app=read('js/core/app.js'),html=read('index.html');
   const verify=app.match(/function verifyAdminPasswordLater\(familyAdmin\)\{[\s\S]*?\n\}/)?.[0]||'';
@@ -179,7 +246,8 @@ test('mot de passe admin changé dans Supabase : appareil déconnecté ; bouton 
   assert.match(verify,/if\(error\?\.code!=='wrong'\|\|state\.family\|\|localStorage\.getItem\(STORAGE\.vault\)!==vault\)return;/,'seul un refus net déconnecte');
   assert.match(verify,/await revoke\(\);/);
   assert.match(app,/verifyAdminPasswordLater\(payload\.family_admin\);\s*if\(!payload\.refresh_token\)/,'revérifié à chaque déverrouillage, sans bloquer');
-  assert.match(html,/<button id="securityLogout" class="security-logout" type="button" hidden>Déconnecter cet appareil<\/button>/);
+  assert.match(html,/<button id="securityLogout" class="security-logout" type="button">Déconnecter cet appareil<\/button>/);
+  assert.match(app,/\$\('#securityLogout'\)\.hidden=mode!=='unlock';/,'affiché seulement au déverrouillage, par app.js');
   assert.match(app,/\$\('#securityLogout'\)\.hidden=mode!=='unlock';/);
   const out=app.match(/function signOutFromLockScreen\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.ok(out.indexOf('confirm(')<out.indexOf('clearLocalConnectionData()'),'confirmation avant d\u2019effacer');

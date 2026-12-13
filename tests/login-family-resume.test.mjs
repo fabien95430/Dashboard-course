@@ -8,8 +8,10 @@ test('ouverture : animation de chargement par défaut, jamais le formulaire avan
   assert.match(index,/class="modal security-modal is-resuming"/);
   assert.match(index,/class="security-loading" role="status" aria-label="Ouverture de votre liste"/);
   const css=read('css/styles.css');
-  assert.match(css,/\.security-modal\.is-resuming \.password-panel,\.security-modal\.is-resuming \.setup-error\{display:none\}/);
-  assert.match(css,/\.security-modal\.is-resuming \.security-loading\{/);
+  // v1014 : seule exception, le redémarrage de mise à jour depuis l'écran de connexion (marqueur
+  // data-unlock-updated, voir login-access.test.mjs) garde le formulaire affiché.
+  assert.match(css,/html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.password-panel,html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.setup-error\{display:none\}/);
+  assert.match(css,/html:not\(\[data-unlock-updated\]\) \.security-modal\.is-resuming \.security-loading\{/);
 });
 
 test('ouverture : le formulaire revient dès qu’un écran de sécurité est affiché ou masqué',()=>{

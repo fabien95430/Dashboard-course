@@ -9,20 +9,21 @@ const end=app.indexOf("/* Mise à jour depuis l'en-tête",start);
 assert.ok(start>0&&end>start,'Contrôle de mise à jour au déverrouillage introuvable');
 const checkSource=app.slice(start,end);
 
-function harness({online=true,available=false,shouldFail=false,hang=false,version=620,storage=new Map()}={}){
+function harness({online=true,available=false,shouldFail=false,hang=false,newer=false,version=620,storage=new Map()}={}){
   const calls=[];
   const button={disabled:false};
-  const timers=[];
+  const timers=[],delays=[];
   const context={
     navigator:{onLine:online},
     UI:{securitySubmit:button},
     state:{securityMode:'unlock'},
     currentAppVersion:()=>version,
     sessionStorage:{getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
-    setTimeout:(fn)=>{timers.push(fn);return timers.length},
+    setTimeout:(fn,ms)=>{timers.push(fn);delays.push(ms);return timers.length},
     clearTimeout:()=>{},
-    installLatestAppVersion:async()=>{
+    installLatestAppVersion:async onNewer=>{
       calls.push('check');
+      if(newer)onNewer();
       if(shouldFail)throw new Error('réseau indisponible');
       if(hang)return new Promise(()=>{});
       return available;
@@ -34,7 +35,7 @@ function harness({online=true,available=false,shouldFail=false,hang=false,versio
     'let unlockVersionChecked=false;let unlockVersionCheckPromise=null;'+checkSource+';checkForUpdateBeforeUnlock',
     context
   );
-  return {check,calls,button,timers,storage};
+  return {check,calls,button,timers,delays,storage};
 }
 
 test('un déverrouillage commence par une vérification de version avant la récupération des jetons',()=>{
@@ -164,7 +165,7 @@ function headerHarness({update='none',hang=false,mode='test'}={}){
     state:{family:mode==='family'},
     vaultRecord:()=>mode==='admin'?{}:null,
     lockExempt:()=>mode==='test',
-    familyUpdateReady:false
+    familyUpdateReady:false,adminUpdateReady:false
   };
   const refresh=vm.runInNewContext(headerSource+';refreshFromHeader',context);
   return {refresh:()=>refresh(button,true),calls,statusEl,button,timers,context};
@@ -179,12 +180,13 @@ test('la flèche distingue version à jour, nouvelle version prête et mise à j
   const ready=headerHarness({update:'ready'});
   await ready.refresh();
   assert.deepEqual(ready.calls,['check','reload']);
-  // v1013 — admin : jamais de redémarrage sous les yeux ; la liste se synchronise et la nouvelle
-  // version s'ouvrira au prochain verrouillage (contrôle de version de l'écran de connexion).
+  // v1014 — admin : jamais de redémarrage sous les yeux ; la liste se synchronise et la nouvelle
+  // version s'appliquera quand l'admin quittera l'appli (sinon au verrouillage suivant).
   const admin=headerHarness({update:'ready',mode:'admin'});
   await admin.refresh();
   assert.deepEqual(admin.calls,['check','items']);
-  assert.equal(admin.statusEl.textContent,'Nouvelle version · au verrouillage');
+  assert.equal(admin.statusEl.textContent,'Nouvelle version · en quittant l’appli');
+  assert.equal(admin.context.adminUpdateReady,true);
   assert.equal(admin.statusEl.dataset.state,'new');
   // Famille : appliquée au prochain retour sur l'appli (mécanisme famille existant).
   const family=headerHarness({update:'ready',mode:'family'});
@@ -231,4 +233,28 @@ test('l écran de connexion s accroche à la hauteur physique de l iPhone (pas d
   assert.match(styles,/--security-screen-height:var\(--lock-screen-h,var\(--security-layout-height,100svh\)\)/);
   assert.match(styles,/height:calc\(var\(--security-screen-height\) \+ env\(safe-area-inset-bottom,0px\)\)!important/);
   assert.match(styles,/\.security-shell\{[^}]*height:var\(--security-screen-height\)/);
+});
+
+test('nouvelle version publiée : « Mise à jour… » jusqu’à son installation, 20 s au plus',async()=>{
+  // Installation qui aboutit : rechargement sur l'écran de connexion, sans délai de 4 s qui coupe.
+  const done=harness({newer:true,available:true});
+  assert.equal(await done.check(),true);
+  assert.deepEqual(done.calls,['check','reload']);
+  assert.equal(done.button.textContent,'Mise à jour…');
+  assert.deepEqual(done.delays,[4000,20000]);
+  // Installation qui ne finit pas : le bouton Connexion est rendu au bout de 20 s.
+  const slow=harness({newer:true,hang:true});
+  const pending=slow.check();
+  await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(slow.delays,[4000,20000]);
+  assert.equal(slow.button.disabled,true);
+  slow.timers.at(-1)();
+  assert.equal(await pending,false);
+  assert.equal(slow.button.disabled,false);
+  assert.equal(slow.calls.includes('reload'),false);
+  // Aucune version plus récente : attente habituelle de 4 s au plus, libellé inchangé.
+  const none=harness();
+  await none.check();
+  assert.deepEqual(none.delays,[4000]);
+  assert.notEqual(none.button.textContent,'Mise à jour…');
 });
