@@ -4377,6 +4377,28 @@ renderSettingsPage=function(){
   if(connectionDot)connectionDot.classList.remove('is-online');
 };
 
+// Animation visuelle d’ouverture : ne représente pas une mesure du réseau.
+// La reprise famille et le redémarrage de mise à jour gardent leur accès direct.
+function runStartupProgress(){
+  if(document.documentElement.hasAttribute('data-unlock-updated')||rememberedAccount()?.kind==='family')return Promise.resolve();
+  const track=document.querySelector('.security-loading-track');
+  if(!track)return Promise.resolve();
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const paint=value=>{
+    const percent=Math.round(Math.max(0,Math.min(100,value)));
+    track.style.setProperty('--security-progress',percent+'%');
+    track.setAttribute('aria-valuenow',String(percent));
+    track.querySelectorAll('.security-loading-value').forEach(label=>{label.textContent=percent+' %'});
+  };
+  return new Promise(resolve=>{
+    const started=performance.now();let frame=null;
+    paint(reduced?100:0);
+    const step=now=>{paint((now-started)/2700*100);frame=requestAnimationFrame(step)};
+    if(!reduced)frame=requestAnimationFrame(step);
+    setTimeout(()=>{if(frame!==null)cancelAnimationFrame(frame);paint(100);resolve()},3000);
+  });
+}
+
 async function init(){
   renderView();
   if(!window.crypto?.subtle){
@@ -4385,6 +4407,7 @@ async function init(){
     status('is-error','Navigateur incompatible','Web Crypto indisponible');
     return;
   }
+  await runStartupProgress();
   deleteKey(LEGACY_UNLOCK_KEY);
   const params=new URLSearchParams(location.search);
   const code=params.get('code');
