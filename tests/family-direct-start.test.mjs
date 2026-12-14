@@ -26,8 +26,10 @@ test('admin ou nouvel appareil : l’écran Bonjour reste affiché à l’ouvert
   assert.equal(run(null).familyStart,undefined);
 });
 
-test('famille : l’écran Bonjour est masqué pendant l’ouverture, Ma liste n’apparaît qu’une fois prête',()=>{
+test('famille (v1019) : l’écran Bonjour reste affiché avec la barre d’ouverture, réservée aux familles',()=>{
   const css=read('css/styles.css');
-  assert.match(css,/html\[data-family-start\] \.security-overlay:has\(\.security-modal\.is-resuming\)\{visibility:hidden\}/);
+  assert.doesNotMatch(css,/data-family-start\][^{]*\.security-overlay[^{]*\{visibility:hidden\}/);
+  assert.match(css,/html:not\(\[data-family-start\]\) \.security-loading-track\{visibility:hidden\}/);
+  assert.match(read('index.html'),/class="security-loading-track" role="progressbar"/);
   assert.doesNotMatch(css,/data-family-start[^{]*\.app\.is-locked/);
 });

@@ -2495,10 +2495,10 @@ Object.defineProperty(window,'COURSES_ADMIN_ACCESS',{value:Object.freeze({
   }
 }),configurable:false,enumerable:false,writable:false});
 /* Compte famille : liste partagée via le service famille, aucun coffre ni verrouillage. */
-function enterFamilyMode(info){
+function enterFamilyMode(info,options={}){
   state.family=true;
   state.usage=loadJson(STORAGE.usage,{})||{};
-  enterLocalMode();
+  enterLocalMode(options);
   familyStatus();
   setAccountKind('family');
   if(info?.needsDeviceName)openFamilyDeviceDialog();
@@ -2635,11 +2635,12 @@ document.addEventListener('courses:family-revoked',()=>{
   showLogin('Cet appareil a été déconnecté par l’administrateur.');
 });
 /* Mode local (sans Home Assistant) : liste conservée sur cet appareil. */
-function enterLocalMode(){
+// keepStartScreen : ouverture d'un compte famille, l'écran Bonjour et sa barre restent jusqu'à la fin.
+function enterLocalMode({keepStartScreen=false}={}){
   state.demo=true;state.locked=false;state.adminVault=false;clearLockTimers();wipeMemoryCredentials();
   state.loading=false;state.error='';
   state.items=loadJson(DEMO_KEY,[])||[];
-  hideSecurity();status('',STATUS_TEXT.demoTitle,STATUS_TEXT.demoDetail);renderView();
+  if(!keepStartScreen)hideSecurity();status('',STATUS_TEXT.demoTitle,STATUS_TEXT.demoDetail);renderView();
 }
 /* Admin dont le coffre est vide : liste locale comme le mode test, mais coffre déverrouillé
    (accès Supabase admin, rescellement) et verrouillage automatique actifs. */
@@ -4377,6 +4378,38 @@ renderSettingsPage=function(){
   if(connectionDot)connectionDot.classList.remove('is-online');
 };
 
+/* Ouverture d'un compte famille : barre de l'écran Bonjour. Elle avance avec les vraies étapes
+   (session, liste, icônes) et reste au moins FAMILY_START_MIN_MS à l'écran ; jamais au-delà du
+   chargement réel. Le délai final passe par setTimeout : une page lancée en arrière-plan (sans
+   images d'animation) va quand même au bout. */
+const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150;
+function familyStartProgress(){
+  const track=document.querySelector('.security-loading-track');
+  const started=performance.now();
+  // Page et scripts déjà chargés : premier palier, la barre ne reste pas figée à 0 % pendant la reprise.
+  let target=30,frame=0;
+  const paint=value=>{
+    if(!track)return;
+    const percent=Math.round(Math.max(0,Math.min(100,value)));
+    track.style.setProperty('--security-progress',percent+'%');
+    track.setAttribute('aria-valuenow',String(percent));
+    track.querySelectorAll('.security-loading-value').forEach(label=>{label.textContent=percent+' %'});
+  };
+  const shown=()=>Math.min(target,(performance.now()-started)/FAMILY_START_MIN_MS*100);
+  const step=()=>{frame=0;paint(shown());if(shown()<100)frame=requestAnimationFrame(step)};
+  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0};
+  paint(0);frame=requestAnimationFrame(step);
+  return {
+    reach(value){target=Math.max(target,value)},
+    finish(){
+      target=100;
+      const wait=Math.max(0,FAMILY_START_MIN_MS-(performance.now()-started));
+      return new Promise(resolve=>setTimeout(()=>{stop();paint(100);setTimeout(resolve,FAMILY_START_HOLD_MS)},wait));
+    },
+    stop
+  };
+}
+
 async function init(){
   renderView();
   if(!window.crypto?.subtle){
@@ -4435,13 +4468,22 @@ async function init(){
   }
   state.haUrl=normalizeHaUrl(localStorage.getItem(STORAGE.haUrl)||'');
   if(rememberedAccount()?.kind==='family'&&window.COURSES_FAMILY){
-    // Compte famille : la session reste ouverte, sans redemander le mot de passe. Ma liste
-    // s'ouvre directement, sans écran d'accueil ; il ne revient que si la reprise échoue.
-    hideSecurity();
+    // Compte famille : la session reste ouverte, sans redemander le mot de passe. L'écran Bonjour
+    // montre la barre d'ouverture, puis Ma liste ; le formulaire ne revient que si la reprise échoue.
+    const progress=familyStartProgress();
     try{
       const info=await window.COURSES_FAMILY.resume();
-      if(info){enterFamilyMode(info);return}
+      if(info){
+        progress.reach(50);
+        enterFamilyMode(info,{keepStartScreen:true});
+        progress.reach(80);
+        await listIconsReady();
+        await progress.finish();
+        hideSecurity();
+        return;
+      }
     }catch(_){}
+    progress.stop();
   }
   state.loading=false;renderView();showLogin();status('is-waiting','Connexion requise','Identifiant et mot de passe');
 }

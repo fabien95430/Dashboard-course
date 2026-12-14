@@ -72,7 +72,7 @@ test('administrateur : aucun effet (son écran de connexion vérifie déjà)',as
 });
 
 test('branchements : préparation à l’entrée en mode famille et application au retour sur l’appli',()=>{
-  assert.match(app,/function enterFamilyMode\(info\)\{[\s\S]*?void prepareFamilyUpdate\(\);\n\}/);
+  assert.match(app,/function enterFamilyMode\(info,options=\{\}\)\{[\s\S]*?void prepareFamilyUpdate\(\);\n\}/);
   assert.match(app,/function resumeForegroundSession\(\)\{[\s\S]*?if\(applyFamilyUpdateOnResume\(\)\)return;\s*if\(lockExempt\(\)\)/);
   assert.doesNotMatch(source,/setInterval/);
 });

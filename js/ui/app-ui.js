@@ -375,6 +375,7 @@ function syncListConfirmation(event){
      installée ou en cours d'installation (COURSES_APP_UPDATE), cette page ne présente rien et la
      suivante montrera tout d'un coup. */
 const WHATS_NEW=Object.freeze({
+  1019:Object.freeze(['Une barre accompagne l’ouverture de votre liste']),
   931:Object.freeze([
     'Appui long sur + pour choisir le poids exact',
     'Poids affiché dans Ma liste, ajouté à celui des recettes'
