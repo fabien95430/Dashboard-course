@@ -24,10 +24,36 @@ test('famille : chargement rapide, Ma liste attend la fin des deux secondes puis
   const h=harness();const p=h.c.familyStartProgress();
   h.set(300);let done=false;const end=p.finish().then(()=>{done=true});
   assert.equal(h.timers[0].ms,1700);
-  h.set(2000);h.timers[0].cb();assert.equal(h.values.at(-1),'100%');assert.equal(h.labels[0].textContent,'100 %');
+  h.set(2000);h.timers[0].cb();assert.equal(h.values.at(-1),'100%');assert.equal(h.labels[0].textContent,undefined,'aucun pourcentage affiché');
   assert.equal(done,false);h.timers[1].cb();await end;assert.equal(done,true);
 });
 test('famille : chargement plus long que deux secondes, aucune attente ajoutée',()=>{
   const h=harness();const p=h.c.familyStartProgress();
   h.set(3500);p.finish();assert.equal(h.timers[0].ms,0);
+});
+test('famille : la barre de l’écran Bonjour n’affiche aucun pourcentage',()=>{
+  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
+  assert.doesNotMatch(index,/security-loading-value/);
+  assert.doesNotMatch(css,/security-loading-value/);
+  assert.doesNotMatch(fn,/security-loading-value/);
+});
+test('famille : barre pleine, éclat doré autour de la barre puis Ma liste après l’éclat',async()=>{
+  const sparks=[];
+  const host={offsetWidth:280,offsetHeight:22,appendChild:s=>sparks.push(s)};
+  const track={parentElement:host,style:{setProperty(){}},setAttribute(){}};
+  const timers=[];
+  const c={document:{querySelector:()=>track,createElement:()=>({style:{},setAttribute(){}})},performance:{now:()=>2500},
+    requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:(cb,ms)=>{timers.push({cb,ms});return timers.length},Math};
+  vm.createContext(c);vm.runInContext(fn+';this.familyStartProgress=familyStartProgress;',c);
+  const end=c.familyStartProgress().finish();
+  timers[0].cb();
+  assert.equal(sparks.length,14);
+  assert.ok(sparks.every(s=>s.className==='security-loading-spark'));
+  assert.equal(timers[1].ms,750,'Ma liste attend la fin de l’éclat');
+  timers[1].cb();await end;
+  // Animations réduites : aucune étincelle, attente courte habituelle.
+  sparks.length=0;timers.length=0;c.matchMedia=()=>({matches:true});
+  c.familyStartProgress().finish();timers[0].cb();
+  assert.equal(sparks.length,0);assert.equal(timers[1].ms,150);
 });

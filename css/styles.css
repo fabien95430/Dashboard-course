@@ -171,6 +171,7 @@
   --gold-gem:#b3a06c;
   --gold-hairline:rgba(176,158,112,.22);
   --gold-rule:rgba(154,138,94,.7);
+  --spark-gold:#e2b54a;
   --deep-green-button:linear-gradient(180deg,#2f6345,#1f4630);
   --whats-new-veil:rgba(246,244,237,.46);
 }
@@ -3657,8 +3658,11 @@ html[data-family-start] .security-modal.is-resuming{margin-top:clamp(32px,calc(v
 html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
 .security-loading-fill{display:block;width:var(--security-progress);height:100%;border-radius:inherit;background:var(--login-button-bg)}
-.security-loading-value{position:absolute;inset:0;text-align:center;color:var(--login-ink);font-size:var(--fs-label);font-weight:600;line-height:22px;font-variant-numeric:tabular-nums}
-.security-loading-value.is-light{color:#fffdf4;clip-path:inset(0 calc(100% - var(--security-progress)) 0 0)}
+/* Barre pleine : même éclat doré que le glisser d'une course sur un autre jour (points répartis sur une ellipse). */
+.security-loading{position:relative}
+.security-loading-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--spark-gold);pointer-events:none;opacity:0;animation:securityLoadingSpark .7s ease-out both}
+@keyframes securityLoadingSpark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+@media (prefers-reduced-motion:reduce){.security-loading-spark{display:none}}
 .password-panel[hidden]{display:none}
 .security-modal .field{margin:calc(14px + var(--login-air) * .1) 0 0}
 .security-modal .field:first-child{margin-top:0}

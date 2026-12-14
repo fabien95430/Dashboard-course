@@ -4381,8 +4381,23 @@ renderSettingsPage=function(){
 /* Ouverture d'un compte famille : barre de l'écran Bonjour. Elle avance avec les vraies étapes
    (session, liste, icônes) et reste au moins FAMILY_START_MIN_MS à l'écran ; jamais au-delà du
    chargement réel. Le délai final passe par setTimeout : une page lancée en arrière-plan (sans
-   images d'animation) va quand même au bout. */
-const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150;
+   images d'animation) va quand même au bout. Barre pleine : éclat doré du glisser d'une course
+   (Historique), puis Ma liste une fois l'éclat terminé. */
+const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150,FAMILY_START_SPARK_MS=750;
+// Étincelles autour de la barre, réparties sur une ellipse ; décor seul, absent si les animations sont réduites.
+function familyStartSparkles(track){
+  const host=track?.parentElement;
+  if(!host||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false;
+  const width=host.offsetWidth,height=host.offsetHeight;if(!width||!height)return false;
+  const cx=width/2,cy=height/2,rx=width/2+12,ry=height/2+10,count=14;
+  for(let i=0;i<count;i++){
+    const angle=i/count*Math.PI*2,x=Math.cos(angle)*rx,y=Math.sin(angle)*ry,spark=document.createElement('i');
+    spark.className='security-loading-spark';spark.setAttribute('aria-hidden','true');
+    spark.style.cssText='left:'+Math.round(cx+x*.6-2.5)+'px;top:'+Math.round(cy+y*.6-2.5)+'px;--dx:'+Math.round(x*.4)+'px;--dy:'+Math.round(y*.4)+'px;animation-delay:'+(i%3)*40+'ms';
+    host.appendChild(spark);
+  }
+  return true;
+}
 function familyStartProgress(){
   const track=document.querySelector('.security-loading-track');
   const started=performance.now();
@@ -4393,7 +4408,6 @@ function familyStartProgress(){
     const percent=Math.round(Math.max(0,Math.min(100,value)));
     track.style.setProperty('--security-progress',percent+'%');
     track.setAttribute('aria-valuenow',String(percent));
-    track.querySelectorAll('.security-loading-value').forEach(label=>{label.textContent=percent+' %'});
   };
   const shown=()=>Math.min(target,(performance.now()-started)/FAMILY_START_MIN_MS*100);
   const step=()=>{frame=0;paint(shown());if(shown()<100)frame=requestAnimationFrame(step)};
@@ -4404,7 +4418,7 @@ function familyStartProgress(){
     finish(){
       target=100;
       const wait=Math.max(0,FAMILY_START_MIN_MS-(performance.now()-started));
-      return new Promise(resolve=>setTimeout(()=>{stop();paint(100);setTimeout(resolve,FAMILY_START_HOLD_MS)},wait));
+      return new Promise(resolve=>setTimeout(()=>{stop();paint(100);setTimeout(resolve,familyStartSparkles(track)?FAMILY_START_SPARK_MS:FAMILY_START_HOLD_MS)},wait));
     },
     stop
   };
