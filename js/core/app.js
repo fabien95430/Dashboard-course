@@ -4550,7 +4550,10 @@ async function latestAppVersionStatus(onNewer){
   const registration=await navigator.serviceWorker.getRegistration();
   if(!registration)return 'pending';
   try{await registration.update()}catch(_){return 'pending'}
-  const worker=registration.installing||registration.waiting;
+  // La nouvelle version peut déjà être en cours d'activation (installation lancée au chargement par le
+  // script de tête d'index.html) : attendre la fin de son activation au lieu d'abandonner (« pending »).
+  const active=registration.active;
+  const worker=registration.installing||registration.waiting||(active?.state==='activating'?active:null);
   if(worker&&!await waitForServiceWorkerActivation(worker))return 'pending';
   try{
     return await ensureCachedShellVersion(registration.active,latest)?'ready':'pending';
