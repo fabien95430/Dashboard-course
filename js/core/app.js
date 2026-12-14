@@ -4132,6 +4132,16 @@ function listIconsReady(){
   }));
   return Promise.race([decoded,new Promise(resolve=>{timer=setTimeout(resolve,LIST_ICONS_WAIT_MS)})]).finally(()=>clearTimeout(timer));
 }
+/* Icônes de l'Historique (js/catalog/purchase-intelligence.js, propriétaire) chargées pendant la même
+   attente bornée : la première ouverture de l'Historique ne montre pas d'icônes qui arrivent après.
+   Module pas encore chargé : il les charge lui-même à son démarrage, sans retenir l'ouverture. */
+function historyIconsReady(){
+  let warmed;
+  try{warmed=window.COURSES_PURCHASE_INTELLIGENCE?.warmTripIcons?.()}catch(_){warmed=null}
+  if(!warmed||typeof warmed.then!=='function')return Promise.resolve();
+  let timer=null;
+  return Promise.race([warmed.catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,LIST_ICONS_WAIT_MS)})]).finally(()=>clearTimeout(timer));
+}
 async function restoreOfflineState(){
   if(state.demo||state.locked||!state.refreshToken)return false;
   const record=offlineRecord();
@@ -4491,7 +4501,7 @@ async function init(){
         progress.reach(50);
         enterFamilyMode(info,{keepStartScreen:true});
         progress.reach(80);
-        await listIconsReady();
+        await Promise.all([listIconsReady(),historyIconsReady()]);
         await progress.finish();
         hideSecurity();
         return;

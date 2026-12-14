@@ -756,6 +756,23 @@ const TRIP_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','a
 const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.6 20.6H7.6a2 2 0 0 1-2-1.8L4.8 10.6a1 1 0 0 1 1-1.1h12.4a1 1 0 0 1 1 1.1l-.15 1.4"/><path d="M8.8 9.5V7.6a3.2 3.2 0 0 1 6.4 0v1.9"/><circle cx="17.2" cy="17.2" r="4"/><path d="M17.2 15.5v1.7l1.2.8"/></svg>';
 const tripEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const tripImage=name=>'./www/Items/'+window.COURSES_TEXT.slug(name)+'.webp';
+// Icônes de l'Historique chargées d'avance (barre d'ouverture, puis à chaque historique complété) :
+// le Service Worker les garde, la première ouverture de l'Historique les affiche avec le texte.
+// Chaque visuel n'est demandé qu'une fois par lancement ; les courses récentes passent en premier.
+const tripIconsWarmed=new Map();
+function warmTripIcons(){
+  if(!isEnabled())return Promise.resolve();
+  const pending=[];
+  purchaseTrips().forEach(trip=>trip.items.forEach(item=>{
+    const src=tripImage(item.name);
+    if(tripIconsWarmed.has(src))return;
+    const image=new Image();
+    image.decoding='async';image.src=src;
+    const ready=(typeof image.decode==='function'?image.decode():Promise.resolve()).catch(()=>{});
+    tripIconsWarmed.set(src,ready);pending.push(ready);
+  }));
+  return Promise.all(pending).then(()=>{});
+}
 function tripDay(at){const date=new Date(at);return TRIP_DAYS[date.getDay()]+' '+(date.getDate()===1?'1er':date.getDate())+' '+TRIP_MONTHS[date.getMonth()]}
 function tripTime(at){const date=new Date(at);return date.getHours()+' h '+String(date.getMinutes()).padStart(2,'0')}
 function tripSection(trip,now){
@@ -1098,6 +1115,7 @@ function installTrips(){
     event.preventDefault();renderTripsList();
   });
   document.addEventListener('courses:purchase-history-changed',scheduleTripsRender);
+  document.addEventListener('courses:purchase-history-changed',()=>{void warmTripIcons()});
 }
 
 function init(){
@@ -1111,9 +1129,11 @@ function init(){
     explain:(name,qty=1)=>recent(name,Date.now(),qty)||stockEstimate(name)||profile(name),
     summary:(limit=3)=>historySummary(limit),
     trips:(now=Date.now())=>purchaseTrips(now),
+    warmTripIcons,
     connectShared,
     isEnabled,setEnabled
   });
+  void warmTripIcons();
   if(sharedConnected())void connectShared().catch(()=>{});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
