@@ -3616,7 +3616,9 @@ html:has(#securityOverlay.is-visible),body:has(#securityOverlay.is-visible){
   height:calc(var(--security-screen-height) + env(safe-area-inset-bottom,0px))!important;
   min-height:0!important;padding:0!important;overflow:hidden!important;place-items:stretch!important;
   overscroll-behavior:none;
-  background:#f4f0e8 url("../welcome-kitchen-sage-v887.webp") center top / cover no-repeat!important;
+  /* Recouvrement calculé sur l'écran (pas sur la boîte, plus haute de la zone sûre du bas) :
+     même cadrage, au pixel, que l'image de lancement iOS (fond 850 × 1850). */
+  background:#f4f0e8 url("../welcome-kitchen-sage-v887.webp") center top / max(100vw,calc(var(--security-screen-height) * 850 / 1850)) auto no-repeat!important;
   background-position:center var(--security-viewport-offset,0px)!important;
 }
 .security-shell{
@@ -3647,8 +3649,10 @@ html:has(#securityOverlay.is-visible),body:has(#securityOverlay.is-visible){
 html:not([data-unlock-updated]) .security-modal.is-resuming .password-panel,html:not([data-unlock-updated]) .security-modal.is-resuming .setup-error{display:none}
 html:not([data-unlock-updated]) .security-modal.is-resuming .security-loading{
   display:block;width:min(280px,100%);height:22px;
-  margin:clamp(72px,calc(var(--security-screen-height) * .15),150px) auto 0;
+  margin:clamp(36px,calc(var(--security-screen-height) * .06),60px) auto 0;
 }
+/* Ouverture famille : bloc « Bonjour » + barre descendu sur le mur, au-dessus du décor. */
+html[data-family-start] .security-modal.is-resuming{margin-top:clamp(32px,calc(var(--security-screen-height) * .08),80px)}
 /* La barre n'est montrée qu'aux comptes famille ; ailleurs l'emplacement reste vide le temps du choix d'écran. */
 html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
