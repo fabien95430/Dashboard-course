@@ -4392,25 +4392,14 @@ renderSettingsPage=function(){
    (session, liste, icônes) et reste au moins FAMILY_START_MIN_MS à l'écran ; jamais au-delà du
    chargement réel. Le délai final passe par setTimeout : une page lancée en arrière-plan (sans
    images d'animation) va quand même au bout. Barre pleine : éclat doré du glisser d'une course
-   (Historique) : la barre éclate en une gerbe d'étincelles, puis Ma liste une fois l'éclat terminé. */
-const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150,FAMILY_START_SPARK_MS=950;
-// Éclatement de la barre : étincelles réparties sur toute sa longueur, projetées vers l'extérieur
-// (une sur trois en étoile) ; décor seul, absent si les animations sont réduites.
-function familyStartSparkles(track){
+   (Historique) : la barre se resserre en pastille cochée entourée d'éclats dorés, puis Ma liste. */
+const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150,FAMILY_START_DONE_MS=1150;
+// Fin de la barre : la classe is-done lance l'animation (styles.css) ; décor seul, absent si les
+// animations sont réduites, et alors Ma liste s'ouvre sans attente supplémentaire.
+function familyStartDone(track){
   const host=track?.parentElement;
   if(!host||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false;
-  const width=host.offsetWidth,height=host.offsetHeight;if(!width||!height)return false;
-  host.classList?.add('is-bursting');
-  const count=28;
-  for(let i=0;i<count;i++){
-    const x=(i+.5)/count*width,side=i%2?1:-1,spread=(x-width/2)/(width/2);
-    const dx=Math.round(spread*46+(i%3-1)*10),dy=Math.round(side*(26+(i*17%5)*9));
-    const spark=document.createElement('i');
-    spark.className='security-loading-spark'+(i%3===0?' is-star':'');spark.setAttribute('aria-hidden','true');
-    if(i%3===0)spark.textContent='✦';
-    spark.style.cssText='left:'+Math.round(x)+'px;top:'+Math.round(height/2)+'px;--dx:'+dx+'px;--dy:'+dy+'px;--delay:'+(i%4)*30+'ms';
-    host.appendChild(spark);
-  }
+  host.classList?.add('is-done');
   return true;
 }
 function familyStartProgress(){
@@ -4433,7 +4422,7 @@ function familyStartProgress(){
     finish(){
       target=100;
       const wait=Math.max(0,FAMILY_START_MIN_MS-(performance.now()-started));
-      return new Promise(resolve=>setTimeout(()=>{stop();paint(100);setTimeout(resolve,familyStartSparkles(track)?FAMILY_START_SPARK_MS:FAMILY_START_HOLD_MS)},wait));
+      return new Promise(resolve=>setTimeout(()=>{stop();paint(100);setTimeout(resolve,familyStartDone(track)?FAMILY_START_DONE_MS:FAMILY_START_HOLD_MS)},wait));
     },
     stop
   };

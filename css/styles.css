@@ -172,6 +172,9 @@
   --gold-hairline:rgba(176,158,112,.22);
   --gold-rule:rgba(154,138,94,.7);
   --spark-gold:#e2b54a;
+  /* Fin de la barre d'ouverture : pastille ivoire cerclée d'or, coche vert profond. */
+  --login-ivory:#fffdf4;
+  --login-check:#175330;
   --deep-green-button:linear-gradient(180deg,#2f6345,#1f4630);
   --whats-new-veil:rgba(246,244,237,.46);
 }
@@ -3658,19 +3661,23 @@ html[data-family-start] .security-modal.is-resuming{margin-top:clamp(32px,calc(v
 html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
 .security-loading-fill{display:block;width:var(--security-progress);height:100%;border-radius:inherit;background:var(--login-button-bg)}
-/* Barre pleine : elle éclate. Halo doré, gonflement puis disparition, pendant qu'une gerbe d'étincelles
-   (points et étoiles dorés, comme au glisser d'une course sur un autre jour) part de toute sa longueur. */
+/* Barre pleine (classe is-done) : la barre se resserre en une pastille ivoire cerclée d'or où se trace
+   une coche verte, pendant que six éclats dorés s'ouvrent autour. Aucune animation si elles sont réduites. */
 .security-loading{position:relative}
-.security-loading.is-bursting .security-loading-track{animation:securityLoadingBurst .6s cubic-bezier(.3,.7,.4,1) forwards}
-@keyframes securityLoadingBurst{
-  0%{transform:none;opacity:1;box-shadow:0 0 0 0 rgba(226,181,74,0)}
-  30%{transform:scale(1.07,1.45);opacity:1;box-shadow:0 0 22px 6px rgba(226,181,74,.75);filter:brightness(1.35)}
-  100%{transform:scale(1.18,0);opacity:0;box-shadow:0 0 30px 10px rgba(226,181,74,0)}
-}
-.security-loading-spark{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--spark-gold);box-shadow:0 0 8px 2px rgba(255,214,102,.85);pointer-events:none;opacity:0;animation:securityLoadingSpark .9s var(--delay,0s) cubic-bezier(.15,.7,.3,1) both}
-.security-loading-spark.is-star{width:auto;height:auto;margin:-9px 0 0 -7px;border-radius:0;background:none;box-shadow:none;color:var(--spark-gold);font-size:18px;font-style:normal;line-height:1;text-shadow:0 0 8px rgba(255,214,102,.95)}
-@keyframes securityLoadingSpark{0%{opacity:0;transform:scale(.3)}20%{opacity:1;transform:scale(1.2)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6) rotate(140deg)}}
-@media (prefers-reduced-motion:reduce){.security-loading-spark{display:none}.security-loading.is-bursting .security-loading-track{animation:none}}
+.security-loading-done,.security-loading-ray{position:absolute;left:50%;top:50%;opacity:0;pointer-events:none}
+.security-loading-done{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--login-ivory);box-shadow:0 6px 16px rgba(23,83,48,.18),inset 0 0 0 1.5px var(--spark-gold)}
+.security-loading-done svg{width:26px;height:26px}
+.security-loading-done path{fill:none;stroke:var(--login-check);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22}
+.security-loading-ray{width:3px;height:9px;margin:-4.5px 0 0 -1.5px;border-radius:2px;background:var(--spark-gold);transform:rotate(var(--ray)) translateY(-25px)}
+.security-loading.is-done .security-loading-track{margin:0 auto;animation:securityLoadingShrink .45s cubic-bezier(.6,0,.3,1) forwards}
+.security-loading.is-done .security-loading-done{animation:securityLoadingDone .42s cubic-bezier(.3,1.5,.5,1) .35s forwards}
+.security-loading.is-done .security-loading-done path{animation:securityLoadingCheck .45s cubic-bezier(.6,0,.2,1) .6s forwards}
+.security-loading.is-done .security-loading-ray{animation:securityLoadingRay .55s cubic-bezier(.2,.7,.3,1) .62s forwards}
+@keyframes securityLoadingShrink{to{width:44px;opacity:0}}
+@keyframes securityLoadingDone{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+@keyframes securityLoadingCheck{to{stroke-dashoffset:0}}
+@keyframes securityLoadingRay{0%{opacity:0;transform:rotate(var(--ray)) translateY(-25px) scaleY(.4)}35%{opacity:1}100%{opacity:0;transform:rotate(var(--ray)) translateY(-40px) scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.security-loading.is-done .security-loading-track,.security-loading.is-done .security-loading-done,.security-loading.is-done .security-loading-done path,.security-loading.is-done .security-loading-ray{animation:none}}
 .password-panel[hidden]{display:none}
 .security-modal .field{margin:calc(14px + var(--login-air) * .1) 0 0}
 .security-modal .field:first-child{margin-top:0}

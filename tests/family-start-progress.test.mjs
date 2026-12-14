@@ -38,25 +38,30 @@ test('famille : la barre de l’écran Bonjour n’affiche aucun pourcentage',()
   assert.doesNotMatch(css,/security-loading-value/);
   assert.doesNotMatch(fn,/security-loading-value/);
 });
-test('famille : barre pleine, la barre éclate en étincelles dorées puis Ma liste après l’éclat',async()=>{
-  const sparks=[];
+test('famille : barre pleine, pastille cochée et éclats dorés puis Ma liste après l’animation',async()=>{
   const classes=[];
-  const host={offsetWidth:280,offsetHeight:22,appendChild:s=>sparks.push(s),classList:{add:c=>classes.push(c)}};
+  const host={classList:{add:c=>classes.push(c)}};
   const track={parentElement:host,style:{setProperty(){}},setAttribute(){}};
   const timers=[];
-  const c={document:{querySelector:()=>track,createElement:()=>({style:{},setAttribute(){}})},performance:{now:()=>2500},
+  const c={document:{querySelector:()=>track},performance:{now:()=>2500},
     requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:(cb,ms)=>{timers.push({cb,ms});return timers.length},Math};
   vm.createContext(c);vm.runInContext(fn+';this.familyStartProgress=familyStartProgress;',c);
   const end=c.familyStartProgress().finish();
   timers[0].cb();
-  assert.equal(sparks.length,28);
-  assert.deepEqual(classes,['is-bursting'],'la barre elle-même éclate');
-  assert.ok(sparks.every(s=>s.className.startsWith('security-loading-spark')));
-  assert.ok(sparks.some(s=>s.className.includes('is-star')));
-  assert.equal(timers[1].ms,950,'Ma liste attend la fin de l’éclat');
+  assert.deepEqual(classes,['is-done']);
+  assert.equal(timers[1].ms,1150,'Ma liste attend la fin de la coche');
   timers[1].cb();await end;
-  // Animations réduites : aucune étincelle, attente courte habituelle.
-  sparks.length=0;timers.length=0;c.matchMedia=()=>({matches:true});
+  // Animations réduites : aucune animation, attente courte habituelle.
+  timers.length=0;c.matchMedia=()=>({matches:true});
   c.familyStartProgress().finish();timers[0].cb();
-  assert.equal(sparks.length,0);assert.equal(classes.length,1);assert.equal(timers[1].ms,150);
+  assert.equal(classes.length,1);assert.equal(timers[1].ms,150);
+});
+test('famille : pastille cochée et six éclats présents dans l’écran Bonjour, sans étincelles de l’ancien effet',()=>{
+  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
+  assert.match(index,/<span class="security-loading-done" aria-hidden="true">/);
+  assert.equal((index.match(/class="security-loading-ray"/g)||[]).length,6);
+  assert.match(css,/\.security-loading\.is-done \.security-loading-done\{/);
+  assert.match(css,/prefers-reduced-motion:reduce\)\{\.security-loading\.is-done/);
+  assert.doesNotMatch(css+index+fn,/security-loading-spark|is-bursting/);
 });
