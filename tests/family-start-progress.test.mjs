@@ -38,9 +38,10 @@ test('famille : la barre de l’écran Bonjour n’affiche aucun pourcentage',()
   assert.doesNotMatch(css,/security-loading-value/);
   assert.doesNotMatch(fn,/security-loading-value/);
 });
-test('famille : barre pleine, éclat doré autour de la barre puis Ma liste après l’éclat',async()=>{
+test('famille : barre pleine, la barre éclate en étincelles dorées puis Ma liste après l’éclat',async()=>{
   const sparks=[];
-  const host={offsetWidth:280,offsetHeight:22,appendChild:s=>sparks.push(s)};
+  const classes=[];
+  const host={offsetWidth:280,offsetHeight:22,appendChild:s=>sparks.push(s),classList:{add:c=>classes.push(c)}};
   const track={parentElement:host,style:{setProperty(){}},setAttribute(){}};
   const timers=[];
   const c={document:{querySelector:()=>track,createElement:()=>({style:{},setAttribute(){}})},performance:{now:()=>2500},
@@ -48,12 +49,14 @@ test('famille : barre pleine, éclat doré autour de la barre puis Ma liste apr�
   vm.createContext(c);vm.runInContext(fn+';this.familyStartProgress=familyStartProgress;',c);
   const end=c.familyStartProgress().finish();
   timers[0].cb();
-  assert.equal(sparks.length,14);
-  assert.ok(sparks.every(s=>s.className==='security-loading-spark'));
-  assert.equal(timers[1].ms,750,'Ma liste attend la fin de l’éclat');
+  assert.equal(sparks.length,28);
+  assert.deepEqual(classes,['is-bursting'],'la barre elle-même éclate');
+  assert.ok(sparks.every(s=>s.className.startsWith('security-loading-spark')));
+  assert.ok(sparks.some(s=>s.className.includes('is-star')));
+  assert.equal(timers[1].ms,950,'Ma liste attend la fin de l’éclat');
   timers[1].cb();await end;
   // Animations réduites : aucune étincelle, attente courte habituelle.
   sparks.length=0;timers.length=0;c.matchMedia=()=>({matches:true});
   c.familyStartProgress().finish();timers[0].cb();
-  assert.equal(sparks.length,0);assert.equal(timers[1].ms,150);
+  assert.equal(sparks.length,0);assert.equal(classes.length,1);assert.equal(timers[1].ms,150);
 });

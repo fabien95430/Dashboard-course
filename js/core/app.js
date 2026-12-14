@@ -4392,18 +4392,23 @@ renderSettingsPage=function(){
    (session, liste, icônes) et reste au moins FAMILY_START_MIN_MS à l'écran ; jamais au-delà du
    chargement réel. Le délai final passe par setTimeout : une page lancée en arrière-plan (sans
    images d'animation) va quand même au bout. Barre pleine : éclat doré du glisser d'une course
-   (Historique), puis Ma liste une fois l'éclat terminé. */
-const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150,FAMILY_START_SPARK_MS=750;
-// Étincelles autour de la barre, réparties sur une ellipse ; décor seul, absent si les animations sont réduites.
+   (Historique) : la barre éclate en une gerbe d'étincelles, puis Ma liste une fois l'éclat terminé. */
+const FAMILY_START_MIN_MS=2000,FAMILY_START_HOLD_MS=150,FAMILY_START_SPARK_MS=950;
+// Éclatement de la barre : étincelles réparties sur toute sa longueur, projetées vers l'extérieur
+// (une sur trois en étoile) ; décor seul, absent si les animations sont réduites.
 function familyStartSparkles(track){
   const host=track?.parentElement;
   if(!host||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false;
   const width=host.offsetWidth,height=host.offsetHeight;if(!width||!height)return false;
-  const cx=width/2,cy=height/2,rx=width/2+12,ry=height/2+10,count=14;
+  host.classList?.add('is-bursting');
+  const count=28;
   for(let i=0;i<count;i++){
-    const angle=i/count*Math.PI*2,x=Math.cos(angle)*rx,y=Math.sin(angle)*ry,spark=document.createElement('i');
-    spark.className='security-loading-spark';spark.setAttribute('aria-hidden','true');
-    spark.style.cssText='left:'+Math.round(cx+x*.6-2.5)+'px;top:'+Math.round(cy+y*.6-2.5)+'px;--dx:'+Math.round(x*.4)+'px;--dy:'+Math.round(y*.4)+'px;animation-delay:'+(i%3)*40+'ms';
+    const x=(i+.5)/count*width,side=i%2?1:-1,spread=(x-width/2)/(width/2);
+    const dx=Math.round(spread*46+(i%3-1)*10),dy=Math.round(side*(26+(i*17%5)*9));
+    const spark=document.createElement('i');
+    spark.className='security-loading-spark'+(i%3===0?' is-star':'');spark.setAttribute('aria-hidden','true');
+    if(i%3===0)spark.textContent='✦';
+    spark.style.cssText='left:'+Math.round(x)+'px;top:'+Math.round(height/2)+'px;--dx:'+dx+'px;--dy:'+dy+'px;--delay:'+(i%4)*30+'ms';
     host.appendChild(spark);
   }
   return true;
