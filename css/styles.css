@@ -3020,7 +3020,9 @@ body{
 .list-view #listItems:has(>.list-category-heading) .list-row:not(.is-removing){min-height:62px!important}
 .list-view .list-row:not(:last-child):not(:has(+.list-category-heading))::after{content:'';position:absolute;left:107px;right:6px;bottom:0;height:1px;background:linear-gradient(90deg,rgba(7,62,44,.13),rgba(7,62,44,.13) 70%,rgba(7,62,44,0));pointer-events:none}
 .list-view .list-row.is-purchased::after,.list-view .list-row.is-deleting::after,.list-view .list-row.is-drag-preview::after{display:none}
-.list-view .list-row.is-drag-preview{background:#fff!important;border-radius:22px!important}
+/* Aperçu de la ligne déplacée (placé dans .list-view) : reste flottant et suit le doigt sans transition ; l'atterrissage garde .is-settling. */
+.list-view .list-row.is-drag-preview{position:fixed;background:#fff!important;border-radius:22px!important}
+.list-view .list-row.is-drag-preview:not(.is-settling){transition:none}
 .list-view .list-icon{width:48px!important;height:48px!important;filter:drop-shadow(0 6px 8px rgba(43,61,50,.14))}
 .list-view .list-icon .sprite{width:46px!important;height:46px!important}
 .list-view .list-name{font-family:"Baskerville","Iowan Old Style",Georgia,serif!important;font-size:17.5px!important;line-height:1.22!important;font-weight:600!important;letter-spacing:-.25px!important;color:#263f30!important}
