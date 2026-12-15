@@ -65,3 +65,9 @@ test('famille : pastille cochée et six éclats présents dans l’écran Bonjou
   assert.match(css,/prefers-reduced-motion:reduce\)\{\.security-loading\.is-done/);
   assert.doesNotMatch(css+index+fn,/security-loading-spark|is-bursting/);
 });
+test('famille : pastille de 96 px centrée sur la barre, « Bonjour » remonté de 8 px sans déplacer la barre',()=>{
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
+  assert.match(css,/\.security-loading-done\{[^}]*width:96px;height:96px;margin:-48px 0 0 -48px;/);
+  assert.match(css,/--security-greeting-lift:8px;/);
+  assert.match(css,/html\[data-family-start\] \.security-modal\.is-resuming h3,html\[data-family-start\] \.security-modal\.is-resuming \.security-card-copy\{transform:translateY\(calc\(var\(--security-greeting-lift\) \* -1\)\)\}/);
+});

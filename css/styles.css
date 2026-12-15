@@ -175,6 +175,7 @@
   /* Fin de la barre d'ouverture : pastille ivoire cerclée d'or, coche vert profond. */
   --login-ivory:#fffdf4;
   --login-check:#175330;
+  --security-greeting-lift:8px;
   --deep-green-button:linear-gradient(180deg,#2f6345,#1f4630);
   --whats-new-veil:rgba(246,244,237,.46);
 }
@@ -3657,6 +3658,8 @@ html:not([data-unlock-updated]) .security-modal.is-resuming .security-loading{
 }
 /* Ouverture famille : bloc « Bonjour » + barre descendu sur le mur, au-dessus du décor. */
 html[data-family-start] .security-modal.is-resuming{margin-top:clamp(32px,calc(var(--security-screen-height) * .08),80px)}
+/* « Bonjour » et sa phrase remontés pour laisser la place à la pastille ; la barre ne bouge pas. */
+html[data-family-start] .security-modal.is-resuming h3,html[data-family-start] .security-modal.is-resuming .security-card-copy{transform:translateY(calc(var(--security-greeting-lift) * -1))}
 /* La barre n'est montrée qu'aux comptes famille ; ailleurs l'emplacement reste vide le temps du choix d'écran. */
 html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
@@ -3665,18 +3668,18 @@ html:not([data-family-start]) .security-loading-track{visibility:hidden}
    une coche verte, pendant que six éclats dorés s'ouvrent autour. Aucune animation si elles sont réduites. */
 .security-loading{position:relative}
 .security-loading-done,.security-loading-ray{position:absolute;left:50%;top:50%;opacity:0;pointer-events:none}
-.security-loading-done{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--login-ivory);box-shadow:0 6px 16px rgba(23,83,48,.18),inset 0 0 0 1.5px var(--spark-gold)}
-.security-loading-done svg{width:26px;height:26px}
+.security-loading-done{display:flex;align-items:center;justify-content:center;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:var(--login-ivory);box-shadow:0 6px 16px rgba(23,83,48,.18),inset 0 0 0 1.5px var(--spark-gold)}
+.security-loading-done svg{width:54px;height:54px}
 .security-loading-done path{fill:none;stroke:var(--login-check);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22}
-.security-loading-ray{width:3px;height:9px;margin:-4.5px 0 0 -1.5px;border-radius:2px;background:var(--spark-gold);transform:rotate(var(--ray)) translateY(-25px)}
+.security-loading-ray{width:4px;height:13px;margin:-6.5px 0 0 -2px;border-radius:2px;background:var(--spark-gold);transform:rotate(var(--ray)) translateY(-50px)}
 .security-loading.is-done .security-loading-track{margin:0 auto;animation:securityLoadingShrink .45s cubic-bezier(.6,0,.3,1) forwards}
 .security-loading.is-done .security-loading-done{animation:securityLoadingDone .42s cubic-bezier(.3,1.5,.5,1) .35s forwards}
 .security-loading.is-done .security-loading-done path{animation:securityLoadingCheck .45s cubic-bezier(.6,0,.2,1) .6s forwards}
 .security-loading.is-done .security-loading-ray{animation:securityLoadingRay .55s cubic-bezier(.2,.7,.3,1) .62s forwards}
-@keyframes securityLoadingShrink{to{width:44px;opacity:0}}
+@keyframes securityLoadingShrink{to{width:92px;opacity:0}}
 @keyframes securityLoadingDone{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
 @keyframes securityLoadingCheck{to{stroke-dashoffset:0}}
-@keyframes securityLoadingRay{0%{opacity:0;transform:rotate(var(--ray)) translateY(-25px) scaleY(.4)}35%{opacity:1}100%{opacity:0;transform:rotate(var(--ray)) translateY(-40px) scaleY(1)}}
+@keyframes securityLoadingRay{0%{opacity:0;transform:rotate(var(--ray)) translateY(-50px) scaleY(.4)}35%{opacity:1}100%{opacity:0;transform:rotate(var(--ray)) translateY(-70px) scaleY(1)}}
 @media (prefers-reduced-motion:reduce){.security-loading.is-done .security-loading-track,.security-loading.is-done .security-loading-done,.security-loading.is-done .security-loading-done path,.security-loading.is-done .security-loading-ray{animation:none}}
 .password-panel[hidden]{display:none}
 .security-modal .field{margin:calc(14px + var(--login-air) * .1) 0 0}
