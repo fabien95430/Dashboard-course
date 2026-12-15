@@ -1868,7 +1868,8 @@ function bindListReorder(root){
         const sourceIcon=row.querySelector('.list-icon'),previewIcon=preview.querySelector('.list-icon');let iconPlaceholder=null;
         if(sourceIcon&&previewIcon){iconPlaceholder=sourceIcon.cloneNode(false);sourceIcon.replaceWith(iconPlaceholder);previewIcon.replaceWith(sourceIcon)}
         preview.style.left=startRect.left+'px';preview.style.top=startRect.top+'px';preview.style.width=startRect.width+'px';preview.style.height=startRect.height+'px';
-        document.body.appendChild(preview);row.classList.add('is-drag-origin','is-reorder-dragging');root.classList.add('is-reordering');window.CoursesHaptics?.play('tick');
+        // Aperçu placé dans Ma liste (position fixe) : il garde les styles de ligne de .list-view.
+        (root.closest('.list-view')||document.body).appendChild(preview);row.classList.add('is-drag-origin','is-reorder-dragging');root.classList.add('is-reordering');window.CoursesHaptics?.play('tick');
         try{row.setPointerCapture(pointerId)}catch(_){}
         const grabOffsetY=startClientY-startRect.top;let lastClientY=startClientY;
         const movePreview=top=>{preview.style.transform='translate3d(0,'+(top-startRect.top)+'px,0) scale(1.015)'};
