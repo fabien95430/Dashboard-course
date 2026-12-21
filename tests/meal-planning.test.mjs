@@ -56,12 +56,15 @@ test('Catalogue : un bouton « ••• » qui s’ouvre en tuile autour de Pla
   assert.match(read('css/styles.css'),/\.catalog-actions\.is-open \.catalog-actions-tile\{top:-5px;right:-5px;width:118px;height:56px;/);
 });
 
-test('ajout d’un plat : « Sélection validée » propose le jour sans bloquer l’ajout à Ma liste',()=>{
+test('ajout d’un plat en deux temps : carte du jour, puis « Sélection validée », sans bloquer l’ajout à Ma liste',()=>{
   assert.doesNotMatch(dishes,/Ajout à Ma liste en cours/);
   const confirm=dishes.slice(dishes.indexOf('async function confirmDishAdd(){'),dishes.indexOf('// Accès public à la fiche'));
-  // L'ajout part avant la carte : le choix du jour ne l'attend jamais.
-  assert.ok(confirm.indexOf('operation=Promise.resolve(addSelected())')<confirm.indexOf('await confirmationChoice(dish);'));
-  assert.match(dishes,/if\(typeof pickDay!=='function'\|\|!layer\)return waitMs\(DISH_CONFIRM_FEEDBACK_MS\);/);
+  // L'ajout part avant la carte du jour : le choix ne l'attend jamais.
+  const add=confirm.indexOf('operation=Promise.resolve(addSelected())'),plan=confirm.indexOf('const plan=await planningChoice(dish);');
+  const validated=confirm.indexOf("startConfirmationFeedback(plan?.label||'');"),wait=confirm.indexOf('await waitMs(DISH_CONFIRM_FEEDBACK_MS);');
+  assert.ok(add>0&&add<plan&&plan<validated&&validated<wait,'ajout, puis jour, puis « Sélection validée » habituelle');
+  assert.match(dishes,/layer\.className='dish-confirm-feedback-layer dish-plan-layer';/,'même carte que « Sélection validée »');
+  assert.match(read('css/dish-detail.css'),/#dishDialog\.is-plan-choice \.dish-plan-layer\{animation:dishConfirmFeedback \.48s/,'même entrée');
   const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
   assert.match(picker,/let day=presetDay&&presetDay>=iso\(today\(\)\)\?presetDay:'',meal='soir';/,'Soir par défaut, aucun jour imposé');
   assert.match(picker,/<button type="button" data-meal="midi">Midi<\/button><button type="button" data-meal="soir">Soir<\/button>/,'Midi et Soir visibles dès l’ouverture');

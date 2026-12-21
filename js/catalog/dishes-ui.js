@@ -1070,12 +1070,13 @@ function confirmationLayer(){
   layer=document.createElement('div');
   layer.className='dish-confirm-feedback-layer';
   layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<span class="dish-confirm-feedback-mark">✓</span><strong>Sélection validée</strong><div class="dish-confirm-plan"></div>';
+  layer.innerHTML='<span class="dish-confirm-feedback-mark">✓</span><strong>Sélection validée</strong><small hidden></small>';
   dishDialog.appendChild(layer);
   return layer;
 }
-function startConfirmationFeedback(){
-  confirmationLayer();
+function startConfirmationFeedback(note=''){
+  const small=confirmationLayer().querySelector('small');
+  small.textContent=note;small.hidden=!note;
   dishDialog.classList.add('is-confirm-feedback');
   dishConfirmButton.classList.add('is-busy');
   dishConfirmButton.disabled=true;
@@ -1084,14 +1085,22 @@ function startConfirmationFeedback(){
   dishConfirmButton.querySelector('svg use')?.setAttribute('href','#i-check');
   window.CoursesHaptics?.vibrate([8,24,8]);
 }
-// Choix du jour (Planning des plats, js/catalog/meal-planning.js) dans la carte « Sélection validée ».
-// L'ajout à Ma liste est déjà lancé : la carte attend seulement « Sans jour » ou « Valider ».
-function confirmationChoice(dish){
+// Premier temps : carte du jour (Planning des plats, js/catalog/meal-planning.js), même gabarit que
+// « Sélection validée ». L'ajout à Ma liste est déjà lancé : la carte attend « Sans jour » ou « Valider ».
+async function planningChoice(dish){
   const pickDay=window.COURSES_MEAL_PLANNING?.pickDay;
-  const layer=dishDialog.querySelector('.dish-confirm-feedback-layer');
-  if(typeof pickDay!=='function'||!layer)return waitMs(DISH_CONFIRM_FEEDBACK_MS);
-  layer.classList.add('has-planning');layer.removeAttribute('aria-hidden');layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Sélection validée');
-  return Promise.resolve(pickDay(layer.querySelector('.dish-confirm-plan'),{dish:dish.name})).catch(()=>null);
+  if(typeof pickDay!=='function')return null;
+  const layer=document.createElement('div');
+  layer.className='dish-confirm-feedback-layer dish-plan-layer';
+  layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Prévoir ce plat');
+  dishDialog.appendChild(layer);
+  dishDialog.classList.add('is-plan-choice');
+  const choice=await Promise.resolve(pickDay(layer,{dish:dish.name})).catch(()=>null);
+  layer.classList.add('is-leaving');
+  await waitMs(160);
+  layer.remove();
+  // is-plan-choice reste posée jusqu'à « Sélection validée » : le flou du fond ne s'interrompt pas.
+  return choice;
 }
 function endConfirmationFeedback(){
   dishDialog.classList.remove('is-confirm-feedback');
@@ -1125,8 +1134,11 @@ async function confirmDishAdd(){
   }
   busyDish=dish.name;
   document.documentElement.classList.add('is-dish-background-sync');
-  startConfirmationFeedback();
-  await confirmationChoice(dish);
+  const plan=await planningChoice(dish);
+  // Second temps : la carte « Sélection validée » habituelle, avec le jour prévu s'il y en a un.
+  startConfirmationFeedback(plan?.label||'');
+  dishDialog.classList.remove('is-plan-choice');
+  await waitMs(DISH_CONFIRM_FEEDBACK_MS);
   endConfirmationFeedback();
   hideDishSheet();
   const outcome=await operation;

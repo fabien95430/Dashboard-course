@@ -3101,7 +3101,7 @@ body{
 .catalog-view .catalog-actions .icon-btn{position:absolute;top:0;right:0;width:46px;height:46px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;box-shadow:none;color:#073e2c;transition:transform .55s cubic-bezier(.3,1.35,.45,1),opacity .25s}
 .catalog-view .catalog-actions .icon-btn svg{width:26px;height:26px}
 .catalog-view .catalog-actions .catalog-actions-more svg{fill:currentColor;stroke:none}
-.catalog-view .catalog-actions .catalog-actions-planning svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.catalog-view .catalog-actions .catalog-actions-planning svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .catalog-actions.is-open .catalog-actions-more{opacity:0;transform:scale(.4);pointer-events:none}
 .catalog-view .catalog-actions .catalog-actions-item{opacity:0;transform:scale(.4);pointer-events:none}
 .catalog-view .catalog-actions .catalog-actions-planning{transform:translateX(-10px) scale(.4)}

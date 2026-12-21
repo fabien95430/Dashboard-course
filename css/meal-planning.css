@@ -3,7 +3,7 @@
 
 /* Bande de 7 jours façon calendrier : lettre du jour, puis la date dans un rond. */
 .meal-plan-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.meal-plan-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0 0;border:0;background:none;color:#1d3a2a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
+.meal-plan-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d3a2a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .meal-plan-day small{color:#8a948e;font-size:12px;font-weight:700}
 .meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;transition:background .18s,color .18s,transform .18s}
@@ -11,18 +11,18 @@
 .meal-plan-day.is-active b{background:linear-gradient(160deg,#167b43,#0a6336);color:#fff;box-shadow:0 6px 14px rgba(15,113,61,.22);transform:scale(1.04)}
 .meal-plan-day:disabled{opacity:.4}
 
-/* Choix du jour dans la carte « Sélection validée » de la fiche plat (js/catalog/dishes-ui.js). */
-.meal-plan-picker{width:100%;margin-top:8px;padding-top:10px;border-top:1px solid rgba(20,45,31,.08)}
-.meal-plan-picker-label{margin:0 0 6px;text-align:center;color:#718078;font-size:12px;font-weight:700}
-.meal-plan-picker-label.is-done{color:#1f6b40}
+/* Premier temps de l'ajout d'un plat : carte du jour, même gabarit que « Sélection validée » (js/catalog/dishes-ui.js). */
+.meal-plan-picker{width:100%;display:flex;flex-direction:column}
+.meal-plan-picker-title{margin:0 0 14px;text-align:center;color:#173126;font-size:18px;line-height:1.1;font-weight:850}
+.meal-plan-picker-title.is-done{color:#1f6b40}
 .meal-plan-picker .meal-plan-day small{font-size:10.5px}
-.meal-plan-picker .meal-plan-day b{width:30px;height:30px;font-size:14px}
-.meal-plan-meals{display:flex;justify-content:center;gap:6px;margin-top:8px}
-.meal-plan-meals button{height:28px;padding:0 14px;border:0;border-radius:14px;background:rgba(32,46,37,.055);box-shadow:inset 0 0 0 1.5px transparent;color:#5d6a62;font-size:12.5px;font-weight:700}
+.meal-plan-picker .meal-plan-day b{width:31px;height:31px;font-size:14.5px}
+.meal-plan-meals{display:flex;justify-content:center;gap:8px;margin:0 0 18px}
+.meal-plan-meals button{height:32px;padding:0 18px;border:0;border-radius:14px;background:rgba(32,46,37,.055);box-shadow:inset 0 0 0 1.5px transparent;color:#5d6a62;font-size:12.5px;font-weight:700}
 .meal-plan-meals button[data-meal="midi"].is-active{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1.5px #d4a63a}
 .meal-plan-meals button[data-meal="soir"].is-active{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1.5px #2f7a4d}
-.meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.meal-plan-actions button{height:40px;border:0;border-radius:12px;background:rgba(32,46,37,.05);color:#4d5a52;font-size:14.5px;font-weight:700}
+.meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.meal-plan-actions button{height:44px;border:0;border-radius:12px;background:rgba(32,46,37,.05);color:#4d5a52;font-size:14.5px;font-weight:700}
 .meal-plan-actions button[data-plan-action="ok"]{background:rgba(47,122,77,.13);color:#1f6b40}
 .meal-plan-actions button:disabled{opacity:.45}
 
@@ -55,8 +55,6 @@
 .meal-plan-empty{display:flex;align-items:center;justify-content:space-between;width:100%;margin:0 0 8px;padding:13px 14px;border:1.5px dashed rgba(47,107,71,.25);border-radius:20px;background:transparent;color:#7b867f;font-size:var(--fs-text);transition:box-shadow .22s ease,background .22s ease}
 .meal-plan-empty b{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#2f6b47;color:#fff;font-size:18px;font-weight:600}
 .meal-plan-empty:disabled{border-style:solid;border-color:rgba(20,45,31,.06)}
-.meal-plan-block.is-drop-target .meal-plan-row:not(.is-drag-source) .meal-plan-face,.meal-plan-block.is-drop-target .meal-plan-empty{box-shadow:0 0 0 3px rgba(47,122,77,.18)}
-.meal-plan-block.is-drop-target .meal-plan-empty{background:rgba(220,235,223,.5)}
 
 /* Glisser vers la gauche : comme Ma liste, le côté droit de la tuile passe en fondu rosé et révèle la corbeille. */
 .meal-plan-remove{position:absolute;top:50%;right:6px;width:52px;height:40px;padding:0;border:1px solid rgba(194,54,65,.09);border-radius:14px;display:grid;place-items:center;background:rgba(244,205,210,.30);color:#cf4050;box-shadow:inset 0 1px rgba(255,255,255,.55);opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(10px,-50%,0);transition:opacity .18s ease,transform .2s ease,visibility .18s}
@@ -73,8 +71,11 @@
 .meal-plan-ghost .meal-plan-face{transition:box-shadow .22s ease}
 .meal-plan-ghost.is-lifted{scale:1.02}
 .meal-plan-ghost.is-lifted .meal-plan-face{box-shadow:0 16px 34px rgba(43,61,50,.22)}
+.meal-plan-ghost.is-returning{transition:translate .2s cubic-bezier(.25,.1,.25,1),scale .22s ease}
+.meal-plan-ghost.is-snapped{scale:1;transition:translate .26s cubic-bezier(.25,.1,.25,1),scale .26s cubic-bezier(.25,.1,.25,1)}
+.meal-plan-ghost.is-snapped .meal-plan-face{box-shadow:0 8px 20px rgba(43,61,50,.14)}
 .meal-plan-ghost.is-landing{scale:1;transition:translate .34s cubic-bezier(.25,.1,.25,1),scale .34s cubic-bezier(.25,.1,.25,1)}
 .meal-plan-ghost.is-landing .meal-plan-face{box-shadow:0 0 0 rgba(43,61,50,0);transition:box-shadow .34s ease}
 @media (prefers-reduced-motion:reduce){
-  .meal-plan-row,.meal-plan-ghost,.meal-plan-ghost.is-landing{transition:none}
+  .meal-plan-row,.meal-plan-ghost,.meal-plan-ghost.is-snapped,.meal-plan-ghost.is-landing{transition:none}
 }

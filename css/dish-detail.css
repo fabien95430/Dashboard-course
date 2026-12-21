@@ -416,16 +416,24 @@
   font-weight:900;
 }
 #dishDialog .dish-confirm-feedback-layer strong{color:#173126;font-size:18px;line-height:1.1;font-weight:850}
-/* Avec le choix du jour (js/catalog/meal-planning.js) : carte un peu plus large, qui reçoit les touchers. */
-#dishDialog .dish-confirm-feedback-layer.has-planning{width:min(84vw,310px);padding:18px 14px 14px;pointer-events:auto}
-#dishDialog .dish-confirm-plan:empty{display:none}
-#dishDialog .dish-confirm-plan{width:100%}
+#dishDialog .dish-confirm-feedback-layer small{color:#718078;font-size:12px;line-height:1.2;font-weight:650}
+#dishDialog .dish-confirm-feedback-layer small[hidden]{display:none}
+/* Choix du jour puis « Sélection validée » : deux cartes de même taille, sur un fond flouté. */
+#dishDialog .dish-confirm-feedback-layer{width:min(82vw,300px);height:288px;justify-content:center}
+#dishDialog .dish-plan-layer{padding:22px 18px 18px}
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{content:'';position:fixed;inset:0;z-index:29;background:rgba(244,247,242,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;animation:dishConfirmBlur .24s ease both}
+@keyframes dishConfirmBlur{from{opacity:0}to{opacity:1}}
+/* Premier temps : choix du jour (js/catalog/meal-planning.js), même carte et même entrée que « Sélection validée ». */
+#dishDialog .dish-plan-layer{gap:0;pointer-events:auto}
+#dishDialog.is-plan-choice .dish-plan-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
+#dishDialog.is-plan-choice .dish-plan-layer.is-leaving{animation:dishPlanLeave .16s ease both}
+@keyframes dishPlanLeave{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
 #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
-#dishDialog.is-confirm-feedback .dish-sheet-list,
-#dishDialog.is-confirm-feedback .dish-sheet-head,
-#dishDialog.is-confirm-feedback .dish-sheet-note{opacity:.22!important;transition:opacity .16s ease!important;pointer-events:none!important}
-#dishDialog.is-confirm-feedback .dish-sheet-close,
-#dishDialog.is-confirm-feedback .dish-sheet-favorite{opacity:.3!important;pointer-events:none!important}
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-list,
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-head,
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-note{opacity:.22!important;transition:opacity .16s ease!important;pointer-events:none!important}
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-close,
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-favorite{opacity:.3!important;pointer-events:none!important}
 #dishDialog.is-confirm-feedback .dish-ingredient.is-already-listed .dish-ingredient-name::after,
 #dishDialog.is-confirm-feedback .dish-ingredient.is-partially-listed .dish-ingredient-name::after{display:none!important;content:none!important}
 #dishDialog.is-confirm-feedback .dish-sheet-add{
@@ -443,5 +451,5 @@ html.is-dish-background-sync #dishes .dish-card{pointer-events:none}
   100%{opacity:1;transform:translate(-50%,-50%) scale(1)}
 }
 @media(prefers-reduced-motion:reduce){
-  #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer{animation:none;opacity:1;transform:translate(-50%,-50%)}
+  #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer,#dishDialog.is-plan-choice .dish-plan-layer{animation:none;opacity:1;transform:translate(-50%,-50%)}
 }

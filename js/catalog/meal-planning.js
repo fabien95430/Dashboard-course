@@ -133,7 +133,7 @@ async function connectShared({newConnection=false}={}){
 function ensureStyles(){
   if(document.querySelector('link[data-meal-planning]'))return;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1030';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1031';link.dataset.mealPlanning='style';
   document.head.appendChild(link);
 }
 function toast(message){
@@ -189,17 +189,19 @@ function pickDay(container,{dish}={}){
   ensureStyles();
   let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal='soir';
   presetDay='';
-  container.innerHTML='<div class="meal-plan-picker"><p class="meal-plan-picker-label"></p><div class="meal-plan-picker-days"></div>'+
+  // Ordre de la carte : titre, Midi / Soir, puis les jours, et les boutons en bas.
+  container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title"></strong>'+
     '<div class="meal-plan-meals" role="group" aria-label="Repas"><button type="button" data-meal="midi">Midi</button><button type="button" data-meal="soir">Soir</button></div>'+
+    '<div class="meal-plan-picker-days"></div>'+
     '<div class="meal-plan-actions"><button type="button" data-plan-action="none">Sans jour</button><button type="button" data-plan-action="ok">Valider</button></div></div>';
-  const label=container.querySelector('.meal-plan-picker-label'),ok=container.querySelector('[data-plan-action="ok"]');
+  const label=container.querySelector('.meal-plan-picker-title'),ok=container.querySelector('[data-plan-action="ok"]');
   const paint=()=>{
     container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
     container.querySelectorAll('[data-meal]').forEach(button=>{
       const active=button.dataset.meal===meal;
       button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
     });
-    label.textContent=day?capitalize(dayLabel(day))+mealLabel(meal):'Prévoir pour';
+    label.textContent=day?capitalize(dayLabel(day))+mealLabel(meal):'Pour quel jour ?';
     label.classList.toggle('is-done',Boolean(day));
     ok.disabled=!day;
   };
@@ -214,10 +216,8 @@ function pickDay(container,{dish}={}){
       if(!action||action.disabled)return;
       if(action.dataset.planAction==='ok'&&day&&dish){
         addItem(dish,day,meal);
-        const message='Prévu '+dayLabel(day)+mealLabel(meal);
-        // Après le message de l'ajout à Ma liste (js/catalog/dishes-ui.js), pour que les deux se lisent.
-        setTimeout(()=>toast(message),2300);
-        resolve({day,meal});
+        // Texte repris sous « Sélection validée » (js/catalog/dishes-ui.js).
+        resolve({day,meal,label:'Prévu '+dayLabel(day)+mealLabel(meal)});
       }else resolve(null);
     });
   });
@@ -296,14 +296,18 @@ function render(){
     rows.forEach(item=>{
       const image=dishImage(item.dish);
       html+='<div class="meal-plan-row is-'+item.meal+'" data-plan="'+esc(item.id)+'" data-day="'+key+'" data-dish="'+esc(item.dish)+'" role="button" tabindex="0">'+
-        '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'')+'</span>'+
+        '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" decoding="sync">':'')+'</span>'+
         '<span class="meal-plan-name">'+esc(item.dish)+'</span><span class="meal-plan-badge is-'+item.meal+'">'+(item.meal==='midi'?'Midi':'Soir')+'</span>'+
         '<svg class="meal-plan-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>'+
         '<button type="button" class="meal-plan-remove" data-plan-remove aria-label="Retirer du planning"><svg aria-hidden="true"><use href="#i-trash"></use></svg></button></div></div>';
     });
     html+='</section>';
   }
+  // Les vignettes déjà affichées sont reprises telles quelles : aucun clignotement après un déplacement.
+  const kept=new Map();
+  body.querySelectorAll('.meal-plan-row:not(.meal-plan-ghost) img').forEach(img=>{const src=img.getAttribute('src'),list=kept.get(src)||[];list.push(img);kept.set(src,list)});
   body.innerHTML=html;
+  body.querySelectorAll('img').forEach(img=>{const old=kept.get(img.getAttribute('src'))?.shift();if(old)img.replaceWith(old)});
 }
 function scheduleRender(){
   if(renderFrame||!dialog?.open)return;
@@ -353,14 +357,38 @@ function blockAt(y){
   if(!found||found.classList.contains('is-past'))return null;
   return y<=found.getBoundingClientRect().bottom+24?found:null;
 }
+// Place exacte où la tuile arrivera dans le jour visé : sur « Ajouter un plat », avant le soir pour un midi,
+// sinon sous le dernier plat. Comme l'Historique, la tuile s'y cale au survol.
+function slotTop(block){
+  const empty=block.querySelector('.meal-plan-empty');
+  const rows=[...block.querySelectorAll('.meal-plan-row')];
+  const midi=drag.row.classList.contains('is-midi');
+  const before=midi?rows.find(row=>!row.classList.contains('is-midi')):null;
+  const anchor=empty||before;
+  const box=body.getBoundingClientRect();
+  if(anchor)return anchor.getBoundingClientRect().top-box.top;
+  const last=rows.at(-1);
+  return last?last.getBoundingClientRect().bottom-box.top+8:block.querySelector('h4').getBoundingClientRect().bottom-box.top+8;
+}
 function moveDrag(y){
   drag.y=y;
-  drag.ghost.style.translate='0 '+(y-drag.start.y+dialog.scrollTop-drag.scroll)+'px';
   const block=blockAt(y),target=block&&block.dataset.day!==drag.row.dataset.day?block:null;
   if(target!==drag.target){
     drag.target?.classList.remove('is-drop-target');target?.classList.add('is-drop-target');
     drag.target=target;
     if(target)window.CoursesHaptics?.vibrate?.(6);
+  }
+  if(target){
+    drag.ghost.classList.add('is-snapped');drag.ghost.classList.remove('is-lifted');
+    drag.ghost.style.translate='0 '+(slotTop(target)-parseFloat(drag.ghost.style.top))+'px';
+  }else{
+    if(drag.ghost.classList.contains('is-snapped')){
+      // En quittant un jour, la tuile rejoint le doigt en douceur au lieu de sauter.
+      const ghost=drag.ghost;ghost.classList.add('is-returning');
+      clearTimeout(drag.returnTimer);drag.returnTimer=setTimeout(()=>ghost.classList.remove('is-returning'),200);
+    }
+    drag.ghost.classList.remove('is-snapped');drag.ghost.classList.add('is-lifted');
+    drag.ghost.style.translate='0 '+(y-drag.start.y+dialog.scrollTop-drag.scroll)+'px';
   }
 }
 function pointerMove(event){
@@ -432,7 +460,7 @@ function finishDrag(drop){
   if(!row||reducedMotion()){ghost.remove();return}
   row.style.opacity='0';
   const box=body.getBoundingClientRect(),rect=row.getBoundingClientRect();
-  ghost.classList.remove('is-lifted');ghost.classList.add('is-landing');
+  ghost.classList.remove('is-lifted','is-snapped');ghost.classList.add('is-landing');
   ghost.style.translate='0 '+((rect.top-box.top)-parseFloat(ghost.style.top))+'px';
   setTimeout(()=>{row.style.transition='none';row.style.opacity='';row.getBoundingClientRect();row.style.transition='';ghost.remove()},360);
 }
