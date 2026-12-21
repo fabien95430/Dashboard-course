@@ -1,12 +1,14 @@
 (() => {
 'use strict';
 /* Écran « Familles » (Réglages › Administrateur) — propriétaire unique.
-   Foyers → fiche du foyer avec onglets Demandes / Stats / Modifs / Appareils.
-   L'onglet Demandes regroupe les demandes de catalogue et les idées et corrections (table retours).
+   Foyers → fiche du foyer avec onglets Retours / Stats / Appareils / Erreurs.
+   L'onglet Retours regroupe les demandes de catalogue, les idées et corrections (table retours) et les
+   plats modifiés ; l'onglet Erreurs, les achats non enregistrés (table erreurs_achats).
    Rien des familles n'entre dans les onglets de l'administrateur : tout reste ici. */
 
 const DAY=864e5;
-const TABS=Object.freeze([['demandes','Demandes'],['stats','Stats'],['modifs','Modifs'],['appareils','Appareils']]);
+const TABS=Object.freeze([['retours','Retours'],['stats','Stats'],['appareils','Appareils'],['erreurs','Erreurs']]);
+const ERROR_REASONS=Object.freeze({memoire:'Mémoire pleine',serveur:'Refus du serveur'});
 const SVG_OPENAI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7c.55 4.55 2.75 6.75 7.3 7.3-4.55.55-6.75 2.75-7.3 7.3-.55-4.55-2.75-6.75-7.3-7.3 4.55-.55 6.75-2.75 7.3-7.3Z" fill="currentColor"/><circle cx="18.4" cy="17.9" r="1.55" fill="currentColor" opacity=".75"/></svg>';
 const SVG_CHATGPT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SVG_DELETE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -25,6 +27,13 @@ const plural=(n,word)=>n+' '+word+(n>1?'s':'');
 function familyTitle(email){
   const name=window.COURSES_FAMILY?.displayName(email)||'';
   return name?'Famille '+name:'Famille';
+}
+// « 19/12 14 h 34 » : date et heure du coché, à l'heure de l'appareil admin.
+function shortDateTime(iso){
+  const date=new Date(Date.parse(iso||''));
+  if(!Number.isFinite(date.getTime()))return '';
+  const two=n=>String(n).padStart(2,'0');
+  return two(date.getDate())+'/'+two(date.getMonth()+1)+' '+date.getHours()+' h '+two(date.getMinutes());
 }
 function relativeDays(iso,now=Date.now()){
   const time=Date.parse(iso||'');
@@ -127,7 +136,7 @@ function buildFamilies(overview){
   const ensure=(id,email)=>{
     const key=String(id||'');if(!key)return null;
     if(!map.has(key)&&listed&&email===undefined)return null;
-    if(!map.has(key))map.set(key,{id:key,email:'',name:'',devices:[],requests:[],feedback:[],purchases:[],customizations:[]});
+    if(!map.has(key))map.set(key,{id:key,email:'',name:'',devices:[],requests:[],feedback:[],purchases:[],customizations:[],errors:[]});
     const family=map.get(key);
     if(email&&!family.email)family.email=String(email);
     return family;
@@ -138,6 +147,7 @@ function buildFamilies(overview){
   (overview?.feedback||[]).forEach(row=>ensure(row.famille)?.feedback.push(row));
   (overview?.purchases||[]).forEach(row=>ensure(row.famille)?.purchases.push(row));
   (overview?.customizations||[]).forEach(row=>ensure(row.famille)?.customizations.push(row));
+  (overview?.errors||[]).forEach(row=>ensure(row.famille)?.errors.push(row));
   const list=[...map.values()];
   list.forEach((family,index)=>{family.name=family.email?familyTitle(family.email):'Famille '+(index+1)});
   return list.sort((a,b)=>a.name.localeCompare(b.name,'fr'));
@@ -153,6 +163,14 @@ function access(){return window.COURSES_ADMIN_ACCESS||null}
 function service(){return window.COURSES_FAMILY||null}
 function pendingOf(family){return family.requests.filter(row=>!requestState.get(row.id)?.done).length}
 function feedbackOf(family){return (family.feedback||[]).filter(row=>!requestState.get(row.id)?.done).length}
+function errorsOf(family){return (family.errors||[]).filter(row=>!row.resolu_le).length}
+// Ligne d'erreur : raison (ou « Arrivé au Ne essai » une fois résolu), téléphone et heure du coché.
+function errorDetail(row,devices=[]){
+  const device=devices.find(item=>item.id===row?.appareil)?.nom||'';
+  const essais=Math.max(1,Number(row?.essais)||1);
+  const reason=row?.resolu_le?'Arrivé au '+(essais+1)+'e essai':(ERROR_REASONS[row?.raison]||'Non enregistré');
+  return [reason,device,shortDateTime(row?.coche_le)].filter(Boolean).join(' · ');
+}
 function totalRequests(){return families.reduce((sum,family)=>sum+pendingOf(family)+feedbackOf(family),0)}
 
 function ensureRow(){
@@ -268,7 +286,7 @@ function renderFamilies(node){
   else body='<div class="family-admin-list">'+families.map(family=>{
     const pending=pendingOf(family),ideas=feedbackOf(family);
     return '<button type="button" class="family-admin-row" data-family="'+esc(family.id)+'"><span class="family-admin-name">'+esc(family.name)+
-      '<small>'+plural(family.devices.length,'appareil')+' · '+plural(pending,'demande')+(ideas?' · '+plural(ideas,'retour'):'')+'</small></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
+      '<small>'+plural(family.devices.length,'appareil')+' · '+plural(pending,'demande')+(ideas?' · '+plural(ideas,'retour'):'')+(errorsOf(family)?' · '+plural(errorsOf(family),'erreur'):'')+'</small></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
   }).join('')+'</div>';
   const add=lastError&&!families.length?'':'<button type="button" class="family-admin-add" data-action="add-family"><span aria-hidden="true">＋</span> Ajouter un foyer</button>';
   node.innerHTML=header('Familles')+'<p class="dialog-intro">Choisissez un foyer.</p>'+body+add;
@@ -375,11 +393,19 @@ function feedbackRows(family){
   }).join('');
 }
 function lines(rows){return '<div class="connection-sync-section">'+rows.join('')+'</div>'}
+const SVG_ERROR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4z" fill="#fbe3d6" stroke="#b4532a" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5v4.6" stroke="#b4532a" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.15" fill="#b4532a"/></svg>';
+const SVG_RESOLVED='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e3f1e4" stroke="#2f6a49" stroke-width="1.6"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" fill="none" stroke="#2f6a49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function errorRows(family,rows){
+  return rows.map(row=>'<div class="family-error-row">'+
+    '<span class="family-request-thumb '+(row.resolu_le?'is-resolved':'is-error')+'" aria-hidden="true">'+(row.resolu_le?SVG_RESOLVED:SVG_ERROR)+'</span>'+
+    '<span class="family-request-copy"><strong>'+esc(row.nom)+'</strong><small>'+esc(errorDetail(row,family.devices))+'</small></span></div>').join('');
+}
 function tabBody(family,tab){
-  if(tab==='demandes'){
+  if(tab==='retours'){
     const ideas=(family.feedback||[]).length?'<h4 class="sheet-section-title">Idées et corrections</h4><div class="family-request-list">'+feedbackRows(family)+'</div>':'';
-    if(!family.requests.length)return (ideas?'':'<p class="family-admin-empty">Aucune demande pour le moment.</p>')+ideas;
-    return '<div class="family-request-list">'+family.requests.map(row=>{
+    const modifs=modifsFor(family.customizations);
+    const dishes=modifs.length?'<h4 class="sheet-section-title">Plats modifiés</h4>'+lines(modifs.map(item=>'<div class="connection-sync-line is-left"><span class="family-admin-name">'+esc(item.dish)+'<small>'+esc(item.detail)+'</small></span></div>')):'';
+    const requests=family.requests.length?'<h4 class="sheet-section-title">Demandes de catalogue</h4><div class="family-request-list">'+family.requests.map(row=>{
       const dish=row.type==='plat',state=requestState.get(row.id);
       const detail=state?.label?(state.running?'<span class="family-admin-progress">'+esc(state.label)+'</span>':esc(state.label)):(dish?'Plat':'Produit')+' · '+esc(relativeDays(row.cree_le));
       return '<div class="family-request-row'+(state?.done?' is-done':'')+'" data-request="'+esc(row.id)+'" aria-expanded="false" role="button" tabindex="0">'+
@@ -387,7 +413,14 @@ function tabBody(family,tab){
         '<span class="family-request-copy"><strong>'+esc(row.nom)+'</strong><small>'+detail+'</small></span>'+
         '<svg class="family-request-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>'+
         '<div class="family-row-tools" hidden>'+toolsMarkup(row.nom)+'</div></div>';
-    }).join('')+'</div>'+ideas;
+    }).join('')+'</div>':'';
+    return requests+ideas+dishes||'<p class="family-admin-empty">Aucun retour pour le moment.</p>';
+  }
+  if(tab==='erreurs'){
+    const open=(family.errors||[]).filter(row=>!row.resolu_le),done=(family.errors||[]).filter(row=>row.resolu_le);
+    if(!open.length&&!done.length)return '<p class="family-admin-empty">Aucune erreur sur 31 jours.</p>';
+    return (open.length?'<h4 class="sheet-section-title">Achats non enregistrés</h4><div class="family-request-list">'+errorRows(family,open)+'</div><p class="family-admin-empty">Ces achats manquent dans les tickets.</p>':'')+
+      (done.length?'<h4 class="sheet-section-title">Résolus</h4><div class="family-request-list">'+errorRows(family,done)+'</div>':'');
   }
   if(tab==='stats'){
     const stats=statsFor(family.purchases);
@@ -395,25 +428,23 @@ function tabBody(family,tab){
       '<h4 class="sheet-section-title">Les plus achetés</h4>'+(stats.top.length?lines(stats.top.map(item=>'<div class="connection-sync-line"><span class="family-admin-name">'+esc(item.name)+'<small>'+esc(item.rhythm)+'</small></span><span>'+item.count+' fois'+'</span></div>')):'<p class="family-admin-empty">Aucun achat sur 31 jours.</p>')+
       (stats.categories.length?'<h4 class="sheet-section-title">Catégories</h4>'+lines(stats.categories.map(cat=>'<div class="connection-sync-line"><span>'+esc(cat.name)+'</span><span>'+esc(cat.share)+'</span></div>')):'');
   }
-  if(tab==='modifs'){
-    const modifs=modifsFor(family.customizations);
-    if(!modifs.length)return '<p class="family-admin-empty">Aucun plat modifié.</p>';
-    return lines(modifs.map(item=>'<div class="connection-sync-line is-left"><span class="family-admin-name">'+esc(item.dish)+'<small>'+esc(item.detail)+'</small></span></div>'));
-  }
   const account='<h4 class="sheet-section-title">Compte</h4><div class="family-admin-account">'+
     '<button type="button" class="family-admin-account-row" data-action="password-family">Changer le mot de passe</button>'+
     '<button type="button" class="family-admin-account-row is-danger" data-action="delete-family">Supprimer le foyer</button></div>';
   if(!family.devices.length)return '<p class="family-admin-empty">Aucun appareil connecté.</p>'+account;
   return lines(family.devices.map(device=>'<div class="connection-sync-line"><span class="family-admin-name">'+esc(device.nom)+'<small>'+esc(activityLabel(device.derniere_activite))+'</small></span><button type="button" class="family-admin-action is-danger" data-device="'+esc(device.id)+'">Déconnecter</button></div>'))+account;
 }
-function renderFamily(node,familyId,tab='demandes'){
+function renderFamily(node,familyId,tab='retours'){
   const family=families.find(item=>item.id===familyId);
   if(!family){renderFamilies(node);return}
   node.dataset.view='family';
   node.dataset.family=family.id;
   node.dataset.tab=tab;
   node.innerHTML=header(family.name,true)+'<p class="dialog-intro">Activité du foyer.</p>'+
-    '<div class="family-admin-tabs" role="tablist">'+TABS.map(([id,label])=>'<button type="button" role="tab" class="family-admin-tab'+(id===tab?' is-active':'')+'" aria-selected="'+(id===tab)+'" data-tab="'+id+'">'+label+'</button>').join('')+'</div>'+
+    '<div class="family-admin-tabs" role="tablist">'+TABS.map(([id,label])=>{
+      const count=id==='erreurs'?errorsOf(family):0;
+      return '<button type="button" role="tab" class="family-admin-tab'+(id===tab?' is-active':'')+'" aria-selected="'+(id===tab)+'" data-tab="'+id+'">'+label+(count?'<span class="settings-count">'+count+'</span>':'')+'</button>';
+    }).join('')+'</div>'+
     '<div class="family-admin-body">'+tabBody(family,tab)+'</div>';
 }
 
@@ -471,7 +502,7 @@ async function runFeedbackTool(node,tool,row){
   }catch(_){
     requestState.set(feedback.id,{label:'Action impossible, réessaie.'});
   }
-  if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'demandes');
+  if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'retours');
   renderSummary();
 }
 async function runTool(node,tool){
@@ -488,7 +519,7 @@ async function runTool(node,tool){
   if(kind==='keep'){box.className='family-row-tools';box.innerHTML=toolsMarkup(name);return}
   const type=request.type==='plat'?'dish':'product';
   const item={id:request.id,name,category:request.categorie||''};
-  const rerender=()=>{if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'demandes');renderSummary()};
+  const rerender=()=>{if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'retours');renderSummary()};
   box.querySelectorAll('button').forEach(button=>{button.disabled=true});
   try{
     if(kind==='refuse'){
@@ -543,7 +574,7 @@ function onDialogClick(event){
   if(action==='save-password'){savePassword(node,event.target.closest('button'));return}
   if(action==='delete-family'){deleteFamily(node,event.target.closest('button'));return}
   const familyRow=event.target.closest('.family-admin-row');
-  if(familyRow){renderFamily(node,familyRow.dataset.family,'demandes');try{node.scrollTop=0}catch(_){}return}
+  if(familyRow){renderFamily(node,familyRow.dataset.family,'retours');try{node.scrollTop=0}catch(_){}return}
   const tab=event.target.closest('.family-admin-tab');
   if(tab){renderFamily(node,node.dataset.family,tab.dataset.tab);return}
   const tool=event.target.closest('.family-row-tool');
@@ -578,6 +609,6 @@ function init(){
   reload();
 }
 
-window.COURSES_FAMILY_ADMIN=Object.freeze({buildFamilies,statsFor,modifsFor,familyTitle,feedbackDetail,open:openFamilies});
+window.COURSES_FAMILY_ADMIN=Object.freeze({buildFamilies,statsFor,modifsFor,familyTitle,feedbackDetail,errorDetail,tabBody,open:openFamilies});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

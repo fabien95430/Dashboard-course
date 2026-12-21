@@ -45,6 +45,15 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 7. `supabase/08-notifications.sql` — notifications des demandes (voir ci-dessous), puis redéployer la fonction Edge `notifier`.
 8. `supabase/09-preferences.sql` — préférences du foyer en temps réel (voir « Préférences du compte »).
 9. `supabase/10-preferences-collectives.sql` — protège les personnalisations collectives des anciens clients (installé le 9 décembre 2026 ; voir `docs/PREFERENCES_COLLECTIVES.md`).
+10. `supabase/11-notification-publication.sql` — notification « disponible dans le catalogue » envoyée une seule fois.
+11. `supabase/12-achats-fiables.sql` — achats fiables (v1029) : quantité affichée des achats (`montant`) et table `erreurs_achats` (onglet « Erreurs » de l’écran Familles).
+
+## Achats des comptes famille (v1029)
+
+- Chaque coché reçoit un identifiant sur le téléphone et part dans une file d’achats (`courses-family-purchase-queue-v1:<famille>`, et en mémoire si le stockage est plein). Le serveur ignore un renvoi du même identifiant : jamais de doublon.
+- L’article coché n’est retiré du serveur qu’après la confirmation de son achat. Après 3 refus du serveur, l’article n’attend plus ; l’achat reste en attente et signalé.
+- Hors ligne, l’achat attend le retour du réseau sans erreur. Un stockage plein ou un refus du serveur est noté dans `erreurs_achats`, résolu quand l’achat arrive.
+- Les tickets de l’Historique reprennent les achats du serveur (`achats`), sans doublon (même identifiant, ou même produit à 5 s près pour les achats d’avant v1029).
 
 ## Préférences du compte
 

@@ -637,7 +637,7 @@ else bind();
   function kindFor(message){
     const text=String(message||'').toLowerCase();
     if(!text)return null;
-    if(/impossible|erreur|échec|echec|déjà noté|refus|invalide|entre une|indique/.test(text))return 'error';
+    if(/impossible|non enregistr|erreur|échec|echec|déjà noté|refus|invalide|entre une|indique/.test(text))return 'error';
     if(/supprim|retrait|retiré|retire|-1\b/.test(text))return 'remove';
     return 'success';
   }

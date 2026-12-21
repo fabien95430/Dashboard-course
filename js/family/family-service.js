@@ -187,7 +187,9 @@ async function pushList(){
         }
       }
       const keep=new Set(rows.map(row=>row.id));
-      const removed=[...serverRows.keys()].filter(id=>!keep.has(id));
+      // Un article coché attend son achat : flushPurchases l'efface du serveur une fois l'achat confirmé.
+      const waiting=pendingPurchaseUids();
+      const removed=[...serverRows.keys()].filter(id=>!keep.has(id)&&!waiting.has(id));
       if(changed.length){
         // Un nouvel article porte le téléphone qui l'ajoute : la notification va aux autres téléphones du foyer.
         const payload=changed.map(row=>serverRows.has(row.id)||!device?.id?row:{...row,appareil:device.id});
@@ -215,6 +217,123 @@ async function pushList(){
   })();
   return pushing;
 }
+/* ---------- Historique de courses (achats) ---------- */
+/* Chaque coché devient un achat en attente, gardé sur l'appareil (et en mémoire si le stockage est plein)
+   jusqu'à sa confirmation par le serveur. L'identifiant vient du téléphone : un renvoi après une coupure
+   est ignoré par le serveur (achats.id), jamais compté deux fois. L'article coché n'est effacé du serveur
+   qu'après son achat (pushList écarte ses identifiants tant que l'achat attend).
+   Une attente de réseau n'est pas une erreur ; un stockage plein ou un refus du serveur est noté dans
+   erreurs_achats (supabase/12-achats-fiables.sql), visible dans l'écran admin « Familles › Erreurs ». */
+const PURCHASE_QUEUE_PREFIX='courses-family-purchase-queue-v1:';
+const PURCHASE_HISTORY_DAYS=400;
+let purchaseQueue=[],purchaseQueueUser='',purchaseFlushing=null,purchaseFlushAgain=false;
+function purchaseQueueKey(userId){return PURCHASE_QUEUE_PREFIX+userId}
+function cleanPurchaseEntry(raw){
+  if(!raw||typeof raw!=='object'||!UUID_RE.test(String(raw.id||''))||!String(raw.nom||'').trim())return null;
+  const at=Date.parse(raw.coche_le);
+  if(!Number.isFinite(at))return null;
+  return {
+    id:String(raw.id),nom:String(raw.nom).slice(0,120),quantite:String(raw.quantite||1).slice(0,20),
+    montant:raw.montant?String(raw.montant).slice(0,60):null,coche_le:new Date(at).toISOString(),
+    uids:(Array.isArray(raw.uids)?raw.uids:[]).map(String).filter(uid=>UUID_RE.test(uid)),
+    appareil:UUID_RE.test(String(raw.appareil||''))?String(raw.appareil):null,
+    raison:raw.raison==='memoire'||raw.raison==='serveur'?raw.raison:'',
+    detail:raw.detail?String(raw.detail).slice(0,300):'',essais:Math.max(0,Math.round(Number(raw.essais)||0)),
+    signale:raw.signale===true
+  };
+}
+function loadPurchaseQueue(userId){
+  // Les achats en mémoire d'une famille (stockage plein) ne passent jamais à une autre.
+  if(purchaseQueueUser!==userId)purchaseQueue=[];
+  purchaseQueueUser=userId;
+  const stored=readJson(purchaseQueueKey(userId),[]);
+  const known=new Set(purchaseQueue.map(entry=>entry.id));
+  (Array.isArray(stored)?stored:[]).map(cleanPurchaseEntry).filter(Boolean).forEach(entry=>{if(!known.has(entry.id))purchaseQueue.push(entry)});
+}
+function savePurchaseQueue(){
+  if(!purchaseQueueUser)return false;
+  if(!purchaseQueue.length){removeKey(purchaseQueueKey(purchaseQueueUser));return true}
+  return writeJson(purchaseQueueKey(purchaseQueueUser),purchaseQueue);
+}
+// Après 3 refus du serveur, l'article n'attend plus : l'achat reste en attente et signalé à l'admin.
+function pendingPurchaseUids(){return new Set(purchaseQueue.filter(entry=>!(entry.raison==='serveur'&&entry.essais>=3)).flatMap(entry=>entry.uids))}
+function recordPurchase(detail){
+  if(!session||!detail?.name)return;
+  if(purchaseQueueUser!==session.user.id)loadPurchaseQueue(session.user.id);
+  const at=Math.min(Date.now(),Number(detail.at)||Date.now());
+  const entry=cleanPurchaseEntry({
+    id:UUID_RE.test(String(detail.id||''))?detail.id:uuid(),nom:String(detail.name).trim(),quantite:String(detail.quantity||1),
+    montant:detail.amount||null,coche_le:new Date(at).toISOString(),uids:detail.uids,appareil:device?.id||null
+  });
+  if(!entry||purchaseQueue.some(item=>item.id===entry.id))return;
+  purchaseQueue.push(entry);
+  // Stockage plein : l'achat reste en mémoire et part dès que possible ; la raison est notée pour l'admin.
+  if(!savePurchaseQueue()){entry.raison='memoire';entry.detail='Mémoire de l’appareil pleine';entry.essais=Math.max(1,entry.essais)}
+  void flushPurchases();
+}
+function offlineError(error){
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;
+  const text=String(error?.message||error||'');
+  return error?.name==='TypeError'||/failed to fetch|network|load failed|fetch failed|timeout|aborted/i.test(text);
+}
+async function reportPurchaseError(db,entry,resolved){
+  const row={id:entry.id,nom:entry.nom,raison:entry.raison,detail:entry.detail||null,coche_le:entry.coche_le,
+    essais:Math.max(1,entry.essais),appareil:entry.appareil,resolu_le:resolved?new Date().toISOString():null};
+  try{const {error}=await db.from('erreurs_achats').upsert(row,{onConflict:'id'});return !error}catch(_){return false}
+}
+async function flushPurchases(){
+  if(!session)return false;
+  if(purchaseFlushing){purchaseFlushAgain=true;return purchaseFlushing}
+  const owner=session;
+  purchaseFlushing=(async()=>{
+    try{
+      if(purchaseQueueUser!==owner.user.id)loadPurchaseQueue(owner.user.id);
+      const db=await familyClient();
+      for(const entry of [...purchaseQueue]){
+        if(session!==owner)return false;
+        const {error}=await db.from('achats').upsert({id:entry.id,nom:entry.nom,quantite:entry.quantite,montant:entry.montant,coche_le:entry.coche_le},{onConflict:'id',ignoreDuplicates:true});
+        if(session!==owner)return false;
+        if(error){
+          if(offlineError(error))return false;
+          entry.essais++;
+          if(entry.raison!=='memoire'){entry.raison='serveur';entry.detail=String(error.message||'Refus du serveur').slice(0,300)}
+          savePurchaseQueue();
+          if(!entry.signale)entry.signale=await reportPurchaseError(db,entry,false);
+          continue;
+        }
+        // Achat confirmé : l'article coché peut quitter la liste du serveur (déjà absent si supprimé ailleurs).
+        if(entry.uids.length){
+          const {error:deleteError}=await db.from('articles').delete().in('id',entry.uids);
+          if(deleteError&&offlineError(deleteError))return false;
+        }
+        if(entry.raison)await reportPurchaseError(db,entry,true);
+        purchaseQueue=purchaseQueue.filter(item=>item.id!==entry.id);
+        savePurchaseQueue();
+      }
+      return !purchaseQueue.length;
+    }catch(error){console.warn('courses-family: achats',error);return false}
+    finally{
+      purchaseFlushing=null;
+      if(purchaseFlushAgain&&session===owner){purchaseFlushAgain=false;void flushPurchases()}
+    }
+  })();
+  return purchaseFlushing;
+}
+/* Achats du foyer enregistrés sur le serveur : ils complètent l'historique des tickets de chaque
+   téléphone (js/catalog/purchase-intelligence.js), sans doublon. */
+async function pullPurchases(){
+  const owner=session;
+  if(!owner)return false;
+  try{
+    const db=await familyClient();
+    const since=new Date(Date.now()-PURCHASE_HISTORY_DAYS*864e5).toISOString();
+    const {data,error}=await db.from('achats').select('id,nom,quantite,montant,coche_le').gte('coche_le',since).order('coche_le',{ascending:true}).limit(5000);
+    if(session!==owner||error)return false;
+    document.dispatchEvent(new CustomEvent('courses:family-purchase-history-pulled',{detail:{purchases:data||[]}}));
+    return true;
+  }catch(_){return false}
+}
+
 function subscribeList(){
   if(!client||!session||listChannel)return;
   let timer=0;
@@ -630,15 +749,6 @@ async function listFeedback(){
   return data||[];
 }
 
-/* ---------- Historique de courses (achats) ---------- */
-async function recordPurchase(detail){
-  if(!session||!detail?.name)return;
-  try{
-    const db=await familyClient();
-    await db.from('achats').insert({nom:String(detail.name).slice(0,120),quantite:String(detail.quantity||1)});
-  }catch(error){console.warn('courses-family: achat',error)}
-}
-
 /* ---------- Appareils ---------- */
 function storedDevice(){const d=readJson(KEYS.device,null);return d&&d.userId===session?.user?.id&&UUID_RE.test(String(d.id||''))?d:null}
 async function registerDevice(name){
@@ -700,6 +810,7 @@ function prepareSession(current){
   // Sa copie locale n'est pas réinterprétée comme une série de nouveaux ajouts.
   serverRows=new Map((saved?.userId===current.user.id&&Array.isArray(saved.rows)?saved.rows:(readJson(KEYS.list,[])||[]).map(itemToRow)).map(row=>[row.id,row]));
   device=storedDevice();
+  loadPurchaseQueue(current.user.id);
   scheduleLocalSync();
 }
 function sessionInfo(current){
@@ -711,6 +822,7 @@ function startRealtime(){
   subscribePreferences();
   if(device){subscribeDevice();void touchDevice()}
   void pushRequests();
+  void flushPurchases();void pullPurchases();
 }
 /* Synchronisation d'une session reprise sans réseau : vérifie la session Supabase,
    envoie les changements faits sur l'appareil, récupère la liste du foyer, puis ouvre le temps réel.
@@ -745,6 +857,7 @@ function refreshFromNetwork(){
   if(!session)return;
   if(!listChannel){void syncSession();return}
   void touchDevice();void pullList().catch(()=>{});void refreshPreferences();void pushRequests();
+  void flushPurchases();void pullPurchases();
 }
 async function signIn(identifier,password){
   const db=await familyClient();
@@ -817,13 +930,14 @@ async function signOut(){
   removeKey(KEYS.auth);removeKey(KEYS.device);
   clearFamilyLocalData();
   session=null;device=null;serverRows=new Map();
+  purchaseQueue=[];purchaseQueueUser='';
 }
 
 document.addEventListener('courses:purchase-settled',event=>{void recordPurchase(event.detail)});
 window.addEventListener('courses-missing-requests-change',()=>{void pushRequests()});
 document.addEventListener('visibilitychange',()=>{
   if(!session)return;
-  if(document.visibilityState==='hidden'){void pushPreferences();void pushList()}
+  if(document.visibilityState==='hidden'){void pushPreferences();void pushList();void flushPurchases()}
   else refreshFromNetwork();
 });
 window.addEventListener('online',refreshFromNetwork);
@@ -864,19 +978,21 @@ async function adminVerify(password,email=CONFIG.adminEmail){
 async function adminOverview(credentials){
   const db=await admin(credentials);
   const since=new Date(Date.now()-31*864e5).toISOString();
-  const [devices,requests,custom,purchases,feedback]=await Promise.all([
+  const [devices,requests,custom,purchases,feedback,errors]=await Promise.all([
     db.from('appareils').select('id,famille,nom,derniere_activite,revoque').eq('revoque',false).order('derniere_activite',{ascending:false}),
     db.from('catalogue_perso').select('id,famille,type,nom,categorie,statut,cree_le').eq('statut','en_attente').order('cree_le',{ascending:false}),
     db.from('personnalisations').select('famille,recette_id,donnees,maj_le'),
     db.from('achats').select('famille,nom,quantite,categorie,coche_le').gte('coche_le',since).order('coche_le',{ascending:false}).limit(2000),
     // Retours (supabase/06-famille.sql) : table absente → aucun retour, le reste de l'écran fonctionne.
-    Promise.resolve(db.from('retours').select('id,famille,type,message,contexte,statut,cree_le').eq('statut','nouveau').order('cree_le',{ascending:false}).limit(200)).then(result=>result?.error?{data:[]}:result,()=>({data:[]}))
+    Promise.resolve(db.from('retours').select('id,famille,type,message,contexte,statut,cree_le').eq('statut','nouveau').order('cree_le',{ascending:false}).limit(200)).then(result=>result?.error?{data:[]}:result,()=>({data:[]})),
+    // Achats non enregistrés (supabase/12-achats-fiables.sql) : table absente → onglet Erreurs vide.
+    Promise.resolve(db.from('erreurs_achats').select('id,famille,appareil,nom,raison,detail,coche_le,essais,resolu_le').gte('coche_le',since).order('coche_le',{ascending:false}).limit(500)).then(result=>result?.error?{data:[]}:result,()=>({data:[]}))
   ]);
   const failed=[devices,requests,custom,purchases].find(result=>result.error);
   if(failed)throw failed.error;
   // Liste des foyers (fonction SQL familles(), réservée à l'admin) ; absente → foyers déduits de l'activité.
   const families=await db.rpc('familles').then(result=>result.error?[]:(result.data||[]),()=>[]);
-  return {families,devices:devices.data||[],requests:requests.data||[],customizations:custom.data||[],purchases:purchases.data||[],feedback:feedback.data||[]};
+  return {families,devices:devices.data||[],requests:requests.data||[],customizations:custom.data||[],purchases:purchases.data||[],feedback:feedback.data||[],errors:errors.data||[]};
 }
 async function adminSetRequestStatus(credentials,id,statut){
   const db=await admin(credentials);
@@ -938,6 +1054,7 @@ async function adminWatchRequests(credentials,onChange){
   adminRequestsChannel=db.channel('admin-demandes')
     .on('postgres_changes',{event:'*',schema:'public',table:'catalogue_perso'},notifyAdminRequests)
     .on('postgres_changes',{event:'*',schema:'public',table:'retours'},notifyAdminRequests)
+    .on('postgres_changes',{event:'*',schema:'public',table:'erreurs_achats'},notifyAdminRequests)
     .subscribe();
 }
 /* Notifications admin des nouvelles demandes (supabase/08-notifications.sql) : l'abonnement Web Push

@@ -335,11 +335,15 @@ function ensureModel(){
   const household=readHousehold();
   if(state.household!==household){rebuild(household);writeState()}
 }
-function record(name,qty=1,at=Date.now(),amount=''){
+const PURCHASE_ID_RE=/^[a-z0-9-]{3,90}$/i;
+function record(name,qty=1,at=Date.now(),amount='',id=''){
   if(!isEnabled())return null;
   const meta=META.get(norm(name));if(!meta)return null;
   const key=norm(meta.name),events=Array.isArray(state.purchases[key])?state.purchases[key]:[];
-  events.push(withAmount({id:newSharedEventId(),at,firstAt:at,qty:Math.max(1,Number(qty)||1),household:readHousehold()},amount));
+  // L'identifiant du coché (js/core/app.js) est aussi celui de l'achat du serveur en compte famille.
+  const eventId=PURCHASE_ID_RE.test(String(id||''))?String(id):newSharedEventId();
+  if(events.some(event=>event?.id===eventId))return true;
+  events.push(withAmount({id:eventId,at,firstAt:at,qty:Math.max(1,Number(qty)||1),household:readHousehold()},amount));
   state.purchases[key]=events;persist();scheduleDish();scheduleTripsRender();return true;
 }
 function recordFeedback(name,at=Date.now()){
@@ -417,7 +421,28 @@ function consumePurchaseSettled(event){
   const detail=event?.detail||{};
   const name=String(detail.name||'').trim();
   if(!name)return;
-  record(name,Math.max(1,Number(detail.quantity)||1),Date.now(),detail.amount);
+  const at=Number(detail.at);
+  record(name,Math.max(1,Number(detail.quantity)||1),Number.isFinite(at)&&at>0?Math.min(at,Date.now()):Date.now(),detail.amount,detail.id);
+}
+// Compte famille : achats du foyer enregistrés sur le serveur (js/family/family-service.js). Ils complètent
+// l'historique des tickets : même identifiant, ou même produit coché à 5 s près (achats d'avant v1029,
+// dont l'identifiant local différait), et l'achat est déjà connu.
+const SERVER_MATCH_MS=5000;
+function mergeServerPurchases(rows){
+  if(!isEnabled()||!Array.isArray(rows)||!rows.length)return false;
+  const cutoff=Date.now()-HISTORY_DAYS*DAY;
+  let changed=false;
+  rows.forEach(row=>{
+    const meta=META.get(norm(row?.nom));if(!meta)return;
+    const id=String(row?.id||''),at=Date.parse(row?.coche_le);
+    if(!PURCHASE_ID_RE.test(id)||!Number.isFinite(at)||at<cutoff||at>Date.now()+DAY)return;
+    const key=norm(meta.name),events=Array.isArray(state.purchases[key])?state.purchases[key]:[];
+    if(events.some(event=>event?.id===id||Math.abs((Number(event?.at)||0)-at)<=SERVER_MATCH_MS))return;
+    events.push(withAmount({id,at,firstAt:at,qty:Math.max(1,Math.min(1000,Number(row.quantite)||1)),household:readHousehold()},row.montant));
+    state.purchases[key]=events;changed=true;
+  });
+  if(changed){persist();scheduleDish()}
+  return changed;
 }
 function consumeDishAddSettled(event){
   if(!dishPending)return;
@@ -494,8 +519,9 @@ function bindHistoryEvents(){
   document.addEventListener('courses:purchase-settled',consumePurchaseSettled);
   document.addEventListener('courses:dish-add-settled',consumeDishAddSettled);
   // Compte famille : l'historique du foyer vient d'être complété sur l'appareil (js/family/family-service.js).
-  document.addEventListener('courses:family-purchase-history-pulled',()=>{
+  document.addEventListener('courses:family-purchase-history-pulled',event=>{
     state=readState();prune();rebuild();scheduleDish();
+    mergeServerPurchases(event?.detail?.purchases);
     document.dispatchEvent(new CustomEvent('courses:purchase-history-changed',{detail:{enabled:isEnabled(),shared:true}}));
   });
 }

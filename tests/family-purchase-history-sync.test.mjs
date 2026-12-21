@@ -55,5 +55,6 @@ test('famille : une course fusionnée garde le choix le plus récent entre appar
 test('famille : le module d historique se recharge quand les achats du foyer arrivent',()=>{
   const intelligence=read('js/catalog/purchase-intelligence.js'),service=read('js/family/family-service.js');
   assert.match(service,/dispatchEvent\(new CustomEvent\('courses:family-purchase-history-pulled'\)\)/);
-  assert.match(intelligence,/addEventListener\('courses:family-purchase-history-pulled',\(\)=>\{\s*state=readState\(\)/);
+  // v1029 : l'écouteur reçoit aussi les achats du serveur (event.detail.purchases) après le rechargement.
+  assert.match(intelligence,/addEventListener\('courses:family-purchase-history-pulled',event=>\{\s*state=readState\(\)/);
 });
