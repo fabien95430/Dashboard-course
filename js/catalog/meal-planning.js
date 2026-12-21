@@ -133,7 +133,7 @@ async function connectShared({newConnection=false}={}){
 function ensureStyles(){
   if(document.querySelector('link[data-meal-planning]'))return;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1032';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1033';link.dataset.mealPlanning='style';
   document.head.appendChild(link);
 }
 function toast(message){
@@ -190,18 +190,22 @@ function pickDay(container,{dish}={}){
   let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal='soir';
   presetDay='';
   // Ordre de la carte : titre, Midi / Soir, puis les jours, et les boutons en bas.
-  container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title"></strong>'+
+  container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title">Planning des repas</strong><small class="meal-plan-picker-note"></small>'+
     '<div class="meal-plan-meals" role="group" aria-label="Repas"><button type="button" data-meal="midi">Midi</button><button type="button" data-meal="soir">Soir</button></div>'+
     '<div class="meal-plan-picker-days"></div>'+
     '<div class="meal-plan-actions"><button type="button" data-plan-action="none">Sans jour</button><button type="button" data-plan-action="ok">Valider</button></div></div>';
-  const label=container.querySelector('.meal-plan-picker-title'),ok=container.querySelector('[data-plan-action="ok"]');
+  const label=container.querySelector('.meal-plan-picker-note'),ok=container.querySelector('[data-plan-action="ok"]');
+  // Bande dessinée une seule fois : un toucher ne fait que déplacer la sélection. La reconstruire à chaque
+  // toucher laissait sur iPhone des restes de l'ombre du rond sous la carte floutée.
+  container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
   const paint=()=>{
-    container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
+    container.querySelectorAll('[data-plan-day]').forEach(button=>button.classList.toggle('is-active',button.dataset.planDay===day));
+    container.querySelector('.meal-plan-meals').dataset.active=meal;
     container.querySelectorAll('[data-meal]').forEach(button=>{
       const active=button.dataset.meal===meal;
       button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
     });
-    label.textContent=day?capitalize(dayLabel(day))+mealLabel(meal):'Pour quel jour ?';
+    label.textContent=day?capitalize(dayLabel(day))+mealLabel(meal):'Choisissez un jour';
     label.classList.toggle('is-done',Boolean(day));
     ok.disabled=!day;
   };
@@ -350,10 +354,11 @@ function lift(){
   window.CoursesHaptics?.vibrate?.(10);
 }
 // Jour sous le doigt : l'espace entre deux jours appartient au jour du dessus (aucun trou sans cible).
+// Un jour ne commence qu'à son titre : frôler le bas de son propre jour ne vise pas le suivant.
 function blockAt(y){
   const blocks=[...dialog.querySelectorAll('.meal-plan-block')];
   let found=null;
-  blocks.forEach(block=>{if(block.getBoundingClientRect().top<=y)found=block});
+  blocks.forEach(block=>{if(block.querySelector('h4').getBoundingClientRect().top<=y)found=block});
   if(!found||found.classList.contains('is-past'))return null;
   return y<=found.getBoundingClientRect().bottom+24?found:null;
 }
@@ -370,17 +375,33 @@ function slotTop(block){
   const last=rows.at(-1);
   return last?last.getBoundingClientRect().bottom-box.top+8:block.querySelector('h4').getBoundingClientRect().bottom-box.top+8;
 }
+// Doigt près du haut ou du bas de la fenêtre : le Planning défile doucement pour atteindre les autres jours.
+function edgeScroll(){
+  const current=drag;if(!current?.active){return}
+  const view=dialog.getBoundingClientRect(),edge=70;
+  const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*9:current.y<view.top+edge+120?-((view.top+edge+120)-current.y)/edge*9:0;
+  current.edgeFrame=0;
+  if(!speed)return;
+  const before=dialog.scrollTop;dialog.scrollTop+=Math.max(-9,Math.min(9,speed));
+  if(dialog.scrollTop!==before)moveDrag(current.y);
+  current.edgeFrame=requestAnimationFrame(edgeScroll);
+}
 function moveDrag(y){
   drag.y=y;
+  if(!drag.edgeFrame)drag.edgeFrame=requestAnimationFrame(edgeScroll);
   const block=blockAt(y),target=block&&block.dataset.day!==drag.row.dataset.day?block:null;
   if(target!==drag.target){
     drag.target?.classList.remove('is-drop-target');target?.classList.add('is-drop-target');
     drag.target=target;
     if(target)window.CoursesHaptics?.vibrate?.(6);
   }
-  if(target){
+  // La tuile se cale à sa place future seulement si cette place est à l'écran : sinon elle reste sous
+  // le doigt (avant, elle filait hors de vue et semblait disparaître).
+  const slot=target&&slotTop(target),view=dialog.getBoundingClientRect(),box=body.getBoundingClientRect();
+  const visible=target&&slot+box.top>=view.top&&slot+box.top+drag.ghost.offsetHeight<=view.bottom-8;
+  if(visible){
     drag.ghost.classList.add('is-snapped');drag.ghost.classList.remove('is-lifted');
-    drag.ghost.style.translate='0 '+(slotTop(target)-parseFloat(drag.ghost.style.top))+'px';
+    drag.ghost.style.translate='0 '+(slot-parseFloat(drag.ghost.style.top))+'px';
   }else{
     if(drag.ghost.classList.contains('is-snapped')){
       // En quittant un jour, la tuile rejoint le doigt en douceur au lieu de sauter.
@@ -419,6 +440,7 @@ function cancelDrag(){
   const current=drag;drag=null;
   if(!current)return;
   if(current.timer)clearTimeout(current.timer);
+  if(current.edgeFrame)cancelAnimationFrame(current.edgeFrame);
   current.ghost?.remove();current.row.classList.remove('is-drag-source');current.target?.classList.remove('is-drop-target');
   if(current.deferred)scheduleRender();
 }

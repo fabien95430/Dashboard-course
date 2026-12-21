@@ -1062,7 +1062,8 @@ function publishDishAddResult(name,ingredients,result){
 function dishAddResultMessage(name,result){
   if(result.failed)return 'Ajout partiel · '+result.added+' unité'+(result.added>1?'s':'')+' ajoutée'+(result.added>1?'s':'')+' · '+result.failed+' erreur'+(result.failed>1?'s':'');
   if(!result.added)return 'Les quantités nécessaires sont déjà dans Ma liste';
-  return name+' · '+result.added+' unité'+(result.added>1?'s':'')+' ajoutée'+(result.added>1?'s':'')+(result.present?' · '+result.present+' déjà dans Ma liste':'');
+  // Message court (Fabien, v1033) : le popup vient déjà de nommer le plat, la notification ne garde que les comptes.
+  return result.added+' article'+(result.added>1?'s':'')+' ajouté'+(result.added>1?'s':'')+(result.present?' · '+result.present+' déjà présent'+(result.present>1?'s':''):'');
 }
 function confirmationLayer(){
   let layer=dishDialog.querySelector('.dish-confirm-feedback-layer');

@@ -957,9 +957,10 @@ html #products .product.is-deferred{display:none!important}
 .toast{
   color:#12261a;
   border:1px solid rgba(255,255,255,.7);
-  background:rgba(255,255,255,.34);
-  -webkit-backdrop-filter:blur(28px) saturate(190%);
-  backdrop-filter:blur(28px) saturate(190%);
+  /* v1033 : fond presque opaque, le texte reste lisible sur les photos des plats. */
+  background:rgba(252,251,247,.9);
+  -webkit-backdrop-filter:blur(28px) saturate(160%);
+  backdrop-filter:blur(28px) saturate(160%);
   box-shadow:0 10px 30px rgba(20,40,28,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);
   font-weight:600;
 }
@@ -1154,11 +1155,12 @@ html{background:#f7f3ec}
     margin-top:6px!important;
     font-size:14px!important;
   }
-  .catalog-view .icon-btn{
+  /* Hors tuile « ••• » (v1031) : ses boutons gardent leurs tailles, calendrier et ticket à 30 px. */
+  .catalog-view .icon-btn:not(.catalog-actions-more,.catalog-actions-item){
     width:45px!important;
     height:45px!important;
   }
-  .catalog-view .icon-btn svg{
+  .catalog-view .icon-btn:not(.catalog-actions-more,.catalog-actions-item) svg{
     width:23px!important;
     height:23px!important;
   }

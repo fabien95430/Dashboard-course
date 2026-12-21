@@ -6,21 +6,29 @@
 .meal-plan-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d3a2a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .meal-plan-day small{color:#8a948e;font-size:12px;font-weight:700}
-.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;transition:background .18s,color .18s,transform .18s}
+.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;transition:background .18s,color .18s}
 .meal-plan-day.is-today b{color:#167b43;box-shadow:inset 0 0 0 1.5px rgba(22,123,67,.35)}
-.meal-plan-day.is-active b{background:linear-gradient(160deg,#167b43,#0a6336);color:#fff;box-shadow:0 6px 14px rgba(15,113,61,.22);transform:scale(1.04)}
+.meal-plan-day.is-active b{background:linear-gradient(160deg,#167b43,#0a6336);color:#fff}
 .meal-plan-day:disabled{opacity:.4}
 
 /* Premier temps de l'ajout d'un plat : carte du jour, même gabarit que « Sélection validée » (js/catalog/dishes-ui.js). */
 .meal-plan-picker{width:100%;display:flex;flex-direction:column}
-.meal-plan-picker-title{margin:0 0 14px;text-align:center;color:#173126;font-size:18px;line-height:1.1;font-weight:850}
-.meal-plan-picker-title.is-done{color:#1f6b40}
+/* Titre fixe « Planning des repas » (Fabien, v1033), jour choisi juste dessous. */
+.meal-plan-picker-title{display:block;margin:0;text-align:center;color:#173126;font-size:18px;line-height:1.1;font-weight:850}
+.meal-plan-picker-note{display:block;margin:4px 0 6px;text-align:center;color:#7d8780;font-size:13.5px;line-height:1.2;font-weight:600}
+.meal-plan-picker-note.is-done{color:#1f6b40}
 .meal-plan-picker .meal-plan-day small{font-size:10.5px}
 .meal-plan-picker .meal-plan-day b{width:31px;height:31px;font-size:14.5px}
-.meal-plan-meals{display:flex;justify-content:center;gap:8px;margin:0 0 18px}
-.meal-plan-meals button{height:32px;padding:0 18px;border:0;border-radius:14px;background:rgba(32,46,37,.055);box-shadow:inset 0 0 0 1.5px transparent;color:#5d6a62;font-size:12.5px;font-weight:700}
-.meal-plan-meals button[data-meal="midi"].is-active{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1.5px #d4a63a}
-.meal-plan-meals button[data-meal="soir"].is-active{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1.5px #2f7a4d}
+/* Midi / Soir en onglets, comme Produits / Plats : texte Baskerville et trait qui glisse sous le choix,
+   doré pour Midi, vert pour Soir. */
+.meal-plan-meals{position:relative;display:grid;grid-template-columns:1fr 1fr;width:200px;height:40px;margin:0 auto 16px}
+.meal-plan-meals button{position:relative;z-index:1;border:0;background:none;color:#87928b;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:18px;font-weight:600;transition:color .22s ease}
+.meal-plan-meals button[data-meal="midi"].is-active{color:#8a6418;font-weight:760}
+.meal-plan-meals button[data-meal="soir"].is-active{color:#1f6b40;font-weight:760}
+.meal-plan-meals::after{content:"";position:absolute;bottom:2px;left:calc(25% - 27px);width:54px;height:2px;border-radius:1px;background:#2f7a4d;transition:transform .42s cubic-bezier(.22,.78,.18,1),background .22s ease}
+.meal-plan-meals[data-active="midi"]::after{background:#d4a63a}
+.meal-plan-meals[data-active="soir"]::after{transform:translateX(100px)}
+@media(prefers-reduced-motion:reduce){.meal-plan-meals::after{transition:none}}
 .meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 .meal-plan-actions button{height:44px;border:0;border-radius:12px;background:rgba(32,46,37,.05);color:#4d5a52;font-size:14.5px;font-weight:700}
 .meal-plan-actions button[data-plan-action="ok"]{background:rgba(47,122,77,.13);color:#1f6b40}
@@ -37,7 +45,6 @@
 .meal-plan-block.is-today h4{color:#2f7a4d}
 .meal-plan-block.is-past{opacity:.55}
 .meal-plan-block h4::after{content:'Lâcher ici';display:inline-block;margin-left:8px;padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;letter-spacing:0;text-transform:none;font-size:var(--fs-label);font-weight:700;vertical-align:1px;opacity:0;transform:translateX(-6px);transition:opacity .2s ease,transform .2s ease}
-.meal-plan-block.is-drop-target h4{color:#2f7a4d}
 .meal-plan-block.is-drop-target h4::after{opacity:1;transform:none}
 
 /* Une ligne par plat : photo entière (4:3), nom, badge Midi (doré) ou Soir (vert), contour de la même couleur. */

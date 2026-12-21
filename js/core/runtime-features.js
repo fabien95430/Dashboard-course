@@ -37,7 +37,7 @@ function installPurchaseIntelligence(){
 function installMealPlanning(){
   if(document.querySelector('script[data-meal-planning]'))return;
   const script=document.createElement('script');
-  script.src='./js/catalog/meal-planning.js?v=1032';
+  script.src='./js/catalog/meal-planning.js?v=1033';
   script.defer=true;
   script.dataset.mealPlanning='1';
   document.head.appendChild(script);
