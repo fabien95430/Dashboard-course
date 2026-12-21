@@ -59,7 +59,7 @@
     if(dishStylesReadyPromise)return dishStylesReadyPromise;
     dishStylesReadyPromise=Promise.all([
       ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=675','catalogDishes'),
-      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1031','catalogLiquid')
+      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1032','catalogLiquid')
     ]).catch(error=>{
       dishStylesReadyPromise=null;
       throw error;
@@ -98,7 +98,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1031';
+    images.src='./js/catalog/dish-local-images.js?v=1032';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -118,7 +118,7 @@
     loadDishStyles().then(()=>{
       if(document.querySelector('script[data-catalog-dishes]')){loadLiquid();return}
       const script=document.createElement('script');
-      script.src='./js/catalog/dishes-ui.js?v=1031';
+      script.src='./js/catalog/dishes-ui.js?v=1032';
       script.async=false;
       script.dataset.catalogDishes='script';
       script.addEventListener('load',loadLiquid,{once:true});

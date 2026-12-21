@@ -133,7 +133,7 @@ async function connectShared({newConnection=false}={}){
 function ensureStyles(){
   if(document.querySelector('link[data-meal-planning]'))return;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1031';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1032';link.dataset.mealPlanning='style';
   document.head.appendChild(link);
 }
 function toast(message){
