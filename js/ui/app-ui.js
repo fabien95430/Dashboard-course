@@ -418,6 +418,11 @@ const WHATS_NEW=Object.freeze({
   1006:Object.freeze([
     'Comptes famille : Ma liste s’ouvre aussi hors ligne',
     'Vos ajouts partent dès le retour du réseau'
+  ]),
+  1030:Object.freeze([
+    'Planning des plats : touchez ••• dans le Catalogue',
+    'Choisissez le jour, midi ou soir, en ajoutant un plat',
+    'Appui long pour changer de jour, glisser pour retirer'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

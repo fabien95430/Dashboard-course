@@ -28,12 +28,22 @@ function installProductItemImages(){
 function installPurchaseIntelligence(){
   if(document.querySelector('script[data-purchase-intelligence]'))return;
   const script=document.createElement('script');
-  script.src='./js/catalog/purchase-intelligence.js?v=1029';
+  script.src='./js/catalog/purchase-intelligence.js?v=1030';
   script.defer=true;
   script.dataset.purchaseIntelligence='1';
   document.head.appendChild(script);
 }
+// Planning des plats : chargé avant l'historique, qui range son bouton dans la même tuile du Catalogue.
+function installMealPlanning(){
+  if(document.querySelector('script[data-meal-planning]'))return;
+  const script=document.createElement('script');
+  script.src='./js/catalog/meal-planning.js?v=1030';
+  script.defer=true;
+  script.dataset.mealPlanning='1';
+  document.head.appendChild(script);
+}
 installMissingProductsFixes();
 installProductItemImages();
+installMealPlanning();
 installPurchaseIntelligence();
 })();

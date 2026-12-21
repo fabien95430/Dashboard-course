@@ -37,7 +37,9 @@ const PREFERENCE_KEYS=Object.freeze([
   'courses-dish-contributions-v1',
   'courses-external-usage-v1',
   'courses-purchase-intelligence-enabled-v1',
-  'courses-purchase-intelligence-v1'
+  'courses-purchase-intelligence-v1',
+  // Planning des plats (js/catalog/meal-planning.js) : partagé par les téléphones du foyer.
+  'courses-meal-planning-v1'
 ]);
 const MISSING_KEYS=Object.freeze({product:'courses-missing-products-v1',dish:'courses-missing-dishes-v1'});
 const LIST_EVENT='courses:family-list-updated';
@@ -665,6 +667,7 @@ function receivePreferences(donnees,owner=session){
   const displayKey=window.COURSES_PREFERENCES?.storageKey;
   // Un événement ou une relecture d'une autre famille (changement de compte) est ignoré.
   if(!session||session!==owner||!displayKey||!donnees||typeof donnees!=='object'||Array.isArray(donnees))return;
+  receiveMealPlanning(donnees);
   if(!Object.prototype.hasOwnProperty.call(donnees,displayKey))return;
   if(pendingComparable(preferencePayload())!==pendingComparable(preferenceSnapshot))return;
   applyDisplayPreferences(donnees[displayKey]);
@@ -675,6 +678,18 @@ function receivePreferences(donnees,owner=session){
     if(typeof value==='string')next[key]=value;
   });
   preferenceSnapshot=JSON.stringify(next);
+}
+/* Planning des plats changé sur un autre téléphone du foyer : repris en direct, sauf si une modification
+   locale n'est pas encore partie (elle l'emporte et part au prochain envoi). */
+function receiveMealPlanning(donnees){
+  const MEAL_PLANNING_KEY='courses-meal-planning-v1';
+  const raw=donnees[MEAL_PLANNING_KEY];
+  if(typeof raw!=='string')return;
+  const before=JSON.parse(preferenceSnapshot||'{}'),local=localStorage.getItem(MEAL_PLANNING_KEY);
+  if((local??undefined)!==before[MEAL_PLANNING_KEY]||raw===local)return;
+  try{localStorage.setItem(MEAL_PLANNING_KEY,raw)}catch(_){return}
+  before[MEAL_PLANNING_KEY]=raw;preferenceSnapshot=JSON.stringify(before);
+  document.dispatchEvent(new CustomEvent('courses:meal-planning-changed',{detail:{shared:true}}));
 }
 async function refreshPreferences(){
   const owner=session;

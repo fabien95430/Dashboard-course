@@ -856,20 +856,28 @@ function tripsStyles(){
     .purchase-trips-empty{margin:26px 4px;color:var(--sheet-muted);font-size:var(--fs-text);text-align:center}
     .purchase-trips-note{margin:14px 2px 0;color:var(--sheet-muted);font-size:var(--fs-note);text-align:center}
     .purchase-trips-body{position:relative}
-    .purchase-trip.is-drag-source{opacity:.35}
-    .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 10px 22px rgba(43,61,50,.16);will-change:transform}
+    /* Transition douce (v1030, comme le Planning) : la course se soulève progressivement, la cible
+       s'éclaire en fondu, puis la course se pose exactement sur elle et s'y fond. Aucun rebond. */
+    .purchase-trip.is-drag-source{opacity:.35;transition:opacity .2s ease}
+    .purchase-trip-drag{position:absolute;z-index:3;margin:0;pointer-events:none;box-shadow:0 0 0 rgba(43,61,50,0);will-change:transform;scale:1;transition:scale .22s cubic-bezier(.25,.1,.25,1),box-shadow .22s ease,opacity .3s ease}
     .purchase-trip-drag{background:#fcfbf8}
-    .purchase-trip-drag.is-snapped{box-shadow:none;transition:transform .14s ease}
-    .purchase-trip.is-merge-target::before{content:'Lâcher pour fusionner';position:absolute;z-index:5;top:-10px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap}
+    .purchase-trip-drag.is-lifted{scale:1.02;box-shadow:0 14px 30px rgba(43,61,50,.18)}
+    .purchase-trip-drag.is-returning{transition:transform .2s cubic-bezier(.25,.1,.25,1),scale .22s ease,box-shadow .22s ease}
+    .purchase-trip-drag.is-snapped{scale:1;box-shadow:none;transition:transform .26s cubic-bezier(.25,.1,.25,1),scale .26s cubic-bezier(.25,.1,.25,1),box-shadow .26s ease}
+    .purchase-trip-drag.is-landing{scale:1;box-shadow:none;opacity:0;transition:transform .34s cubic-bezier(.25,.1,.25,1),scale .34s ease,box-shadow .34s ease,opacity .3s ease .08s}
+    .purchase-trip::before{content:'Lâcher pour fusionner';position:absolute;z-index:5;top:-10px;left:50%;transform:translate(-50%,3px);padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
     .purchase-trip.is-merge-target{border-color:#2f7a4d}
-    .purchase-trip.is-merge-target::after{content:'';position:absolute;inset:-1px;z-index:4;border:2.5px solid #2f7a4d;border-radius:20px;pointer-events:none}
-    .purchase-trip.is-merged{animation:purchaseTripMerged .5s cubic-bezier(.2,.9,.3,1.3) both}
-    .purchase-trip-merged{position:absolute;top:-9px;right:34px;padding:2px 9px;border-radius:10px;background:#e3efe5;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;animation:purchaseTripBadge .45s cubic-bezier(.2,.9,.3,1.4) both}
+    .purchase-trip.is-merge-target::before{opacity:1;transform:translate(-50%,0)}
+    .purchase-trip.is-live::before,.purchase-trip-drag::before{display:none}
+    .purchase-trip::after{content:'';position:absolute;inset:-1px;z-index:4;border:2.5px solid #2f7a4d;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .2s ease}
+    .purchase-trip.is-merge-target::after{opacity:1}
+    .purchase-trip.is-merged{animation:purchaseTripMerged .6s ease both}
+    .purchase-trip-merged{position:absolute;top:-9px;right:34px;padding:2px 9px;border-radius:10px;background:#e3efe5;color:#2f7a4d;font-size:var(--fs-label);font-weight:700;white-space:nowrap;animation:purchaseTripBadge .3s ease both}
     .purchase-trip-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#e2b54a;pointer-events:none;opacity:0;animation:purchaseTripSpark .7s ease-out both}
-    @keyframes purchaseTripMerged{0%{transform:scale(.96)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
-    @keyframes purchaseTripBadge{0%{opacity:0;transform:translateY(4px) scale(.8)}100%{opacity:1;transform:none}}
+    @keyframes purchaseTripMerged{0%{background-color:rgba(234,244,236,.95)}100%{background-color:rgba(255,255,255,.78)}}
+    @keyframes purchaseTripBadge{0%{opacity:0;transform:translateY(3px)}100%{opacity:1;transform:none}}
     @keyframes purchaseTripSpark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
-    @media (prefers-reduced-motion:reduce){.purchase-trip.is-merged,.purchase-trip-merged{animation:none}.purchase-trip-spark{display:none}}
+    @media (prefers-reduced-motion:reduce){.purchase-trip.is-merged,.purchase-trip-merged{animation:none}.purchase-trip-spark{display:none}.purchase-trip-drag,.purchase-trip-drag.is-snapped,.purchase-trip-drag.is-landing{transition:none}}
     .purchase-trips-dialog.has-undo .purchase-trips-body{min-height:calc(100% - 128px)}
     .purchase-trips-undo{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:4;display:flex;justify-content:center;padding-top:14px;pointer-events:none}
     .purchase-trips-undo[hidden]{display:none}
@@ -971,6 +979,7 @@ function startTripDrag(){
   Object.assign(drag,{active:true,ghost,scroll:tripsDialog.scrollTop,maxScroll:Math.max(0,tripsDialog.scrollHeight-tripsDialog.clientHeight)});
   try{drag.card.setPointerCapture?.(drag.pointerId)}catch(_){}
   window.CoursesHaptics?.vibrate(10);
+  requestAnimationFrame(()=>{if(tripsDrag===drag)ghost.classList.add('is-lifted')});
   moveTripDrag();
   drag.frame=requestAnimationFrame(autoScrollTrips);
 }
@@ -987,12 +996,16 @@ function moveTripDrag(){
   // l'entoure sans qu'elle dépasse. Ailleurs, elle suit le doigt, légèrement soulevée.
   if(target){
     const from=drag.card.getBoundingClientRect(),to=target.getBoundingClientRect();
-    drag.ghost.classList.add('is-snapped');
+    drag.ghost.classList.add('is-snapped');drag.ghost.classList.remove('is-lifted');
     drag.ghost.style.transform='translate3d('+(to.left-from.left)+'px,'+(to.top-from.top)+'px,0)';
   }else{
     const dx=drag.x-drag.startX,dy=drag.y-drag.startY+tripsDialog.scrollTop-drag.scroll;
-    drag.ghost.classList.remove('is-snapped');
-    drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale(1.03)';
+    if(drag.ghost.classList.contains('is-snapped')){
+      // En quittant une course, la copie rejoint le doigt en douceur au lieu de sauter.
+      drag.ghost.classList.remove('is-snapped');drag.ghost.classList.add('is-lifted','is-returning');
+      clearTimeout(drag.returnTimer);drag.returnTimer=setTimeout(()=>drag.ghost.classList.remove('is-returning'),200);
+    }
+    drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
   }
 }
 // Près du haut ou du bas de la fenêtre, la liste défile pour atteindre une course éloignée.
@@ -1034,9 +1047,29 @@ function finishTripDrag(drop){
   const drag=tripsDrag;if(!drag)return;
   const target=drop?drag.target:null;
   const fromKey=Number(drag.card.dataset.tripKey),toKey=Number(target?.dataset.tripKey);
+  // Lâchée sur une course : la copie reste posée sur elle et s'y fond après la fusion (dropTrip).
+  const ghost=target?drag.ghost:null;
+  if(ghost)drag.ghost=null;
   endTripDrag();
   tripsNoClickUntil=Date.now()+400;
-  if(target)dropTrip(fromKey,toKey);
+  if(target)dropTrip(fromKey,toKey,ghost);
+}
+// Positions des courses avant un nouveau rendu : les autres courses glissent ensuite vers leur nouvelle place.
+function tripPositions(){
+  const map=new Map();
+  tripsBody.querySelectorAll('.purchase-trip[data-trip-key],.purchase-trips-section,.purchase-trips-note').forEach((el,index)=>{
+    map.set(el.dataset.tripKey||el.className+index+el.textContent,el.getBoundingClientRect().top);
+  });
+  return map;
+}
+function slideTrips(before){
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  tripsBody.querySelectorAll('.purchase-trip[data-trip-key],.purchase-trips-section,.purchase-trips-note').forEach((el,index)=>{
+    const top=before.get(el.dataset.tripKey||el.className+index+el.textContent);
+    if(top===undefined)return;
+    const delta=top-el.getBoundingClientRect().top;if(Math.abs(delta)<1)return;
+    el.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,.78,.18,1)'});
+  });
 }
 function endTripDrag(){
   const drag=tripsDrag;tripsDrag=null;if(!drag)return;
@@ -1060,11 +1093,25 @@ function tripSparkles(card){
     card.appendChild(spark);
   }
 }
-function dropTrip(fromKey,toKey){
+function dropTrip(fromKey,toKey,ghost=null){
+  const before=tripPositions(),scroll=tripsDialog.scrollTop,from=ghost?.getBoundingClientRect();
   const merge=mergePurchaseTrips(fromKey,toKey);
   renderTripsList();
+  tripsDialog.scrollTop=scroll;
+  const card=merge?tripsBody.querySelector('.purchase-trip[data-trip-key="'+toKey+'"]'):null;
+  slideTrips(before);
+  if(ghost){
+    // La copie glisse jusqu'à la place finale de la course fusionnée, puis s'efface : la course reste seule.
+    tripsBody.appendChild(ghost);
+    const to=card?.getBoundingClientRect();
+    const current=/translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(ghost.style.transform)||[0,0,0];
+    const dx=Number(current[1])+(to?to.left-from.left:0),dy=Number(current[2])+(to?to.top-from.top:0);
+    ghost.getBoundingClientRect();
+    ghost.classList.remove('is-snapped','is-lifted');ghost.classList.add('is-landing');
+    ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
+    setTimeout(()=>ghost.remove(),400);
+  }
   if(!merge)return;
-  const card=tripsBody.querySelector('.purchase-trip[data-trip-key="'+toKey+'"]');
   if(card){
     card.classList.add('is-merged');
     if(merge.added>0){
@@ -1101,11 +1148,12 @@ function openTrips(){
   tripsDialog.scrollTop=0;
 }
 function installTrips(){
-  const actions=document.querySelector('#catalogView .page-header-actions');
+  // Le bouton se range dans la tuile « ••• » du Catalogue (index.html, ouverte par js/catalog/meal-planning.js).
+  const actions=document.getElementById('catalogActions')||document.querySelector('#catalogView .page-header-actions');
   if(!actions||document.getElementById('purchaseTripsButton'))return;
   tripsStyles();
   const button=document.createElement('button');
-  button.id='purchaseTripsButton';button.type='button';button.className='icon-btn purchase-trips-button';
+  button.id='purchaseTripsButton';button.type='button';button.className='icon-btn purchase-trips-button catalog-actions-item catalog-actions-history';
   button.setAttribute('aria-label','Historique des courses');button.innerHTML=TRIP_ICON;
   actions.appendChild(button);
   tripsDialog=document.createElement('dialog');

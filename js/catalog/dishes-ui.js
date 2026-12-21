@@ -1070,7 +1070,7 @@ function confirmationLayer(){
   layer=document.createElement('div');
   layer.className='dish-confirm-feedback-layer';
   layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<span class="dish-confirm-feedback-mark">✓</span><strong>Sélection validée</strong><small>Ajout à Ma liste en cours</small>';
+  layer.innerHTML='<span class="dish-confirm-feedback-mark">✓</span><strong>Sélection validée</strong><div class="dish-confirm-plan"></div>';
   dishDialog.appendChild(layer);
   return layer;
 }
@@ -1083,6 +1083,15 @@ function startConfirmationFeedback(){
   if(label)label.textContent='Sélection validée';
   dishConfirmButton.querySelector('svg use')?.setAttribute('href','#i-check');
   window.CoursesHaptics?.vibrate([8,24,8]);
+}
+// Choix du jour (Planning des plats, js/catalog/meal-planning.js) dans la carte « Sélection validée ».
+// L'ajout à Ma liste est déjà lancé : la carte attend seulement « Sans jour » ou « Valider ».
+function confirmationChoice(dish){
+  const pickDay=window.COURSES_MEAL_PLANNING?.pickDay;
+  const layer=dishDialog.querySelector('.dish-confirm-feedback-layer');
+  if(typeof pickDay!=='function'||!layer)return waitMs(DISH_CONFIRM_FEEDBACK_MS);
+  layer.classList.add('has-planning');layer.removeAttribute('aria-hidden');layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Sélection validée');
+  return Promise.resolve(pickDay(layer.querySelector('.dish-confirm-plan'),{dish:dish.name})).catch(()=>null);
 }
 function endConfirmationFeedback(){
   dishDialog.classList.remove('is-confirm-feedback');
@@ -1117,7 +1126,7 @@ async function confirmDishAdd(){
   busyDish=dish.name;
   document.documentElement.classList.add('is-dish-background-sync');
   startConfirmationFeedback();
-  await waitMs(DISH_CONFIRM_FEEDBACK_MS);
+  await confirmationChoice(dish);
   endConfirmationFeedback();
   hideDishSheet();
   const outcome=await operation;
@@ -1132,6 +1141,11 @@ async function confirmDishAdd(){
   publishDishAddResult(dish.name,ingredients,result);
   showToast(dishAddResultMessage(dish.name,result));
 }
+// Accès public à la fiche d'un plat (ouverture depuis le Planning des plats).
+window.COURSES_DISH_SHEET=Object.freeze({
+  open(name){const dish=DISHES.find(item=>item.name===name);if(dish&&dishDialog)openDishSheet(dish)},
+  showDishes(){if(modeSwitch)setMode('dishes')}
+});
 function init(){
   buildUi();
 }

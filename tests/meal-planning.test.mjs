@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+/* Planning des plats (v1030) : tuile du Catalogue, choix du jour à l'ajout d'un plat, fenêtre Planning,
+   partage Home Assistant (administrateur) et Supabase (familles). */
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const source=read('js/catalog/meal-planning.js');
+const css=read('css/meal-planning.css');
+const dishes=read('js/catalog/dishes-ui.js');
+const family=read('js/family/family-service.js');
+const KEY='courses-meal-planning-v1';
+const PREFIX='courses-meal-planning-v1:';
+const iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+function memoryStorage(initial={}){
+  const values=new Map(Object.entries(initial));
+  return {values,getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+}
+function loadModule({storage=memoryStorage(),client=null}={}){
+  const events=[];
+  class CustomEvent{constructor(type,init){this.type=type;this.detail=init?.detail}}
+  const document={readyState:'complete',getElementById:()=>null,querySelector:()=>null,addEventListener(){},dispatchEvent:event=>events.push(event),head:{appendChild(){}}};
+  const window={COURSES_HA_CLIENT:client,addEventListener(){}};
+  const context={window,document,localStorage:storage,CustomEvent,setTimeout,clearTimeout,console};
+  vm.createContext(context);
+  vm.runInContext(source,context);
+  return {api:window.COURSES_MEAL_PLANNING,storage,events};
+}
+function haClient(rows){
+  const calls=[];
+  return {calls,rows,isConnected:()=>true,
+    async getStates(){return [{entity_id:'todo.courses_demandes',state:'0'}]},
+    async subscribeMissingTodo(entity){calls.push(['subscribe',entity])},
+    async request(payload){assert.equal(payload.entity_id,'todo.courses_demandes');return {items:rows}},
+    async callService(domain,service,data){calls.push([service,plain(data)])}};
+}
+
+test('module propriétaire chargé par runtime-features, mis en cache hors ligne et documenté',()=>{
+  assert.match(read('js/core/runtime-features.js'),/script\.src='\.\/js\/catalog\/meal-planning\.js\?v=\d+';/);
+  const sw=read('sw.js');
+  assert.match(sw,/"\.\/js\/catalog\/meal-planning\.js\?v=\d+"/);
+  assert.match(sw,/"\.\/css\/meal-planning\.css\?v=\d+"/);
+  assert.match(read('docs/ASSET_GRAPH.md'),/js\/catalog\/meal-planning\.js/);
+  assert.match(source,/^\(\(\)=>\{\n'use strict';/);
+  assert.match(source,/window\.COURSES_MEAL_PLANNING=Object\.freeze\(\{/);
+});
+
+test('Catalogue : un bouton « ••• » qui s’ouvre en tuile autour de Planning et Historique',()=>{
+  const index=read('index.html');
+  assert.match(index,/<div id="catalogActions" class="catalog-actions">\s*<span class="catalog-actions-tile" aria-hidden="true"><\/span>\s*<button id="catalogActionsButton" class="icon-btn catalog-actions-more" type="button" aria-label="Planning et historique" aria-expanded="false">/);
+  assert.match(read('js/catalog/purchase-intelligence.js'),/document\.getElementById\('catalogActions'\)\|\|document\.querySelector\('#catalogView \.page-header-actions'\)/);
+  assert.match(source,/planningButton\.className='icon-btn catalog-actions-item catalog-actions-planning';/);
+  assert.match(read('css/styles.css'),/\.catalog-actions\.is-open \.catalog-actions-tile\{top:-5px;right:-5px;width:118px;height:56px;/);
+});
+
+test('ajout d’un plat : « Sélection validée » propose le jour sans bloquer l’ajout à Ma liste',()=>{
+  assert.doesNotMatch(dishes,/Ajout à Ma liste en cours/);
+  const confirm=dishes.slice(dishes.indexOf('async function confirmDishAdd(){'),dishes.indexOf('// Accès public à la fiche'));
+  // L'ajout part avant la carte : le choix du jour ne l'attend jamais.
+  assert.ok(confirm.indexOf('operation=Promise.resolve(addSelected())')<confirm.indexOf('await confirmationChoice(dish);'));
+  assert.match(dishes,/if\(typeof pickDay!=='function'\|\|!layer\)return waitMs\(DISH_CONFIRM_FEEDBACK_MS\);/);
+  const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
+  assert.match(picker,/let day=presetDay&&presetDay>=iso\(today\(\)\)\?presetDay:'',meal='soir';/,'Soir par défaut, aucun jour imposé');
+  assert.match(picker,/<button type="button" data-meal="midi">Midi<\/button><button type="button" data-meal="soir">Soir<\/button>/,'Midi et Soir visibles dès l’ouverture');
+  assert.match(picker,/data-plan-action="none">Sans jour<\/button>/);
+  assert.match(picker,/ok\.disabled=!day;/,'Valider reste grisé sans jour');
+});
+
+test('fenêtre Planning : une ligne par plat, badge Midi doré ou Soir vert, aucun rebond au déplacement',()=>{
+  assert.match(source,/<span class="meal-plan-badge is-'\+item\.meal\+'">'\+\(item\.meal==='midi'\?'Midi':'Soir'\)\+'<\/span>/);
+  assert.match(source,/sort\(\(a,b\)=>\(a\.meal==='midi'\?0:1\)-\(b\.meal==='midi'\?0:1\)\)/,'le midi avant le soir');
+  assert.match(css,/\.meal-plan-row\.is-midi \.meal-plan-face\{border-color:#d4a63a\}/);
+  assert.match(css,/\.meal-plan-thumb img\{width:100%;height:100%;object-fit:contain\}/,'photo entière');
+  assert.doesNotMatch(css,/cubic-bezier\([^)]*,1\.\d/,'aucune courbe à dépassement (rebond)');
+  assert.doesNotMatch(css,/@keyframes/);
+  assert.match(css,/\.meal-plan-row\.is-swiped \.meal-plan-face\{background:linear-gradient\(90deg,#fcfbf8 55%,#fff3f3 100%\)\}/,'fondu à droite de la tuile, comme Ma liste');
+  assert.match(source,/addEventListener\('touchmove',touchMove,\{passive:false\}\)/);
+});
+
+test('données : plats nettoyés, anciens jours oubliés, Soir par défaut',()=>{
+  const now=Date.now(),day=iso(now),old=iso(now-30*86400000);
+  const storage=memoryStorage({[KEY]:JSON.stringify({v:1,at:5,items:[
+    {id:'abcd-1',dish:'Raclette',day,meal:'midi'},
+    {id:'abcd-2',dish:'Lasagnes',day,meal:'nuit'},
+    {id:'abcd-3',dish:'Quiche',day:old,meal:'soir'},
+    {id:'x',dish:'Invalide',day,meal:'soir'},
+    {id:'abcd-1',dish:'Doublon',day,meal:'soir'}
+  ]})});
+  const {api}=loadModule({storage});
+  assert.deepEqual(plain(api.items()),[{id:'abcd-1',dish:'Raclette',day,meal:'midi'},{id:'abcd-2',dish:'Lasagnes',day,meal:'soir'}]);
+});
+
+test('administrateur : le planning le plus récent de Home Assistant est repris',async()=>{
+  const day=iso(Date.now());
+  const remote={v:1,at:9000,items:[{id:'abcd-9',dish:'Raclette',day,meal:'soir'}]};
+  const client=haClient([{uid:'u1',summary:'Planning des plats',status:'needs_action',description:PREFIX+JSON.stringify(remote)}]);
+  const storage=memoryStorage({[KEY]:JSON.stringify({v:1,at:100,items:[]})});
+  const {api,events}=loadModule({storage,client});
+  assert.equal(await api.connectShared({newConnection:true}),true);
+  assert.deepEqual(JSON.parse(storage.getItem(KEY)).items,remote.items);
+  assert.equal(JSON.parse(storage.getItem(KEY)).at,9000);
+  assert.ok(events.some(event=>event.type==='courses:meal-planning-changed'));
+  assert.deepEqual(client.calls.filter(call=>call[0]!=='subscribe'),[],'rien n’est renvoyé quand Home Assistant est à jour');
+});
+
+test('administrateur : une modification locale plus récente met à jour l’article, ou le crée',async()=>{
+  const day=iso(Date.now());
+  const local={v:1,at:Date.now(),items:[{id:'abcd-1',dish:'Quiche lorraine',day,meal:'midi'}]};
+  const older=haClient([{uid:'u1',summary:'Planning des plats',description:PREFIX+JSON.stringify({v:1,at:10,items:[]})},{uid:'u0',summary:'Planning des plats',description:PREFIX+JSON.stringify({v:1,at:5,items:[]})}]);
+  await loadModule({storage:memoryStorage({[KEY]:JSON.stringify(local)}),client:older}).api.connectShared({newConnection:true});
+  const sent=older.calls.filter(call=>call[0]!=='subscribe');
+  assert.deepEqual(sent[0],['remove_item',{entity_id:'todo.courses_demandes',item:'u0'}],'doublon retiré');
+  assert.equal(sent[1][0],'update_item');
+  assert.equal(sent[1][1].item,'u1');
+  assert.deepEqual(JSON.parse(sent[1][1].description.slice(PREFIX.length)),local);
+  const empty=haClient([]);
+  await loadModule({storage:memoryStorage({[KEY]:JSON.stringify(local)}),client:empty}).api.connectShared({newConnection:true});
+  const added=empty.calls.find(call=>call[0]==='add_item');
+  assert.equal(added[1].item,'Planning des plats');
+  assert.ok(added[1].description.startsWith(PREFIX));
+});
+
+test('familles : le planning voyage dans les préférences du foyer et se reprend en direct',()=>{
+  const keys=family.slice(family.indexOf('const PREFERENCE_KEYS=Object.freeze(['),family.indexOf(']);',family.indexOf('const PREFERENCE_KEYS')));
+  assert.match(keys,/'courses-meal-planning-v1'/);
+  const fn=family.slice(family.indexOf('function receiveMealPlanning(donnees){'),family.indexOf('async function refreshPreferences(){'));
+  const run=(local,snapshotValue,remote)=>{
+    const storage=memoryStorage(local===null?{}:{[KEY]:local});
+    const events=[];
+    const context={localStorage:storage,preferenceSnapshot:JSON.stringify(snapshotValue===undefined?{}:{[KEY]:snapshotValue}),document:{dispatchEvent:event=>events.push(event)},CustomEvent:class{constructor(type){this.type=type}}};
+    vm.createContext(context);
+    vm.runInContext(fn+';receiveMealPlanning(donnees);',Object.assign(context,{donnees:{[KEY]:remote}}));
+    return {value:storage.getItem(KEY),events,snapshot:JSON.parse(context.preferenceSnapshot)};
+  };
+  const adopted=run('A','A','B');
+  assert.equal(adopted.value,'B');
+  assert.equal(adopted.snapshot[KEY],'B');
+  assert.equal(adopted.events[0].type,'courses:meal-planning-changed');
+  assert.equal(run('C','A','B').value,'C','une modification locale pas encore envoyée l’emporte');
+  assert.equal(run(null,undefined,'B').value,'B','premier planning reçu sur ce téléphone');
+});

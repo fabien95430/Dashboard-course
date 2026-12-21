@@ -169,19 +169,28 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.match(source,/const TRIP_HOLD=420,TRIP_SLOP=8,TRIP_UNDO=5000;/);
   const drag=source.match(/\.purchase-trip-drag\{[^}]*\}/)[0];
   assert.doesNotMatch(drag,/rotate/,'la course glissée reste droite');
-  assert.match(source,/translate3d\('\+dx\+'px,'\+dy\+'px,0\) scale\(1\.03\)'/);
+  // Transition douce (v1030) : la copie suit le doigt et se soulève progressivement (scale 1.02 en transition), sans rebond.
+  assert.match(source,/drag\.ghost\.style\.transform='translate3d\('\+dx\+'px,'\+dy\+'px,0\)';/);
+  assert.match(source,/\.purchase-trip-drag\.is-lifted\{scale:1\.02;box-shadow:0 14px 30px rgba\(43,61,50,\.18\)\}/);
+  assert.doesNotMatch(source.slice(source.indexOf('.purchase-trip-drag{'),source.indexOf('.purchase-trip-merged{')),/cubic-bezier\([^)]*,1\.\d/,'aucune courbe à dépassement (rebond)');
   // Au-dessus de la cible, la course glissée se pose exactement sur elle, sans agrandissement : le contour l'entoure sans qu'elle dépasse.
   assert.match(source,/drag\.ghost\.style\.transform='translate3d\('\+\(to\.left-from\.left\)\+'px,'\+\(to\.top-from\.top\)\+'px,0\)';/);
-  assert.match(source,/\.purchase-trip-drag\.is-snapped\{box-shadow:none;transition:transform \.14s ease\}/);
+  assert.match(source,/\.purchase-trip-drag\.is-snapped\{scale:1;box-shadow:none;transition:transform \.26s cubic-bezier\(\.25,\.1,\.25,1\)/);
+  // Lâchée sur une course, la copie s'y pose puis s'efface (is-landing) au lieu de disparaître d'un coup.
+  assert.match(source,/\.purchase-trip-drag\.is-landing\{scale:1;box-shadow:none;opacity:0;/);
+  assert.match(source,/if\(target\)dropTrip\(fromKey,toKey,ghost\);/);
   assert.doesNotMatch(source,/rotate\(/);
   // Course visée : contour vert plein et épais (bordure + trait intérieur), sans halo autour.
   // Le trait passe au-dessus de la course glissée (z-index 4 > 3) pour rester visible.
   assert.match(source,/\.purchase-trip\.is-merge-target\{border-color:#2f7a4d\}/);
-  const ring=source.match(/\.purchase-trip\.is-merge-target::after\{[^}]*\}/)[0];
+  // Le trait et l'étiquette apparaissent en fondu (opacité) sur la course visée (v1030).
+  const ring=source.match(/\.purchase-trip::after\{[^}]*\}/)[0];
   assert.match(ring,/z-index:4;border:2\.5px solid #2f7a4d;/);
   assert.doesNotMatch(ring,/shadow/,'aucun halo');
+  assert.match(source,/\.purchase-trip\.is-merge-target::after\{opacity:1\}/);
   // L'étiquette « Lâcher pour fusionner » passe au-dessus du trait (z-index 5).
-  assert.match(source,/\.purchase-trip\.is-merge-target::before\{content:'Lâcher pour fusionner';position:absolute;z-index:5;/);
+  assert.match(source,/\.purchase-trip::before\{content:'Lâcher pour fusionner';position:absolute;z-index:5;/);
+  assert.match(source,/\.purchase-trip\.is-merge-target::before\{opacity:1;/);
   // Appui long : la course soulevée garde ses vignettes sans clignoter.
   assert.match(slice('function tripThumbs(trip){','function renderTripsList(){'),/alt="" decoding="sync"><\/span>/);
   const merged=source.match(/\.purchase-trip\.is-merged\{[^}]*\}/)[0];
@@ -200,7 +209,7 @@ test('glisser-déposer : appui long, carte droite, cadre sur la cible sans halo 
   assert.match(source,/addEventListener\('touchend',tripTouchEnd\)/);
   // Aucun changement de défilement de la fenêtre à l'appui long : sur iOS, il faisait reclignoter toutes les vignettes.
   assert.doesNotMatch(source,/is-dragging/);
-  assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip\.is-merged,\.purchase-trip-merged\{animation:none\}\.purchase-trip-spark\{display:none\}\}/);
+  assert.match(source,/@media \(prefers-reduced-motion:reduce\)\{\.purchase-trip\.is-merged,\.purchase-trip-merged\{animation:none\}\.purchase-trip-spark\{display:none\}\.purchase-trip-drag,\.purchase-trip-drag\.is-snapped,\.purchase-trip-drag\.is-landing\{transition:none\}\}/);
 });
 
 test('un nouveau rendu de la liste réutilise les vignettes affichées (aucun clignotement après fusion ou Annuler)',()=>{

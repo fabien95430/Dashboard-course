@@ -416,7 +416,10 @@
   font-weight:900;
 }
 #dishDialog .dish-confirm-feedback-layer strong{color:#173126;font-size:18px;line-height:1.1;font-weight:850}
-#dishDialog .dish-confirm-feedback-layer small{color:#718078;font-size:12px;line-height:1.2;font-weight:650}
+/* Avec le choix du jour (js/catalog/meal-planning.js) : carte un peu plus large, qui reçoit les touchers. */
+#dishDialog .dish-confirm-feedback-layer.has-planning{width:min(84vw,310px);padding:18px 14px 14px;pointer-events:auto}
+#dishDialog .dish-confirm-plan:empty{display:none}
+#dishDialog .dish-confirm-plan{width:100%}
 #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
 #dishDialog.is-confirm-feedback .dish-sheet-list,
 #dishDialog.is-confirm-feedback .dish-sheet-head,

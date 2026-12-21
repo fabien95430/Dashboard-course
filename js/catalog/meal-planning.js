@@ -1,0 +1,456 @@
+(()=>{
+'use strict';
+/* js/catalog/meal-planning.js — propriétaire du Planning des plats.
+   - Bouton « ••• » du Catalogue : un appui l'étire en tuile autour de Planning et d'Historique
+     (le bouton Historique reste celui de js/catalog/purchase-intelligence.js).
+   - Choix du jour dans la carte « Sélection validée » de la fiche plat : js/catalog/dishes-ui.js
+     appelle pickDay() ; l'ajout à Ma liste n'attend jamais ce choix.
+   - Fenêtre Planning : bande de 7 jours, un plat par ligne (badge Midi doré ou Soir vert),
+     appui long puis glisser pour changer de jour, glisser à gauche pour retirer.
+   Partage : compte administrateur par un article « Planning des plats » de `todo.courses_demandes`
+   (le plus récent l'emporte, comme les Préférences) ; familles par les préférences Supabase
+   (js/family/family-service.js). Le mode test reste sur l'appareil. */
+
+const STORAGE_KEY='courses-meal-planning-v1';
+const CHANGED_EVENT='courses:meal-planning-changed';
+const SHARED_ENTITY='todo.courses_demandes';
+const SHARED_PREFIX='courses-meal-planning-v1:';
+const SHARED_LABEL='Planning des plats';
+const DAY=86400000,KEEP_PAST_DAYS=14,MAX_ITEMS=120;
+const HOLD=420,SLOP=8,SWIPE_OPEN=30;
+const DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const LETTERS=['D','L','M','M','J','V','S'];
+const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const CAL_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.8" y="5.2" width="16.4" height="15" rx="3"/><path d="M3.8 9.8h16.4M8.2 3.3v3.6M15.8 3.3v3.6"/><path d="M7.8 13.4h1.6M11.2 13.4h1.6M14.6 13.4h1.6M7.8 16.6h1.6M11.2 16.6h1.6"/></svg>';
+const DAY_RE=/^\d{4}-\d{2}-\d{2}$/,ID_RE=/^[a-z0-9-]{4,40}$/i;
+
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const startOfDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const today=()=>startOfDay(Date.now());
+const weekStart=t=>{const d=new Date(startOfDay(t));return d.getTime()-((d.getDay()+6)%7)*DAY};
+const iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fromIso=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).getTime()};
+const dayLabel=key=>{const d=new Date(fromIso(key));return DAYS[d.getDay()]+' '+(d.getDate()===1?'1er':d.getDate())};
+const mealLabel=meal=>meal==='midi'?', le midi':', le soir';
+const capitalize=text=>text.charAt(0).toUpperCase()+text.slice(1);
+const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+
+/* ---------- Données ---------- */
+function cleanItem(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const id=String(raw.id||''),dish=String(raw.dish||'').trim().slice(0,100),day=String(raw.day||'');
+  if(!ID_RE.test(id)||!dish||!DAY_RE.test(day)||!Number.isFinite(fromIso(day)))return null;
+  return {id,dish,day,meal:raw.meal==='midi'?'midi':'soir'};
+}
+function cleanState(raw){
+  const at=Math.floor(Number(raw?.at))||0,cutoff=iso(today()-KEEP_PAST_DAYS*DAY);
+  const seen=new Set();
+  const items=(Array.isArray(raw?.items)?raw.items:[]).map(cleanItem)
+    .filter(item=>item&&item.day>=cutoff&&!seen.has(item.id)&&seen.add(item.id)).slice(-MAX_ITEMS);
+  return {v:1,at:Math.max(0,Math.min(at,Date.now()+DAY)),items};
+}
+function readState(){
+  try{return cleanState(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'))}catch(_){return cleanState(null)}
+}
+function items(){return readState().items}
+// Toute modification locale est horodatée : elle part ensuite vers Home Assistant ou le service famille.
+function writeItems(list,{at=Date.now(),share=true}={}){
+  const next=cleanState({at,items:list});
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next))}catch(_){}
+  document.dispatchEvent(new CustomEvent(CHANGED_EVENT,{detail:{shared:!share}}));
+  if(share)scheduleShared();
+}
+function addItem(dish,day,meal){writeItems([...items(),{id:newId(),dish,day,meal}])}
+
+/* ---------- Partage administrateur (Home Assistant) ---------- */
+const haClient=()=>window.COURSES_HA_CLIENT;
+const haConnected=()=>haClient()?.isConnected?.()===true;
+const shared={ready:false,subscribed:false,connecting:null,syncing:null,dirty:false,timer:0};
+function decodeRow(row){
+  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return null;
+  let payload;
+  try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return null}
+  if(payload?.v!==1)return null;
+  const state=cleanState(payload);
+  return state.at?{...state,item:String(row.uid||row.summary||'')}:null;
+}
+async function syncShared(){
+  const client=haClient();
+  const result=await client.request({type:'todo/item/list',entity_id:SHARED_ENTITY});
+  if(!Array.isArray(result?.items))throw new Error('Planning Home Assistant illisible');
+  const [latest,...duplicates]=result.items.map(decodeRow).filter(Boolean).sort((a,b)=>b.at-a.at);
+  const local=readState();
+  if(latest&&latest.at>local.at)writeItems(latest.items,{at:latest.at,share:false});
+  for(const row of duplicates){
+    if(!haConnected())return;
+    if(row.item)await client.callService('todo','remove_item',{entity_id:SHARED_ENTITY,item:row.item});
+  }
+  if(!haConnected()||!local.at||(latest&&latest.at>=local.at))return;
+  const description=SHARED_PREFIX+JSON.stringify({v:1,at:local.at,items:local.items});
+  if(!latest)await client.callService('todo','add_item',{entity_id:SHARED_ENTITY,item:SHARED_LABEL,description});
+  else{
+    if(!latest.item)throw new Error('Identifiant du planning indisponible');
+    await client.callService('todo','update_item',{entity_id:SHARED_ENTITY,item:latest.item,description});
+  }
+}
+function requestShared(){
+  shared.dirty=true;
+  if(!shared.ready||!haConnected()||shared.syncing)return shared.syncing;
+  const job=(async()=>{while(shared.dirty&&haConnected()){shared.dirty=false;await syncShared()}})();
+  shared.syncing=job;
+  job.catch(error=>console.warn('courses-app: planning Home Assistant',error)).finally(()=>{if(shared.syncing===job)shared.syncing=null});
+  return job;
+}
+function scheduleShared(){
+  clearTimeout(shared.timer);
+  shared.timer=setTimeout(()=>{void requestShared()},400);
+}
+// Appelé par js/core/app.js à chaque nouvelle connexion WebSocket ; les mises à jour arrivent ensuite par abonnement, sans polling.
+async function connectShared({newConnection=false}={}){
+  if(!haConnected())return false;
+  if(newConnection){shared.ready=false;shared.subscribed=false}
+  if(shared.connecting)return shared.connecting;
+  const job=(async()=>{
+    if(!shared.subscribed){
+      const states=await haClient().getStates();
+      if(!haConnected())return false;
+      if(!states.some(row=>row.entity_id===SHARED_ENTITY&&row.state!=='unavailable'))return false;
+      await haClient().subscribeMissingTodo(SHARED_ENTITY,()=>{if(haConnected())void requestShared()?.catch(()=>{})});
+      shared.subscribed=true;
+    }
+    shared.ready=true;
+    await requestShared();
+    return true;
+  })();
+  shared.connecting=job;
+  try{return await job}
+  catch(error){console.warn('courses-app: connexion planning Home Assistant',error);return false}
+  finally{if(shared.connecting===job)shared.connecting=null}
+}
+
+/* ---------- Interface commune ---------- */
+function ensureStyles(){
+  if(document.querySelector('link[data-meal-planning]'))return;
+  const link=document.createElement('link');
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1030';link.dataset.mealPlanning='style';
+  document.head.appendChild(link);
+}
+function toast(message){
+  const el=document.getElementById('toast');
+  if(!el)return;
+  window.CoursesHaptics?.forMessage?.(message);
+  clearTimeout(el._t);
+  el.textContent=message;el.classList.add('is-visible');
+  el._t=setTimeout(()=>el.classList.remove('is-visible'),2200);
+}
+function dishImage(name){
+  const files=window.COURSES_DISH_FILES;
+  return files?.card?files.card(name):'';
+}
+// Bande de 7 jours façon calendrier : lettre du jour, date dans un rond.
+function strip(start,{selected='',attr}){
+  const t0=today();let html='';
+  for(let i=0;i<7;i++){
+    const t=start+i*DAY,key=iso(t),d=new Date(t);
+    html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
+      ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
+  }
+  return '<div class="meal-plan-strip">'+html+'</div>';
+}
+
+/* ---------- 1. Bouton du Catalogue : « ••• » qui s'ouvre en tuile ---------- */
+let actions=null,moreButton=null,planningButton=null;
+function setExpanded(open){
+  if(!actions)return;
+  actions.classList.toggle('is-open',open);
+  moreButton.setAttribute('aria-expanded',String(open));
+}
+function installButton(){
+  actions=document.getElementById('catalogActions');
+  moreButton=document.getElementById('catalogActionsButton');
+  if(!actions||!moreButton||document.getElementById('mealPlanningButton'))return;
+  planningButton=document.createElement('button');
+  planningButton.id='mealPlanningButton';planningButton.type='button';
+  planningButton.className='icon-btn catalog-actions-item catalog-actions-planning';
+  planningButton.setAttribute('aria-label','Planning des plats');planningButton.innerHTML=CAL_ICON;
+  moreButton.after(planningButton);
+  moreButton.addEventListener('click',()=>setExpanded(!actions.classList.contains('is-open')));
+  planningButton.addEventListener('click',()=>{setExpanded(false);openPlanning()});
+  // Historique ouvert depuis la tuile : elle se referme derrière lui.
+  actions.addEventListener('click',event=>{if(event.target.closest?.('#purchaseTripsButton'))setExpanded(false)});
+  document.addEventListener('pointerdown',event=>{if(actions.classList.contains('is-open')&&!actions.contains(event.target))setExpanded(false)},true);
+}
+
+/* ---------- 2. Choix du jour dans « Sélection validée » ---------- */
+let presetDay='';
+// Monte le choix dans `container` ; la promesse se résout sur « Sans jour » ou « Valider ».
+function pickDay(container,{dish}={}){
+  ensureStyles();
+  let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal='soir';
+  presetDay='';
+  container.innerHTML='<div class="meal-plan-picker"><p class="meal-plan-picker-label"></p><div class="meal-plan-picker-days"></div>'+
+    '<div class="meal-plan-meals" role="group" aria-label="Repas"><button type="button" data-meal="midi">Midi</button><button type="button" data-meal="soir">Soir</button></div>'+
+    '<div class="meal-plan-actions"><button type="button" data-plan-action="none">Sans jour</button><button type="button" data-plan-action="ok">Valider</button></div></div>';
+  const label=container.querySelector('.meal-plan-picker-label'),ok=container.querySelector('[data-plan-action="ok"]');
+  const paint=()=>{
+    container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
+    container.querySelectorAll('[data-meal]').forEach(button=>{
+      const active=button.dataset.meal===meal;
+      button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+    });
+    label.textContent=day?capitalize(dayLabel(day))+mealLabel(meal):'Prévoir pour';
+    label.classList.toggle('is-done',Boolean(day));
+    ok.disabled=!day;
+  };
+  paint();
+  return new Promise(resolve=>{
+    container.addEventListener('click',event=>{
+      const dayButton=event.target.closest?.('[data-plan-day]');
+      if(dayButton){day=day===dayButton.dataset.planDay?'':dayButton.dataset.planDay;window.CoursesHaptics?.vibrate?.(6);paint();return}
+      const mealButton=event.target.closest?.('[data-meal]');
+      if(mealButton){meal=mealButton.dataset.meal;paint();return}
+      const action=event.target.closest?.('[data-plan-action]');
+      if(!action||action.disabled)return;
+      if(action.dataset.planAction==='ok'&&day&&dish){
+        addItem(dish,day,meal);
+        const message='Prévu '+dayLabel(day)+mealLabel(meal);
+        // Après le message de l'ajout à Ma liste (js/catalog/dishes-ui.js), pour que les deux se lisent.
+        setTimeout(()=>toast(message),2300);
+        resolve({day,meal});
+      }else resolve(null);
+    });
+  });
+}
+
+/* ---------- 3. Fenêtre Planning ---------- */
+let dialog=null,body=null,week=null,weekOffset=0,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
+function ensureDialog(){
+  if(dialog)return;
+  ensureStyles();
+  dialog=document.createElement('dialog');
+  dialog.id='mealPlanningDialog';dialog.className='dialog settings-sheet meal-planning-dialog';dialog.tabIndex=-1;
+  dialog.innerHTML='<h3><span class="settings-sheet-icon" aria-hidden="true">'+CAL_ICON+'</span><span class="settings-sheet-title">Planning</span></h3>'+
+    '<p class="dialog-intro">Vos plats de la semaine.</p><div class="meal-plan-week"></div><div class="meal-plan-body"></div>';
+  document.body.appendChild(dialog);
+  body=dialog.querySelector('.meal-plan-body');week=dialog.querySelector('.meal-plan-week');
+  dialog.addEventListener('click',onDialogClick);
+  // Glisser la bande de jours à gauche ou à droite : semaine suivante ou précédente.
+  let weekSwipe=null;
+  week.addEventListener('pointerdown',event=>{weekSwipe={x:event.clientX,y:event.clientY}});
+  week.addEventListener('pointerup',event=>{
+    if(!weekSwipe)return;
+    const dx=event.clientX-weekSwipe.x,dy=event.clientY-weekSwipe.y;weekSwipe=null;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){weekOffset+=dx<0?1:-1;noClickUntil=Date.now()+300;render()}
+  });
+  dialog.addEventListener('pointerdown',press);
+  dialog.addEventListener('pointermove',pointerMove);
+  dialog.addEventListener('pointerup',pointerEnd);
+  dialog.addEventListener('pointercancel',pointerEnd);
+  // Au doigt, comme l'Historique : le déplacement suit touchmove (iOS annule les pointeurs quand la fenêtre défile).
+  dialog.addEventListener('touchmove',touchMove,{passive:false});
+  dialog.addEventListener('touchend',touchEnd);
+  dialog.addEventListener('touchcancel',touchEnd);
+  dialog.addEventListener('contextmenu',event=>{if(event.target.closest?.('.meal-plan-row'))event.preventDefault()});
+  dialog.addEventListener('close',()=>{cancelDrag();swipe=null});
+}
+function onDialogClick(event){
+  if(Date.now()<noClickUntil)return;
+  if(event.target===dialog){dialog.close();return}
+  const go=event.target.closest?.('[data-plan-goto]');
+  if(go){dialog.querySelector('.meal-plan-block[data-day="'+go.dataset.planGoto+'"]')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'});return}
+  const remove=event.target.closest?.('[data-plan-remove]');
+  if(remove){removeRow(remove.closest('.meal-plan-row'));return}
+  const add=event.target.closest?.('[data-plan-add]');
+  if(add&&!add.disabled){presetDay=add.dataset.planAdd;dialog.close();chooseDish(presetDay);return}
+  const row=event.target.closest?.('.meal-plan-row');
+  if(!row)return;
+  if(row.classList.contains('is-swiped')){row.classList.remove('is-swiped');return}
+  dialog.close();
+  window.COURSES_DISH_SHEET?.open?.(row.dataset.dish);
+}
+function chooseDish(day){
+  window.COURSES_DISH_SHEET?.showDishes?.();
+  toast('Choisissez un plat pour '+dayLabel(day));
+}
+function removeRow(row){
+  if(!row||row.classList.contains('is-removing'))return;
+  const id=row.dataset.plan;
+  row.style.maxHeight=row.offsetHeight+'px';
+  row.getBoundingClientRect();
+  row.classList.add('is-removing');
+  window.CoursesHaptics?.play?.('remove');
+  setTimeout(()=>{writeItems(items().filter(item=>item.id!==id));toast('Retiré du planning')},reducedMotion()?0:380);
+}
+function render(){
+  if(!dialog?.open)return;
+  if(drag?.active){drag.deferred=true;return}
+  const start=weekStart(Date.now())+weekOffset*7*DAY,t0=today(),list=items();
+  week.innerHTML=strip(start,{attr:'data-plan-goto'});
+  let html='';
+  for(let i=0;i<7;i++){
+    const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
+    const rows=list.filter(item=>item.day===key).sort((a,b)=>(a.meal==='midi'?0:1)-(b.meal==='midi'?0:1));
+    html+='<section class="meal-plan-block'+(isToday?' is-today':'')+(past?' is-past':'')+'" data-day="'+key+'"><h4>'+(isToday?'Aujourd’hui · ':'')+esc(dayLabel(key))+'</h4>';
+    if(!rows.length)html+='<button type="button" class="meal-plan-empty" data-plan-add="'+key+'"'+(past?' disabled':'')+'><span>'+(past?'Aucun plat':'Ajouter un plat')+'</span>'+(past?'':'<b aria-hidden="true">+</b>')+'</button>';
+    rows.forEach(item=>{
+      const image=dishImage(item.dish);
+      html+='<div class="meal-plan-row is-'+item.meal+'" data-plan="'+esc(item.id)+'" data-day="'+key+'" data-dish="'+esc(item.dish)+'" role="button" tabindex="0">'+
+        '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy" decoding="async">':'')+'</span>'+
+        '<span class="meal-plan-name">'+esc(item.dish)+'</span><span class="meal-plan-badge is-'+item.meal+'">'+(item.meal==='midi'?'Midi':'Soir')+'</span>'+
+        '<svg class="meal-plan-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>'+
+        '<button type="button" class="meal-plan-remove" data-plan-remove aria-label="Retirer du planning"><svg aria-hidden="true"><use href="#i-trash"></use></svg></button></div></div>';
+    });
+    html+='</section>';
+  }
+  body.innerHTML=html;
+}
+function scheduleRender(){
+  if(renderFrame||!dialog?.open)return;
+  renderFrame=requestAnimationFrame(()=>{renderFrame=0;render()});
+}
+function openPlanning(){
+  ensureDialog();
+  weekOffset=0;
+  if(!dialog.open)dialog.showModal();
+  render();
+  dialog.focus({preventScroll:true});
+  dialog.scrollTop=0;
+}
+
+/* Appui long puis glisser : la tuile se soulève, le jour survolé s'éclaire en fondu (« Lâcher ici »),
+   puis elle se pose exactement à sa nouvelle place. Glisser vers la gauche : la corbeille apparaît. */
+function press(event){
+  if(drag||event.button>0||event.isPrimary===false)return;
+  const row=event.target.closest?.('.meal-plan-row');
+  if(!row||event.target.closest('[data-plan-remove]'))return;
+  dialog.querySelectorAll('.meal-plan-row.is-swiped').forEach(other=>{if(other!==row)other.classList.remove('is-swiped')});
+  const point={x:event.clientX,y:event.clientY};
+  drag={row,start:point,y:point.y,touch:event.pointerType==='touch',pointerId:event.pointerId,active:false,target:null,timer:setTimeout(lift,HOLD)};
+  swipe={row,start:point,active:false};
+}
+function lift(){
+  const current=drag;if(!current||current.active||swipe?.active)return;
+  current.timer=0;
+  if(!dialog.open||!body.contains(current.row)){drag=null;return}
+  const rect=current.row.getBoundingClientRect(),box=body.getBoundingClientRect();
+  const ghost=current.row.cloneNode(true);
+  ghost.classList.add('meal-plan-ghost');ghost.classList.remove('is-swiped');ghost.removeAttribute('data-plan');ghost.setAttribute('aria-hidden','true');
+  ghost.style.cssText='left:'+(rect.left-box.left)+'px;top:'+(rect.top-box.top)+'px;width:'+rect.width+'px';
+  body.appendChild(ghost);
+  current.row.classList.add('is-drag-source');
+  Object.assign(current,{active:true,ghost,scroll:dialog.scrollTop});
+  swipe=null;
+  try{current.row.setPointerCapture?.(current.pointerId)}catch(_){}
+  requestAnimationFrame(()=>{if(drag===current)ghost.classList.add('is-lifted')});
+  window.CoursesHaptics?.vibrate?.(10);
+}
+// Jour sous le doigt : l'espace entre deux jours appartient au jour du dessus (aucun trou sans cible).
+function blockAt(y){
+  const blocks=[...dialog.querySelectorAll('.meal-plan-block')];
+  let found=null;
+  blocks.forEach(block=>{if(block.getBoundingClientRect().top<=y)found=block});
+  if(!found||found.classList.contains('is-past'))return null;
+  return y<=found.getBoundingClientRect().bottom+24?found:null;
+}
+function moveDrag(y){
+  drag.y=y;
+  drag.ghost.style.translate='0 '+(y-drag.start.y+dialog.scrollTop-drag.scroll)+'px';
+  const block=blockAt(y),target=block&&block.dataset.day!==drag.row.dataset.day?block:null;
+  if(target!==drag.target){
+    drag.target?.classList.remove('is-drop-target');target?.classList.add('is-drop-target');
+    drag.target=target;
+    if(target)window.CoursesHaptics?.vibrate?.(6);
+  }
+}
+function pointerMove(event){
+  if(drag?.active){if(!drag.touch&&event.pointerId===drag.pointerId){event.preventDefault();moveDrag(event.clientY)}return}
+  if(!swipe)return;
+  const dx=event.clientX-swipe.start.x,dy=event.clientY-swipe.start.y;
+  if(!swipe.active&&Math.abs(dx)>SLOP&&Math.abs(dx)>Math.abs(dy)){swipe.active=true;cancelDrag()}
+  if(!swipe.active){if(Math.hypot(dx,dy)>SLOP){cancelDrag();swipe=null}return}
+  swipe.row.classList.toggle('is-swiped',dx<-SWIPE_OPEN);
+}
+function pointerEnd(event){
+  if(drag?.active){if(!drag.touch)finishDrag(event.type==='pointerup');return}
+  cancelDrag();
+  if(swipe?.active)noClickUntil=Date.now()+300;
+  swipe=null;
+}
+function touchMove(event){
+  if(!drag?.active&&!swipe?.active)return;
+  if(event.cancelable)event.preventDefault();
+  const touch=drag?.active&&drag.touch&&event.touches[0];
+  if(touch)moveDrag(touch.clientY);
+}
+function touchEnd(event){
+  if(!drag?.active||!drag.touch||event.touches.length)return;
+  finishDrag(event.type==='touchend');
+}
+function cancelDrag(){
+  const current=drag;drag=null;
+  if(!current)return;
+  if(current.timer)clearTimeout(current.timer);
+  current.ghost?.remove();current.row.classList.remove('is-drag-source');current.target?.classList.remove('is-drop-target');
+  if(current.deferred)scheduleRender();
+}
+// Positions avant le nouveau rendu : les autres tuiles glissent ensuite vers leur nouvelle place.
+function positions(){
+  const map=new Map();
+  body.querySelectorAll('.meal-plan-row,.meal-plan-empty,.meal-plan-block>h4').forEach(el=>map.set(positionKey(el),el.getBoundingClientRect().top));
+  return map;
+}
+function positionKey(el){return el.dataset.plan||el.dataset.planAdd||'h'+el.parentElement.dataset.day}
+function slideFrom(before,skip){
+  if(reducedMotion())return;
+  body.querySelectorAll('.meal-plan-row,.meal-plan-empty,.meal-plan-block>h4').forEach(el=>{
+    const key=positionKey(el);if(key===skip||!before.has(key))return;
+    const delta=before.get(key)-el.getBoundingClientRect().top;
+    if(Math.abs(delta)>=1)el.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,.78,.18,1)'});
+  });
+}
+function finishDrag(drop){
+  const current=drag;if(!current)return;
+  const target=drop?current.target:null,id=current.row.dataset.plan,ghost=current.ghost;
+  current.ghost=null;current.deferred=false;
+  cancelDrag();
+  noClickUntil=Date.now()+600;
+  if(!target){ghost.remove();return}
+  const list=items(),item=list.find(entry=>entry.id===id);
+  if(!item){ghost.remove();return}
+  const before=positions(),scroll=dialog.scrollTop;
+  item.day=target.dataset.day;
+  writeItems(list);
+  render();
+  dialog.scrollTop=scroll;
+  slideFrom(before,id);
+  toast('Déplacé au '+dayLabel(item.day));
+  window.CoursesHaptics?.play?.('success');
+  // La copie soulevée glisse jusqu'à la place finale puis laisse la vraie tuile, sans rebond.
+  const row=body.querySelector('.meal-plan-row[data-plan="'+CSS.escape(id)+'"]');
+  body.appendChild(ghost);
+  if(!row||reducedMotion()){ghost.remove();return}
+  row.style.opacity='0';
+  const box=body.getBoundingClientRect(),rect=row.getBoundingClientRect();
+  ghost.classList.remove('is-lifted');ghost.classList.add('is-landing');
+  ghost.style.translate='0 '+((rect.top-box.top)-parseFloat(ghost.style.top))+'px';
+  setTimeout(()=>{row.style.transition='none';row.style.opacity='';row.getBoundingClientRect();row.style.transition='';ghost.remove()},360);
+}
+
+/* ---------- Démarrage ---------- */
+function init(){
+  installButton();
+  document.addEventListener(CHANGED_EVENT,scheduleRender);
+  window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)scheduleRender()});
+  window.COURSES_MEAL_PLANNING=Object.freeze({
+    storageKey:STORAGE_KEY,
+    changedEvent:CHANGED_EVENT,
+    items,
+    pickDay,
+    open:openPlanning,
+    connectShared
+  });
+  if(haConnected())void connectShared().catch(()=>{});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();

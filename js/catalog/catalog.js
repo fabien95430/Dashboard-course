@@ -59,7 +59,7 @@
     if(dishStylesReadyPromise)return dishStylesReadyPromise;
     dishStylesReadyPromise=Promise.all([
       ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=675','catalogDishes'),
-      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=675','catalogLiquid')
+      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1030','catalogLiquid')
     ]).catch(error=>{
       dishStylesReadyPromise=null;
       throw error;
@@ -98,7 +98,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1029';
+    images.src='./js/catalog/dish-local-images.js?v=1030';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -118,7 +118,7 @@
     loadDishStyles().then(()=>{
       if(document.querySelector('script[data-catalog-dishes]')){loadLiquid();return}
       const script=document.createElement('script');
-      script.src='./js/catalog/dishes-ui.js?v=1002';
+      script.src='./js/catalog/dishes-ui.js?v=1030';
       script.async=false;
       script.dataset.catalogDishes='script';
       script.addEventListener('load',loadLiquid,{once:true});
@@ -209,7 +209,7 @@
       return;
     }
     const script=document.createElement('script');
-    script.src='./js/core/runtime-features.js?v=1023';
+    script.src='./js/core/runtime-features.js?v=1030';
     script.async=false;
     script.dataset.runtimeFeatures='script';
     script.addEventListener('load',()=>{
@@ -221,7 +221,7 @@
   const loadAppUi=()=>{
     if(document.querySelector('script[data-app-ui]')){loadRuntimeFeatures();return}
     const script=document.createElement('script');
-    script.src='./js/ui/app-ui.js?v=1029';
+    script.src='./js/ui/app-ui.js?v=1030';
     script.async=false;
     script.dataset.appUi='script';
     script.addEventListener('load',loadRuntimeFeatures,{once:true});

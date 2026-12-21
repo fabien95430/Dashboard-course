@@ -109,8 +109,11 @@ test('sur iPhone les en-têtes restent alignés et Produits / Plats dispose de s
   assert.match(styles,/\.app>\.catalog-view\{\s*margin-left:0!important;\s*margin-right:0!important/);
   assert.match(styles,/html \.app>\.catalog-view>\.page-search\{\s*margin-left:13px!important;\s*margin-right:13px!important/);
   assert.match(mobile,/html \.catalog-view>\.page-search\{[\s\S]*?margin-left:1px!important;\s*margin-right:1px!important/,'la règle spécifique doit primer sur le premier affichage');
-  assert.match(styles,/\.list-view \.page-header-actions \.icon-btn,\.catalog-view \.page-header-actions \.icon-btn,\.settings-view \.page-header-actions \.icon-btn\{width:46px!important;height:46px!important/);
-  assert.match(styles,/\.list-view \.page-header-actions \.icon-btn svg,\.catalog-view \.page-header-actions \.icon-btn svg,\.settings-view \.page-header-actions \.icon-btn svg\{width:22px!important;height:22px!important/);
+  assert.match(styles,/\.list-view \.page-header-actions \.icon-btn,\.settings-view \.page-header-actions \.icon-btn\{width:46px!important;height:46px!important/);
+  assert.match(styles,/\.list-view \.page-header-actions \.icon-btn svg,\.settings-view \.page-header-actions \.icon-btn svg\{width:22px!important;height:22px!important/);
+  // Catalogue (v1030) : un seul bouton « ••• » de 46px, qui s'ouvre en tuile autour de Planning et Historique.
+  assert.match(styles,/\.catalog-actions\{position:relative;width:46px;height:46px;flex:0 0 auto\}/);
+  assert.match(styles,/\.catalog-view \.catalog-actions \.icon-btn\{position:absolute;top:0;right:0;width:46px;height:46px;/);
   assert.doesNotMatch(mobile,/html \.catalog-view>\.page-header\{\s*display:grid!important/);
   assert.match(mobile,/html \.catalog-mode-switch\{\s*position:relative!important;\s*grid-row:2!important;\s*grid-column:1!important;\s*justify-self:center!important;\s*align-self:start!important;\s*top:auto!important;\s*left:auto!important;\s*right:auto!important;\s*transform:none!important/);
   assert.doesNotMatch(mobile,/html \.catalog-mode-switch\{[^}]*position:absolute!important/);

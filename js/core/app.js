@@ -2313,6 +2313,7 @@ async function connectAuthorized(token,reuseKnownEntity=false){
   // Réutilise le socket authentifié; la liste partagée est indépendante de Ma liste.
   void MISSING_REQUESTS.connectShared({newConnection:true}).catch(error=>console.warn('courses-app: synchronisation demandes',error));
   void window.COURSES_PURCHASE_INTELLIGENCE?.connectShared?.({newConnection:true});
+  void window.COURSES_MEAL_PLANNING?.connectShared?.({newConnection:true});
   void connectFavoritesShared({newConnection:true});
   // L'inscription Push n'est automatique que si iOS l'a déjà autorisée.
   void window.COURSES_NOTIFICATIONS?.register().catch(()=>{});
