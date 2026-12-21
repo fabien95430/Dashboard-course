@@ -92,7 +92,8 @@ test('famille : reprise sans réseau, la liste de l appareil s ouvre sans attend
   let warned=0;
   const context={KEYS:{auth:'auth',list:'list',listSync:'sync'},readJson:(key,fallback=null)=>store.has(key)?plain(store.get(key)):fallback,
     navigator:{onLine:false},console:{warn(){warned++}},storedDevice:()=>null,scheduleLocalSync(){},displayName:value=>value.split('@')[0],itemToRow:item=>({id:item.uid,nom:item.summary}),
-    familyClient:()=>new Promise(()=>{}),listGeneration:0,listRevision:0,pushing:null,pushAgain:false,session:null,serverRows:new Map(),device:null};
+    familyClient:()=>new Promise(()=>{}),listGeneration:0,listRevision:0,pushing:null,pushAgain:false,session:null,serverRows:new Map(),device:null,
+    loadPurchaseQueue(){}};
   vm.createContext(context);
   vm.runInContext(source.slice(begin,end)+source.slice(rb,re)+';this.resume=resume;this.current=()=>session;',context);
   const info=await Promise.race([context.resume(),new Promise(resolve=>setTimeout(()=>resolve('bloqué'),200))]);

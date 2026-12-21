@@ -888,14 +888,25 @@ function purchaseAmountLabel(name){
     return text&&text!=='Quantité à vérifier'?text:'';
   }catch(_){return ''}
 }
-function publishPurchaseSettled(name,quantity,queued=false,amount=''){
+// Un achat porte un identifiant unique et l'heure du coché : l'historique des tickets et le service
+// famille (achats du serveur, renvoyés après une coupure) le reconnaissent sans le compter deux fois.
+function purchaseId(){
+  if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+function publishPurchaseSettled(name,quantity,queued=false,amount='',uids=[]){
   const item=String(name||'').trim();
   if(!item)return;
   document.dispatchEvent(new CustomEvent('courses:purchase-settled',{detail:{
+    id:purchaseId(),
+    at:Date.now(),
     name:item,
     quantity:Math.max(1,Number(quantity)||1),
     queued:Boolean(queued),
-    amount:String(amount||'')
+    amount:String(amount||''),
+    uids:(Array.isArray(uids)?uids:[]).map(String).filter(Boolean)
   }}));
 }
 function clearDialogFeedback(target){
@@ -3688,9 +3699,15 @@ async function removeGroup(name,row=null,intent='purchase'){
   try{
     if(state.demo){
       const items=(loadJson(DEMO_KEY,[])||[]).filter(keepOtherItems);
-      saveLocalItems(items);
+      // Compte famille : l'achat est confié au service famille avant l'écriture de la liste. Un stockage
+      // plein ne le perd plus en silence : l'article quitte l'écran et l'achat part au serveur, qui
+      // retire ensuite l'article de la liste du foyer.
+      const familyPurchase=state.family&&isPurchase;
+      if(familyPurchase)publishPurchaseSettled(item,group.count,false,purchaseAmount,group.uids);
+      try{saveLocalItems(items)}
+      catch(error){if(!familyPurchase)throw error;console.warn('courses-app: liste famille non enregistrée sur l’appareil',error)}
       state.items=items;
-      if(isPurchase)publishPurchaseSettled(item,group.count,false,purchaseAmount);
+      if(isPurchase&&!familyPurchase)publishPurchaseSettled(item,group.count,false,purchaseAmount);
       toast(successMessage);
       return;
     }
@@ -3722,8 +3739,10 @@ async function removeGroup(name,row=null,intent='purchase'){
       state.items=previousItems;
       renderSelectionAndList();
     }
-    toast('Suppression impossible');
-    status('is-error','Erreur',error.message||'Suppression impossible');
+    // Le rond (achat) et la corbeille (suppression) partagent ce chemin : le message dit lequel a échoué.
+    const failure=isPurchase?'Achat non enregistré, réessaie':'Suppression impossible';
+    toast(failure);
+    status('is-error','Erreur',error.message||failure);
   }finally{
     state.purchaseUndo.delete(key);
     state.pendingRemoval.delete(key);
