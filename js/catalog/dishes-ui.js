@@ -165,6 +165,7 @@ let recipeCustomizationCategory='Tous';
 let recipeCustomizationListTop=0;
 let recipeCustomizationFromSheet=false;
 let recipeCustomizationChanged=false;
+let dishSheetDefaults=new Set();
 let recipeCustomizationDish=null;
 let recipeCustomizationSelection=new Set();
 let recipeCustomizationNeeds={};
@@ -431,7 +432,7 @@ function buildRecipeCustomizationDialog(){
       .recipe-customization-dialog[data-step="edit"] :is(.recipe-customization-search,.recipe-cat-filters),.recipe-customization-dialog[data-step="add"] .recipe-cat-filters{display:none!important}
       .recipe-customization-dialog .recipe-cat-filters{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -21px 0!important;width:calc(100% + 42px)!important;max-width:none!important;padding:0 21px}
       .recipe-cat-filters button{flex:0 0 auto;height:38px;padding:0 16px;border:1px solid rgba(40,70,49,.10);border-radius:19px;background:#fffefb;color:#2c4334;font-size:15px;-webkit-appearance:none;appearance:none}
-      .recipe-cat-filters button.is-active{border-color:var(--green);background:var(--green);color:#fff;font-weight:600}
+      .recipe-cat-filters button.is-active{border-color:transparent;background:var(--dish-filter-active) border-box;color:#fff;font-weight:600}
       .recipe-customization-dialog .recipe-dish-picker{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin-top:12px!important;margin-inline:-21px!important;width:calc(100% + 42px)!important;max-width:none!important;padding-inline:21px}
       .recipe-customization-dialog[data-step="edit"] .recipe-dish-picker{margin-top:0!important;padding-top:2px}
       .recipe-dish-row{width:100%;min-height:68px;padding:7px 0;display:grid;grid-template-columns:72px minmax(0,1fr) 17px;align-items:center;gap:14px;border:0;border-bottom:1px solid rgba(39,66,47,.09);background:transparent;color:#1b2d21;text-align:left;-webkit-appearance:none;appearance:none}
@@ -469,9 +470,9 @@ function buildRecipeCustomizationDialog(){
       .recipe-customization-reset{display:block;margin:18px auto 0;padding:10px 16px;border:0;background:transparent;color:#4c6152;font-size:15px;text-decoration:underline;text-decoration-color:rgba(76,97,82,.35);text-underline-offset:4px;-webkit-appearance:none;appearance:none}
       .recipe-customization-reset[hidden]{display:none}
       .recipe-customization-empty{padding:40px 0;color:#637068;text-align:center;font-size:15px}
-      .recipe-customization-dialog>.recipe-customization-undo{position:absolute;left:21px;right:21px;bottom:calc(var(--sheet-bottom-inset) + 6px);width:auto!important;height:50px;padding:0 8px 0 18px;display:flex;align-items:center;justify-content:space-between;border-radius:16px;background:#263f30;color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+      .recipe-customization-dialog>.recipe-customization-undo{position:absolute;left:21px;right:21px;bottom:calc(var(--sheet-bottom-inset) + 6px);width:auto!important;height:50px;padding:0 8px 0 18px;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--toast-line);border-radius:999px;background:var(--toast-bg);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);box-shadow:var(--toast-shadow);color:var(--toast-text);font-size:15px;font-weight:600;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
       .recipe-customization-dialog>.recipe-customization-undo.is-visible{opacity:1;visibility:visible}
-      .recipe-customization-undo button{height:44px;padding:0 12px;border:0;background:transparent;color:#bfe3c4;font-size:15px;font-weight:600;-webkit-appearance:none;appearance:none}
+      .recipe-customization-undo button{height:44px;padding:0 12px;border:0;background:transparent;color:var(--green);font-size:15px;font-weight:600;-webkit-appearance:none;appearance:none}
     `;
     document.head.appendChild(style);
   }
@@ -496,7 +497,7 @@ function buildRecipeCustomizationDialog(){
   recipeCustomizationBack=recipeCustomizationDialog.querySelector('.settings-sheet-back');
   recipeCustomizationBack.addEventListener('click',goBackInRecipeCustomization);
   recipeCustomizationDialog.addEventListener('cancel',event=>{event.preventDefault();goBackInRecipeCustomization()});
-  recipeCustomizationDialog.addEventListener('close',()=>{hideRecipeCustomizationUndo();if(recipeCustomizationChanged)syncCustomizedDishes();refreshDishSheetAfterCustomization()});
+  recipeCustomizationDialog.addEventListener('close',()=>{hideRecipeCustomizationUndo();applyRecipeCustomizationChanges()});
   recipeCustomizationSearch.addEventListener('input',()=>{renderRecipeCustomizationStep();recipeCustomizationPicker.scrollTop=0});
   // Faire défiler les résultats referme le clavier, qui en cache la moitié basse.
   recipeCustomizationPicker.addEventListener('touchmove',()=>{if(document.activeElement===recipeCustomizationSearch)recipeCustomizationSearch.blur()},{passive:true});
@@ -609,7 +610,11 @@ function setRecipeCustomizationStep(step){
 function goBackInRecipeCustomization(){
   if(recipeCustomizationStep==='add')setRecipeCustomizationStep('edit');
   else if(recipeCustomizationStep==='edit'&&!recipeCustomizationFromSheet)setRecipeCustomizationStep('choose');
-  else recipeCustomizationDialog.close();
+  else{
+    // La fiche est à jour avant de réapparaître : aucune image avec l'ancienne recette.
+    applyRecipeCustomizationChanges();
+    recipeCustomizationDialog.close();
+  }
 }
 function renderRecipeCustomizationStep(){
   if(recipeCustomizationStep==='choose')renderRecipeCustomizationPicker();
@@ -814,11 +819,11 @@ function saveRecipeCustomization(){
   renderRecipeCustomizationIngredients();
   showRecipeCustomizationFeedback('Enregistré ✓');
 }
-// Retour à la fiche restée ouverte dessous : elle reprend la recette modifiée, avec le même nombre de personnes.
-function refreshDishSheetAfterCustomization(){
-  if(!recipeCustomizationFromSheet||!recipeCustomizationChanged||!currentDish)return;
-  selectedIngredients=new Set(selectedDefaultsForDish(currentDish));
-  renderDishSheetIngredients();
+function applyRecipeCustomizationChanges(){
+  if(!recipeCustomizationChanged)return;
+  recipeCustomizationChanged=false;
+  syncCustomizedDishes();
+  if(recipeCustomizationFromSheet&&currentDish)updateDishSheetIngredients();
 }
 function validateDishes(){
   const missing=[];
@@ -1060,19 +1065,46 @@ function renderDishSheetFavorite(){
   dishSheetFavorite.setAttribute('aria-pressed',favorite?'true':'false');
   dishSheetFavorite.setAttribute('aria-label',favorite?'Retirer des favoris':'Ajouter aux favoris');
 }
-function renderDishSheetIngredients(){
-  if(!currentDish)return;
-  dishSheetList.innerHTML=recipeIngredientsForDish(currentDish).map(name=>{
-    const selected=selectedIngredients.has(name);
-    return '<button type="button" class="dish-ingredient '+(selected?'is-selected':'')+'" data-ingredient="'+escapeHtml(name)+'" aria-pressed="'+(selected?'true':'false')+'">'+
-      '<span class="dish-ingredient-thumb" aria-hidden="true"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="eager" fetchpriority="high" decoding="async"></span>'+ 
-      '<span class="dish-ingredient-name">'+escapeHtml(name)+'</span>'+ 
-      '<span class="dish-ingredient-check" aria-hidden="true">'+(selected?'✓':'')+'</span>'+ 
-      '</button>';
-  }).join('');
-  dishSheetList.querySelectorAll('.dish-ingredient').forEach(row=>row.addEventListener('click',()=>toggleDishIngredient(row)));
+function dishIngredientRow(name){
+  const selected=selectedIngredients.has(name);
+  const row=document.createElement('button');
+  row.type='button';
+  row.className='dish-ingredient'+(selected?' is-selected':'');
+  row.dataset.ingredient=name;
+  row.setAttribute('aria-pressed',selected?'true':'false');
+  row.innerHTML='<span class="dish-ingredient-thumb" aria-hidden="true"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="eager" fetchpriority="high" decoding="async"></span>'+
+    '<span class="dish-ingredient-name">'+escapeHtml(name)+'</span>'+
+    '<span class="dish-ingredient-check" aria-hidden="true">'+(selected?'✓':'')+'</span>';
+  row.addEventListener('click',()=>toggleDishIngredient(row));
+  return row;
+}
+function publishDishSheetIngredients(){
   syncDishSheetSummary();
   document.dispatchEvent(new CustomEvent('courses:dish-ingredients-rendered',{detail:{dish:currentDish.name}}));
+}
+function renderDishSheetIngredients(){
+  if(!currentDish)return;
+  dishSheetDefaults=new Set(selectedDefaultsForDish(currentDish));
+  dishSheetList.replaceChildren(...recipeIngredientsForDish(currentDish).map(dishIngredientRow));
+  publishDishSheetIngredients();
+}
+// Retour de « Modifier » : la fiche est restée ouverte dessous. Les lignes présentes sont gardées avec leur état
+// (coche, « Déjà dans Ma liste ») et leur vignette ; les reconstruire faisait clignoter les coches.
+function updateDishSheetIngredients(){
+  const names=recipeIngredientsForDish(currentDish),defaults=new Set(selectedDefaultsForDish(currentDish));
+  const rows=new Map([...dishSheetList.querySelectorAll('.dish-ingredient')].map(row=>[row.dataset.ingredient,row]));
+  // Un ingrédient déjà dans la recette garde le choix fait sur la fiche ; un ingrédient qui vient d'y entrer est coché.
+  selectedIngredients=new Set([...defaults].filter(name=>!dishSheetDefaults.has(name)||selectedIngredients.has(name)));
+  dishSheetDefaults=defaults;
+  rows.forEach((row,name)=>{if(!names.includes(name))row.remove()});
+  names.forEach((name,index)=>{
+    const row=rows.get(name)||dishIngredientRow(name),place=dishSheetList.children[index]||null;
+    const selected=selectedIngredients.has(name);
+    row.classList.toggle('is-selected',selected);
+    row.setAttribute('aria-pressed',selected?'true':'false');
+    if(row!==place)dishSheetList.insertBefore(row,place);
+  });
+  publishDishSheetIngredients();
 }
 function syncDishSheetSummary(){
   const count=selectedIngredients.size;

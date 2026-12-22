@@ -157,6 +157,12 @@
   --line:var(--v23-line);
   --green:var(--v23-green);
   --danger:#df4040;
+  /* Notifications : mêmes couleurs partout, y compris « Annuler » dans une recette.
+     v1033 : fond presque opaque, le texte reste lisible sur les photos des plats. */
+  --toast-text:#12261a;
+  --toast-line:rgba(255,255,255,.7);
+  --toast-bg:rgba(252,251,247,.9);
+  --toast-shadow:0 10px 30px rgba(20,40,28,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);
   /* Produits « À racheter » en tête de Favoris (repère orangé). */
   --due:#c4621c;
   --due-line:rgba(216,90,34,.45);
@@ -955,13 +961,12 @@ html #products .product.is-deferred{display:none!important}
 }
 
 .toast{
-  color:#12261a;
-  border:1px solid rgba(255,255,255,.7);
-  /* v1033 : fond presque opaque, le texte reste lisible sur les photos des plats. */
-  background:rgba(252,251,247,.9);
+  color:var(--toast-text);
+  border:1px solid var(--toast-line);
+  background:var(--toast-bg);
   -webkit-backdrop-filter:blur(28px) saturate(160%);
   backdrop-filter:blur(28px) saturate(160%);
-  box-shadow:0 10px 30px rgba(20,40,28,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);
+  box-shadow:var(--toast-shadow);
   font-weight:600;
 }
 

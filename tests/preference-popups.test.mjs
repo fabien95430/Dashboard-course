@@ -65,7 +65,7 @@ test('la personnalisation des recettes est en plein écran et la flèche remonte
   const css=read('css/styles.css'),dishes=read('js/catalog/dishes-ui.js');
   assert.match(css,/\.settings-sheet\.recipe-customization-dialog\{top:0!important;height:100dvh!important;max-height:none!important;[^}]*border-radius:0!important\}/);
   assert.match(css,/\.settings-sheet\.recipe-customization-dialog::before\{display:none\}/);
-  assert.match(dishes,/if\(recipeCustomizationStep==='add'\)setRecipeCustomizationStep\('edit'\);\s*else if\(recipeCustomizationStep==='edit'&&!recipeCustomizationFromSheet\)setRecipeCustomizationStep\('choose'\);\s*else recipeCustomizationDialog\.close\(\);/);
+  assert.match(dishes,/if\(recipeCustomizationStep==='add'\)setRecipeCustomizationStep\('edit'\);\s*else if\(recipeCustomizationStep==='edit'&&!recipeCustomizationFromSheet\)setRecipeCustomizationStep\('choose'\);\s*else\{[\s\S]*?applyRecipeCustomizationChanges\(\);\s*recipeCustomizationDialog\.close\(\);/);
 });
 
 test('le choix d une catégorie produit ne déclenche pas un clic synthétique qui ferme le dialogue',()=>{
@@ -177,7 +177,7 @@ test('un ingrédient du catalogue peut être ajouté à une recette personnalis�
   assert.match(source,/Sirot d’érable':'Sirop d’érable'/);
   assert.match(source,/\.filter\(name=>CATALOG_NAMES\.has\(name\)\)/);
   assert.match(source,/const selected=recipeIngredientsForDish\(dish,recipeCustomizationSelection\)\.filter\(name=>recipeCustomizationSelection\.has\(name\)\)/);
-  assert.match(source,/dishSheetList\.innerHTML=recipeIngredientsForDish\(currentDish\)\.map\(name=>/);
+  assert.match(source,/dishSheetList\.replaceChildren\(\.\.\.recipeIngredientsForDish\(currentDish\)\.map\(dishIngredientRow\)\)/);
 });
 
 

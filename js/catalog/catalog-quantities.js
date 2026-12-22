@@ -1149,7 +1149,10 @@ function bindUiEvents(){
     scheduleShoppingListRefresh();
     scheduleDishRefresh();
   });
-  document.addEventListener('courses:dish-ingredients-rendered',scheduleDishRefresh);
+  // Fiche déjà ouverte (retour de « Modifier ») : l'état des lignes est posé avant leur premier affichage.
+  document.addEventListener('courses:dish-ingredients-rendered',()=>{
+    if(dialog?.open)decorateDishRows();else scheduleDishRefresh();
+  });
   document.addEventListener('courses:collective-needs-updated',()=>{
     collectiveNeedOverrides=readCollectiveNeedOverrides();scheduleDishRefresh();
   });

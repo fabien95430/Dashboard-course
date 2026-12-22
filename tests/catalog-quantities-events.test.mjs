@@ -11,7 +11,7 @@ test('les quantités écoutent des événements propriétaires sans observer le 
   assert.match(quantities,/document\.addEventListener\('courses:products-updated',scheduleProductRefresh\)/);
   assert.match(quantities,/document\.addEventListener\('courses:list-rendered',scheduleShoppingListRefresh\)/);
   assert.match(quantities,/document\.addEventListener\('courses:list-changed',[\s\S]*?scheduleShoppingListRefresh\(\);[\s\S]*?scheduleDishRefresh\(\)/);
-  assert.match(quantities,/document\.addEventListener\('courses:dish-ingredients-rendered',scheduleDishRefresh\)/);
+  assert.match(quantities,/document\.addEventListener\('courses:dish-ingredients-rendered',\(\)=>\{\s*if\(dialog\?\.open\)decorateDishRows\(\);else scheduleDishRefresh\(\);/);
   assert.match(quantities,/if\(eventsBound\)return;[\s\S]*?eventsBound=true;/);
 });
 
@@ -26,7 +26,12 @@ test('les propriétaires publient les changements après leurs rendus',()=>{
   assert.match(productRender,/notifyProductsUpdated\(\);/);
   assert.doesNotMatch(productRender,/replaceChildren\(/);
   assert.match(app,/function renderList\(\)[\s\S]*?bindListReorder\(el\);\s*notifyListRendered\(\)/);
-  assert.match(dishes,/function renderDishSheetIngredients\(\)[\s\S]*?new CustomEvent\('courses:dish-ingredients-rendered',\{detail:\{dish:currentDish\.name\}\}\)/);
+  assert.match(dishes,/function publishDishSheetIngredients\(\)[\s\S]*?new CustomEvent\('courses:dish-ingredients-rendered',\{detail:\{dish:currentDish\.name\}\}\)/);
+  // v1056 : au retour de « Modifier », les lignes de la fiche sont gardées ; les reconstruire faisait clignoter les coches.
+  const update=dishes.slice(dishes.indexOf('function updateDishSheetIngredients(){'),dishes.indexOf('function syncDishSheetSummary(){'));
+  assert.match(update,/rows\.get\(name\)\|\|dishIngredientRow\(name\)/);
+  assert.match(update,/publishDishSheetIngredients\(\)/);
+  assert.doesNotMatch(update,/innerHTML|replaceChildren/);
 });
 
 test('la synchronisation globale du catalogue ne publie qu après la mise à jour des cartes',()=>{
