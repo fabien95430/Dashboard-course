@@ -48,6 +48,19 @@ test('la recherche d un ingrédient est un écran entier : champ fixe en haut, r
   assert.match(dishes,/data-recipe-ingredient="'\+escapeHtml\(name\)\+'"><img src="'\+escapeHtml\(ingredientImageSource\(name\)\)/);
 });
 
+test('saisir dans les recettes ne recrée pas les photos : les lignes sont gardées, masquées ou mises à jour',()=>{
+  const dishes=read('js/catalog/dishes-ui.js');
+  const between=(from,to)=>dishes.slice(dishes.indexOf(from),dishes.indexOf(to));
+  const choose=between('function renderRecipeCustomizationPicker()','function renderRecipeCustomizationIngredientOptions()');
+  const add=between('function renderRecipeCustomizationIngredientOptions()','function buildRecipeCustomizationItem(');
+  const edit=between('function renderRecipeCustomizationIngredients()','function loadRecipeCustomizationDish(');
+  for(const source of [choose,add,edit])assert.doesNotMatch(source,/recipeCustomizationPicker\.innerHTML/);
+  assert.match(choose,/showRecipeRows\('choose'/);
+  assert.match(add,/showRecipeRows\('add'/);
+  assert.match(edit,/recipeCustomizationItems\.get\(name\)/);
+  assert.doesNotMatch(choose+add,/loading="lazy"/);
+});
+
 test('la personnalisation des recettes est en plein écran et la flèche remonte d un niveau à la fois',()=>{
   const css=read('css/styles.css'),dishes=read('js/catalog/dishes-ui.js');
   assert.match(css,/\.settings-sheet\.recipe-customization-dialog\{top:0!important;height:100dvh!important;max-height:none!important;[^}]*border-radius:0!important\}/);

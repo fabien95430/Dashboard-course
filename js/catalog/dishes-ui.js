@@ -168,6 +168,9 @@ let recipeCustomizationChanged=false;
 let recipeCustomizationDish=null;
 let recipeCustomizationSelection=new Set();
 let recipeCustomizationNeeds={};
+// Lignes conservées d'une saisie à l'autre : une image recréée clignote sur l'iPhone.
+const recipeCustomizationLists={};
+const recipeCustomizationItems=new Map();
 let lensTimer=0;
 let dishGridWarmupScheduled=false;
 let dishGridState='';
@@ -431,6 +434,9 @@ function buildRecipeCustomizationDialog(){
       .recipe-customization-dialog .recipe-dish-picker{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin-top:12px!important;margin-inline:-21px!important;width:calc(100% + 42px)!important;max-width:none!important;padding-inline:21px}
       .recipe-customization-dialog[data-step="edit"] .recipe-dish-picker{margin-top:0!important;padding-top:2px}
       .recipe-dish-row{width:100%;min-height:68px;padding:7px 0;display:grid;grid-template-columns:72px minmax(0,1fr) auto 17px;align-items:center;gap:14px;border:0;border-bottom:1px solid rgba(39,66,47,.09);background:transparent;color:#1b2d21;text-align:left;-webkit-appearance:none;appearance:none}
+      .recipe-rows{display:flex;flex-direction:column}
+      .recipe-rows>*{flex:0 0 auto}
+      .recipe-rows>[hidden]{display:none}
       .recipe-dish-row:active{background:rgba(51,106,66,.07)}
       .recipe-dish-row img{width:72px;height:54px;object-fit:cover;border-radius:11px;background:#eef1ea}
       .recipe-dish-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.4}
@@ -455,6 +461,7 @@ function buildRecipeCustomizationDialog(){
       .recipe-customization-add-button{width:100%;min-height:60px;padding:0 10px;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;border:0;background:transparent;color:#157545;font-size:16px;text-align:left;-webkit-appearance:none;appearance:none}
       .recipe-customization-add-button .recipe-plus{justify-self:center}
       .recipe-customization-reset{display:block;margin:18px auto 0;padding:10px 16px;border:0;background:transparent;color:#4c6152;font-size:15px;text-decoration:underline;text-decoration-color:rgba(76,97,82,.35);text-underline-offset:4px;-webkit-appearance:none;appearance:none}
+      .recipe-customization-reset[hidden]{display:none}
       .recipe-customization-empty{padding:40px 0;color:#637068;text-align:center;font-size:15px}
       .recipe-customization-dialog>.recipe-customization-undo{position:absolute;left:21px;right:21px;bottom:calc(var(--sheet-bottom-inset) + 6px);width:auto!important;height:50px;padding:0 8px 0 18px;display:flex;align-items:center;justify-content:space-between;border-radius:16px;background:#263f30;color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
       .recipe-customization-dialog>.recipe-customization-undo.is-visible{opacity:1;visibility:visible}
@@ -593,6 +600,21 @@ function renderRecipeCustomizationStep(){
   else if(recipeCustomizationStep==='add')renderRecipeCustomizationIngredientOptions();
   else renderRecipeCustomizationIngredients();
 }
+// Toutes les lignes sont créées une seule fois ; chercher ou filtrer ne fait que les masquer et les ordonner.
+function showRecipeRows(kind,names,visible,build,emptyText){
+  let list=recipeCustomizationLists[kind];
+  if(!list){
+    const element=document.createElement('div');
+    element.className='recipe-rows';
+    element.innerHTML=names.map(build).join('')+'<p class="recipe-customization-empty">'+emptyText+'</p>';
+    list=recipeCustomizationLists[kind]={element,rows:new Map(names.map((name,index)=>[name,element.children[index]])),empty:element.lastElementChild};
+  }
+  const order=new Map(visible.map((name,index)=>[name,index]));
+  list.rows.forEach((row,name)=>{row.hidden=!order.has(name);row.style.order=order.get(name)??''});
+  list.empty.hidden=visible.length>0;
+  if(recipeCustomizationPicker.firstChild!==list.element)recipeCustomizationPicker.replaceChildren(list.element);
+  return list;
+}
 function renderRecipeCustomizationPicker(){
   const category=dish=>dish.tags?.[0]||'Autres';
   const customized=new Set(DISHES.filter(recipeIsCustomized));
@@ -608,10 +630,12 @@ function renderRecipeCustomizationPicker(){
   }).join('');
   recipeCustomizationFilters.scrollLeft=left;
   const dishes=DISHES.filter(dish=>needle?normalize(dish.name).includes(needle):current==='Tous'||(current==='Modifiés'?customized.has(dish):category(dish)===current));
-  recipeCustomizationPicker.innerHTML=dishes.map(dish=>
-    '<button type="button" class="recipe-dish-row" data-recipe-dish="'+escapeHtml(dish.name)+'"><img src="'+dishCardPhotoUrl(dish.name)+'" alt="" loading="lazy" decoding="async"><span>'+escapeHtml(dish.name)+'</span><small>'+(customized.has(dish)?'Modifié':'')+'</small><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>'
-  ).join('')||'<p class="recipe-customization-empty">Aucun plat trouvé.</p>';
-  recipeCustomizationPicker.querySelectorAll('.recipe-dish-row').forEach(row=>bindDishImageFallback(row.querySelector('img'),row.dataset.recipeDish));
+  const created=!recipeCustomizationLists.choose;
+  const list=showRecipeRows('choose',DISHES.map(dish=>dish.name),dishes.map(dish=>dish.name),name=>
+    '<button type="button" class="recipe-dish-row" data-recipe-dish="'+escapeHtml(name)+'"><img src="'+dishCardPhotoUrl(name)+'" alt="" loading="eager" decoding="sync"><span>'+escapeHtml(name)+'</span><small></small><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>',
+    'Aucun plat trouvé.');
+  if(created)list.rows.forEach((row,name)=>bindDishImageFallback(row.querySelector('img'),name));
+  DISHES.forEach(dish=>{list.rows.get(dish.name).querySelector('small').textContent=customized.has(dish)?'Modifié':''});
 }
 function renderRecipeCustomizationIngredientOptions(){
   const needle=normalize(recipeCustomizationSearch.value);
@@ -619,29 +643,56 @@ function renderRecipeCustomizationIngredientOptions(){
   const matches=[...RECIPE_NAMES]
     .filter(name=>!recipeCustomizationSelection.has(name)&&(!needle||normalize(name).includes(needle)))
     .sort((a,b)=>starts(a)-starts(b)||a.localeCompare(b,'fr'));
-  recipeCustomizationPicker.innerHTML=matches.map(name=>
-    '<button type="button" class="recipe-dish-row is-ingredient" data-recipe-ingredient="'+escapeHtml(name)+'"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="lazy" decoding="async"><span>'+escapeHtml(name)+'</span><b class="recipe-plus" aria-hidden="true">+</b></button>'
-  ).join('')||'<p class="recipe-customization-empty">Aucun ingrédient trouvé.</p>';
+  showRecipeRows('add',[...RECIPE_NAMES].sort((a,b)=>a.localeCompare(b,'fr')),matches,name=>
+    '<button type="button" class="recipe-dish-row is-ingredient" data-recipe-ingredient="'+escapeHtml(name)+'"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="eager" decoding="sync"><span>'+escapeHtml(name)+'</span><b class="recipe-plus" aria-hidden="true">+</b></button>',
+    'Aucun ingrédient trouvé.');
 }
+function buildRecipeCustomizationItem(name){
+  const label=escapeHtml(name),unit=recipeUnit(name);
+  const note=REFERENCE_NET_PRODUCTS.has(name)?'Poids net':name==='Ail'?'En têtes':'';
+  const row=document.createElement('div');
+  row.className='recipe-customization-item';
+  row.dataset.ingredient=name;
+  row.innerHTML='<img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="eager" decoding="sync">'+
+    '<span class="recipe-customization-name">'+label+(note?'<small>'+note+'</small>':'')+'</span>'+
+    '<div class="recipe-customization-quantity"><button type="button" data-recipe-step="-1" aria-label="Diminuer '+label+'">−</button>'+
+    '<label><input type="text" inputmode="decimal" autocomplete="off" data-recipe-quantity="'+label+'">'+(unit==='piece'?'':'<em>'+escapeHtml(unit)+'</em>')+'</label>'+
+    '<button type="button" data-recipe-step="1" aria-label="Augmenter '+label+'">+</button></div>'+
+    '<button type="button" class="recipe-customization-remove" aria-label="Retirer '+label+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>';
+  return row;
+}
+// Met à jour la recette sur place : seules les lignes ajoutées ou retirées changent dans la page.
 function renderRecipeCustomizationIngredients(){
   const dish=recipeCustomizationDish;
   const names=recipeIngredientsForDish(dish,recipeCustomizationSelection).filter(name=>recipeCustomizationSelection.has(name));
-  recipeCustomizationPicker.innerHTML='<div class="recipe-customization-list">'+names.map(name=>{
-    const label=escapeHtml(name),unit=recipeUnit(name),value=formatRecipeNeed(name,recipeCustomizationNeeds[name]);
-    const note=REFERENCE_NET_PRODUCTS.has(name)?'Poids net':name==='Ail'?'En têtes':'';
-    return '<div class="recipe-customization-item" data-ingredient="'+label+'"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" decoding="async">'+
-      '<span class="recipe-customization-name">'+label+(note?'<small>'+note+'</small>':'')+'</span>'+
-      '<div class="recipe-customization-quantity"><button type="button" data-recipe-step="-1" aria-label="Diminuer '+label+'">−</button>'+
-      '<label><input type="text" inputmode="decimal" autocomplete="off" value="'+value+'" style="width:'+(value.length+.4)+'ch" data-recipe-quantity="'+label+'" aria-label="Quantité de '+label+' pour '+recipeEditServings(dish)+' personnes">'+(unit==='piece'?'':'<em>'+escapeHtml(unit)+'</em>')+'</label>'+
-      '<button type="button" data-recipe-step="1" aria-label="Augmenter '+label+'">+</button></div>'+
-      '<button type="button" class="recipe-customization-remove" aria-label="Retirer '+label+'"'+(names.length<2?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>';
-  }).join('')+
-    '<button type="button" class="recipe-customization-add-button"><b class="recipe-plus" aria-hidden="true">+</b><span>Ajouter un ingrédient</span></button></div>'+
-    (recipeIsCustomized(dish)?'<button type="button" class="recipe-customization-reset">Revenir à la recette d’origine</button>':'');
+  let list=recipeCustomizationLists.edit;
+  if(!list){
+    const element=document.createElement('div');
+    element.innerHTML='<div class="recipe-customization-list"><button type="button" class="recipe-customization-add-button"><b class="recipe-plus" aria-hidden="true">+</b><span>Ajouter un ingrédient</span></button></div>'+
+      '<button type="button" class="recipe-customization-reset">Revenir à la recette d’origine</button>';
+    list=recipeCustomizationLists.edit={element,items:element.firstElementChild,reset:element.lastElementChild};
+  }
+  recipeCustomizationItems.forEach((row,name)=>{if(!recipeCustomizationSelection.has(name))row.remove()});
+  names.forEach((name,index)=>{
+    let row=recipeCustomizationItems.get(name);
+    if(!row)recipeCustomizationItems.set(name,row=buildRecipeCustomizationItem(name));
+    const input=row.querySelector('input'),value=formatRecipeNeed(name,recipeCustomizationNeeds[name]);
+    if(input.value!==value)input.value=value;
+    input.style.width=(value.length+.4)+'ch';
+    input.setAttribute('aria-label','Quantité de '+name+' pour '+recipeEditServings(dish)+' personnes');
+    row.querySelector('.recipe-customization-remove').disabled=names.length<2;
+    if(list.items.children[index]!==row)list.items.insertBefore(row,list.items.children[index]);
+  });
+  list.reset.hidden=!recipeIsCustomized(dish);
+  if(recipeCustomizationPicker.firstChild!==list.element)recipeCustomizationPicker.replaceChildren(list.element);
 }
 function loadRecipeCustomizationDish(name){
   const dish=DISHES.find(item=>item.name===name);
   if(!dish)return;
+  if(recipeCustomizationDish!==dish){
+    recipeCustomizationItems.forEach(row=>row.remove());
+    recipeCustomizationItems.clear();
+  }
   recipeCustomizationDish=dish;
   recipeCustomizationSelection=new Set(selectedDefaultsForDish(dish));
   recipeCustomizationNeeds={};
