@@ -153,7 +153,8 @@ function syncPageVersions(){
         font-weight:850!important;
         letter-spacing:-.035em!important;
       }
-      html #dishDialog .dish-confirm-feedback-layer small{
+      /* Ligne « Prévu … » seulement (enfant direct) : les lettres des jours du popup gardent leur couleur. */
+      html #dishDialog .dish-confirm-feedback-layer>small{
         position:relative;
         max-width:220px;
         color:#74837a!important;

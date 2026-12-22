@@ -149,14 +149,16 @@ function dishImage(name){
   return files?.card?files.card(name):'';
 }
 // Bande de 7 jours façon calendrier : lettre du jour, date dans un rond.
-function strip(start,{selected='',attr}){
+function strip(start,{selected='',attr,peek=false}){
   const t0=today();let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),d=new Date(t);
     html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
       ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
   }
-  return '<div class="meal-plan-strip">'+html+'</div>';
+  // Lundi suivant qui dépasse en fondu au bord droit (Planning) : montre qu'on peut glisser ; le toucher passe à la semaine suivante.
+  if(peek){const d=new Date(start+7*DAY);html+='<button type="button" class="meal-plan-day meal-plan-peek" data-plan-next aria-label="Semaine suivante"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>'}
+  return '<div class="meal-plan-strip'+(peek?' has-peek':'')+'">'+html+'</div>';
 }
 
 /* ---------- 1. Bouton du Catalogue : « ••• » qui s'ouvre en tuile ---------- */
@@ -197,7 +199,18 @@ function pickDay(container,{dish}={}){
   const ok=container.querySelector('[data-plan-action="ok"]');
   // Bande dessinée une seule fois : un toucher ne fait que déplacer la sélection. La reconstruire à chaque
   // toucher laissait sur iPhone des restes de l'ombre du rond sous la carte floutée.
-  container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
+  // Même semaine que le Planning (lundi → dimanche) ; glisser la bande change de semaine, comme dans le Planning.
+  // (Avant : les 7 jours à partir d'aujourd'hui, d'où un 28 possible ici mais absent du Planning.)
+  const days=container.querySelector('.meal-plan-picker-days');
+  let shown=day?Math.max(0,Math.round((weekStart(new Date(day+'T12:00').getTime())-weekStart(Date.now()))/(7*DAY))):0,swipeAt=null,noDayClick=0;
+  const drawWeek=()=>{days.innerHTML=strip(weekStart(Date.now())+shown*7*DAY,{selected:day,attr:'data-plan-day'})};
+  drawWeek();
+  days.addEventListener('pointerdown',event=>{swipeAt={x:event.clientX,y:event.clientY}});
+  days.addEventListener('pointerup',event=>{
+    if(!swipeAt)return;
+    const dx=event.clientX-swipeAt.x,dy=event.clientY-swipeAt.y;swipeAt=null;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){shown=Math.max(0,shown+(dx<0?1:-1));noDayClick=Date.now()+300;drawWeek();paint()}
+  });
   // Un seul plat le midi et un seul le soir par jour (Fabien) : un jour dont ce repas est déjà prévu est grisé.
   const paint=()=>{
     const taken=new Set(items().filter(item=>item.meal===meal).map(item=>item.day));
@@ -217,6 +230,7 @@ function pickDay(container,{dish}={}){
   return new Promise(resolve=>{
     container.addEventListener('click',event=>{
       const dayButton=event.target.closest?.('[data-plan-day]');
+      if(dayButton&&Date.now()<noDayClick)return;
       if(dayButton){day=day===dayButton.dataset.planDay?'':dayButton.dataset.planDay;window.CoursesHaptics?.vibrate?.(6);paint();return}
       const mealButton=event.target.closest?.('[data-meal]');
       if(mealButton){meal=mealButton.dataset.meal;paint();return}
@@ -265,6 +279,7 @@ function ensureDialog(){
 function onDialogClick(event){
   if(Date.now()<noClickUntil)return;
   if(event.target===dialog){dialog.close();return}
+  if(event.target.closest?.('[data-plan-next]')){weekOffset+=1;render();return}
   const go=event.target.closest?.('[data-plan-goto]');
   if(go){dialog.querySelector('.meal-plan-block[data-day="'+go.dataset.planGoto+'"]')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'});return}
   const remove=event.target.closest?.('[data-plan-remove]');
@@ -336,7 +351,7 @@ function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
   const start=weekStart(Date.now())+weekOffset*7*DAY,t0=today(),list=items();
-  week.innerHTML=strip(start,{attr:'data-plan-goto'});
+  week.innerHTML=strip(start,{attr:'data-plan-goto',peek:true});
   let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;

@@ -416,8 +416,9 @@
   font-weight:900;
 }
 #dishDialog .dish-confirm-feedback-layer strong{color:#173126;font-size:18px;line-height:1.1;font-weight:850}
-#dishDialog .dish-confirm-feedback-layer small{color:#718078;font-size:12px;line-height:1.2;font-weight:650}
-#dishDialog .dish-confirm-feedback-layer small[hidden]{display:none}
+/* Seulement la ligne « Prévu … » de « Sélection validée », pas les lettres des jours du popup. */
+#dishDialog .dish-confirm-feedback-layer>small{color:#718078;font-size:12px;line-height:1.2;font-weight:650}
+#dishDialog .dish-confirm-feedback-layer>small[hidden]{display:none}
 /* Choix du jour puis « Sélection validée » : deux cartes de même taille, sur un fond flouté. */
 #dishDialog .dish-confirm-feedback-layer{width:min(82vw,300px);height:288px;justify-content:center}
 #dishDialog .dish-plan-layer{padding:22px 18px 18px}
