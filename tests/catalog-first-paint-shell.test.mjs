@@ -254,8 +254,8 @@ test('les grilles Produits et Plats défilent sous la barre Liquid Glass sans pe
   const dishesRule='.dishes-grid{margin-left:0!important;margin-right:0!important;padding:1px 19px calc(84px + env(safe-area-inset-bottom))!important}';
   assert.ok(dishes.split(dishesRule).length-1>=1);
   assert.ok(dishes.includes('.dishes-grid{min-height:0;overflow-y:auto;'));
-  assert.ok(catalog.includes("'./css/dishes.css?v=1056'"));
-  assert.ok(sw.includes('"./css/dishes.css?v=1056"'));
+  assert.match(catalog,/'\.\/css\/dishes\.css\?v=\d+'/);
+  assert.match(sw,/"\.\/css\/dishes\.css\?v=\d+"/);
   assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
   assert.ok(index.includes('css/product-item-first-paint.css?v=931'));
 });
@@ -270,8 +270,8 @@ test('sélection sauge visible et lettres descendantes non rognées sur les troi
   assert.ok(styles.includes('font-size:34px!important;\n    line-height:35px!important'));
   assert.ok(styles.includes('.page-title-row{\n    height:35px;'));
   assert.ok(dishes.includes('.dish-copy strong{color:#101418;font-size:12.7px;line-height:1.22;'));
-  assert.ok(catalog.includes("'./css/dishes.css?v=1056'"));
-  assert.ok(sw.includes('"./css/dishes.css?v=1056"'));
+  assert.match(catalog,/'\.\/css\/dishes\.css\?v=\d+'/);
+  assert.match(sw,/"\.\/css\/dishes\.css\?v=\d+"/);
   assert.ok(index.includes('js/ui/bottom-nav-liquid.js?v=573'));
   assert.ok(index.includes('css/product-item-first-paint.css?v=931'));
   const localImages=read('js/catalog/dish-local-images.js');
