@@ -71,7 +71,7 @@ test('sans mise à jour ou si le contrôle échoue, le déverrouillage reste pos
 
 test('la vérification reste ponctuelle et la liste est relue après authentification',()=>{
   assert.match(app,/await connectWs\(token\);[\s\S]*?await subscribe\(\);\s*await refreshItems\(\)/);
-  assert.match(app,/ensureCachedShellVersion\(registration.active,latest\)/);
+  assert.match(app,/ensureCachedShellVersion\(registration.active\)/);
   assert.match(app,/const timeout=setTimeout\(\(\)=>controller\.abort\(\),4000\)/);
 });
 
@@ -89,20 +89,23 @@ function shellHarness({version=620,complete=true,state='activated'}={}){
   const ensure=vm.runInNewContext(shellSource+';ensureCachedShellVersion',{MessageChannel,setTimeout,clearTimeout,currentAppVersion:()=>619});
   return {ensure,worker,calls};
 }
-test('seul un worker actif au shell complet et à la version exacte permet le rechargement',async()=>{
+test('seul un worker actif au shell complet et plus récent permet le rechargement',async()=>{
   const {ensure,worker,calls}=shellHarness();
-  assert.equal(await ensure(worker,620),true);
+  assert.equal(await ensure(worker),true);
   assert.deepEqual(calls,['courses-shell-status']);
 });
-test('un HTML périmé, trop récent ou un cache incomplet ne sont jamais réparés par la page',async()=>{
-  for(const options of [{version:619},{version:621},{complete:false}]){
-    const {ensure,worker}=shellHarness(options);assert.equal(await ensure(worker,620),false);
+test('un HTML périmé ou un cache incomplet ne sont jamais réparés par la page',async()=>{
+  for(const options of [{version:619},{version:618},{complete:false}]){
+    const {ensure,worker}=shellHarness(options);assert.equal(await ensure(worker),false);
   }
   assert.doesNotMatch(shellSource,/cache\.put|fetch\(/);
 });
+test('deux versions publiées coup sur coup : toute version installée plus récente que la page convient',async()=>{
+  const {ensure,worker}=shellHarness({version:621});assert.equal(await ensure(worker),true);
+});
 test('un worker encore en installation ne permet aucun rechargement',async()=>{
   const {ensure,worker,calls}=shellHarness({state:'installing'});
-  assert.equal(await ensure(worker,620),false);assert.deepEqual(calls,[]);
+  assert.equal(await ensure(worker),false);assert.deepEqual(calls,[]);
 });
 
 test('un contrôle de version qui ne répond pas ne bloque plus le bouton Connexion',async()=>{
@@ -136,7 +139,7 @@ test('après un rechargement de mise à jour resté sur la même version, pas de
 
 test('les adresses de démarrage sont servies par le worker sans réécriture depuis la page',()=>{
   assert.doesNotMatch(shellSource,/cache\.put/);
-  assert.match(app,/ensureCachedShellVersion\(registration.active,latest\)/);
+  assert.match(app,/ensureCachedShellVersion\(registration.active\)/);
 });
 
 const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
@@ -257,4 +260,31 @@ test('nouvelle version publiée : « Mise à jour… » jusqu’à son installat
   await none.check();
   assert.deepEqual(none.delays,[4000]);
   assert.notEqual(none.button.textContent,'Mise à jour…');
+});
+
+const loginStart=app.indexOf('const LOGIN_UPDATE_WAIT_MS=');
+const loginSource=app.slice(loginStart,app.indexOf('/* Mise à jour des comptes famille',loginStart));
+function loginHarness({ready=false,check=null,tried=false}={}){
+  const calls=[],timers=[],button={textContent:'Se connecter'};
+  const context={currentAppVersion:()=>620,unlockUpdateAlreadyTried:()=>tried,rememberUnlockUpdateReload:v=>calls.push('repère '+v),
+    setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){},location:{reload:()=>calls.push('reload')},appUpdateReady:ready,appUpdateCheck:check};
+  const run=vm.runInNewContext(loginSource+';reloadOnUpdateAfterLogin',context);
+  return {run:()=>run(button),context,calls,timers,button};
+}
+test('connexion famille : la version arrivée après le délai s’applique avant l’ouverture de Ma liste',async()=>{
+  assert.match(app,/rememberAccount\(identifier,'family'\);\s*if\(await reloadOnUpdateAfterLogin\(button\)\)return;\s*enterFamilyMode\(info\);/);
+  const ready=loginHarness({ready:true});
+  assert.equal(await ready.run(),true);assert.deepEqual(ready.calls,['repère 620','reload']);
+  // Installation encore en cours : attendue, puis appliquée.
+  let finish;const late=loginHarness({check:new Promise(resolve=>{finish=resolve})});
+  const pending=late.run();assert.equal(late.button.textContent,'Mise à jour…');
+  late.context.appUpdateReady=true;finish(true);
+  assert.equal(await pending,true);assert.deepEqual(late.calls,['repère 620','reload']);
+});
+test('connexion famille : attente bornée, jamais de boucle, rien sans nouvelle version',async()=>{
+  const slow=loginHarness({check:new Promise(()=>{})});
+  const pending=slow.run();slow.timers[0]();
+  assert.equal(await pending,false);assert.equal(slow.button.textContent,'Se connecter');assert.deepEqual(slow.calls,[]);
+  assert.equal(await loginHarness().run(),false);
+  assert.equal(await loginHarness({ready:true,tried:true}).run(),false);
 });

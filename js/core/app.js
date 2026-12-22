@@ -2486,6 +2486,7 @@ async function completeLogin(){
     if(!window.COURSES_FAMILY){error.textContent='Service famille indisponible.';return}
     const info=await window.COURSES_FAMILY.signIn(identifier,UI.securityPassword.value);
     rememberAccount(identifier,'family');
+    if(await reloadOnUpdateAfterLogin(button))return;
     enterFamilyMode(info);
   }catch(err){
     error.textContent=err?.message||'Connexion impossible.';
@@ -4549,18 +4550,22 @@ function htmlAppVersion(html){
   const versions=[...String(html||'').matchAll(/class=\"page-version\">v(\d+)/g)].map(match=>Number(match[1]));
   return versions.length?Math.max(...versions):0;
 }
-// Le worker est l'unique propriétaire du shell ; la page ne répare jamais son cache.
-function ensureCachedShellVersion(worker,latest){
+// Le worker est l'unique propriétaire du shell ; la page ne répare jamais son cache. Toute version complète
+// plus récente que la page convient : quand deux versions sortent coup sur coup, le worker installé peut
+// avoir une version d'écart avec la dernière page publiée, et l'ancienne page restait affichée.
+function ensureCachedShellVersion(worker){
   if(!worker||worker.state!=='activated')return Promise.resolve(false);
   return new Promise(resolve=>{
     const channel=new MessageChannel();let settled=false;
     const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);channel.port1.close();channel.port2.close();resolve(value)};
     const timer=setTimeout(()=>finish(false),3000);
-    channel.port1.onmessage=event=>finish(event.data?.complete===true&&event.data.version===latest);
+    channel.port1.onmessage=event=>finish(event.data?.complete===true&&Number(event.data.version)>currentAppVersion());
     try{worker.postMessage({type:'courses-shell-status',pageVersion:currentAppVersion()},[channel.port2])}catch(_){finish(false)}
   });
 }
-function waitForServiceWorkerActivation(worker,timeoutMs=15000){
+// Chaque écran borne sa propre attente (connexion 20 s, flèche 20 s) : ici, une borne large, pour qu'une
+// installation lente soit encore reconnue comme prête au lieu d'être abandonnée avant sa fin.
+function waitForServiceWorkerActivation(worker,timeoutMs=90000){
   if(!worker||worker.state==='activated')return Promise.resolve(true);
   return new Promise(resolve=>{
     let settled=false;
@@ -4590,15 +4595,26 @@ async function latestAppVersionStatus(onNewer){
   try{onNewer?.()}catch(_){}
   const registration=await navigator.serviceWorker.getRegistration();
   if(!registration)return 'pending';
-  try{await registration.update()}catch(_){return 'pending'}
-  // La nouvelle version peut déjà être en cours d'activation (installation lancée au chargement par le
-  // script de tête d'index.html) : attendre la fin de son activation au lieu d'abandonner (« pending »).
-  const active=registration.active;
-  const worker=registration.installing||registration.waiting||(active?.state==='activating'?active:null);
-  if(worker&&!await waitForServiceWorkerActivation(worker))return 'pending';
+  for(const retryDelay of [...UPDATE_RETRY_DELAYS_MS,0]){
+    if(await newerWorkerReady(registration))return 'ready';
+    if(!retryDelay||navigator.onLine===false)break;
+    await new Promise(resolve=>setTimeout(resolve,retryDelay));
+  }
+  return 'pending';
+}
+// Juste après une publication, GitHub Pages peut servir pendant quelques secondes un mélange d'ancienne et de
+// nouvelle version : le worker refuse alors de s'installer. Quatre nouveaux essais, puis on s'arrête.
+const UPDATE_RETRY_DELAYS_MS=[2000,3000,4000,5000];
+async function newerWorkerReady(registration){
   try{
-    return await ensureCachedShellVersion(registration.active,latest)?'ready':'pending';
-  }catch(_){return 'pending'}
+    await registration.update();
+    // La nouvelle version peut déjà être en cours d'activation (installation lancée au chargement par le
+    // script de tête d'index.html) : attendre la fin de son activation au lieu d'abandonner (« pending »).
+    const active=registration.active;
+    const worker=registration.installing||registration.waiting||(active?.state==='activating'?active:null);
+    if(worker&&!await waitForServiceWorkerActivation(worker))return false;
+    return await ensureCachedShellVersion(registration.active);
+  }catch(_){return false}
 }
 async function installLatestAppVersion(onNewer){
   return await latestAppVersionStatus(onNewer)==='ready';
@@ -4718,6 +4734,26 @@ async function checkForUpdateBeforeUnlock(){
     unlockVersionCheckPromise=null;
     if(!reloading&&(state.securityMode==='unlock'||state.securityMode==='login'))setUnlockGate(false);
   }
+}
+/* Connexion d'un compte famille pendant qu'une nouvelle version finit de s'installer (délai de l'écran de
+   connexion dépassé) : la session est déjà enregistrée, l'appli redémarre dessus et ouvre Ma liste à jour,
+   sans redemander le mot de passe. Attente bornée ; au-delà, la version s'applique au retour suivant. */
+const LOGIN_UPDATE_WAIT_MS=10000;
+async function reloadOnUpdateAfterLogin(button){
+  const fromVersion=currentAppVersion();
+  if(unlockUpdateAlreadyTried(fromVersion))return false;
+  if(!appUpdateReady&&appUpdateCheck){
+    const label=button.textContent;
+    button.textContent='Mise à jour…';
+    let timer=null;
+    await Promise.race([appUpdateCheck,new Promise(resolve=>{timer=setTimeout(resolve,LOGIN_UPDATE_WAIT_MS)})]);
+    clearTimeout(timer);
+    button.textContent=label;
+  }
+  if(!appUpdateReady)return false;
+  rememberUnlockUpdateReload(fromVersion);
+  location.reload();
+  return true;
 }
 /* Mise à jour des comptes famille (jamais d'écran de connexion chez eux) : Ma liste s'ouvre
    toujours sans attente. La nouvelle version s'installe en arrière-plan, à l'ouverture et à chaque
