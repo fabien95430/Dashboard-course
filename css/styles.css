@@ -3001,7 +3001,6 @@ body{
 .list-row.is-deleting .list-name{color:#a73b42!important;text-decoration:none!important;opacity:.88}
 .list-row.is-deleting .list-qty{background:#ffe7e9!important;color:#be3f48!important}
 .list-row.is-deleting .undo-purchase{display:none!important}
-.list-row.is-deleting .list-row-more{font-size:0!important;color:transparent!important;opacity:1!important;background:center/20px 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23df3f49' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9 7V4h6v3'/%3E%3Cpath d='m6.5 7 .8 13h9.4l.8-13'/%3E%3Cpath d='M10 11v5M14 11v5'/%3E%3C/svg%3E")!important}
 
 /* ===== UI v344 — feedback dans les dialogues ===== */
 .dialog-feedback,.courses-openai-feedback{
@@ -3038,7 +3037,7 @@ body{
 .list-view .list-qty-step{width:32px;height:32px;padding:0;border:0;background:transparent;color:rgba(7,62,44,.45);font-size:19px;font-weight:400;line-height:1;cursor:pointer;touch-action:manipulation}
 .list-view .list-qty-step:active{color:#073e2c}
 .list-view .list-row .list-qty{min-width:18px;height:auto;padding:0;background:transparent!important;color:#073e2c!important;font-size:15px!important;font-weight:500!important;letter-spacing:0;text-align:center}
-.list-view .list-row.has-qty:not(.is-purchased):not(.is-deleting):not(:has(.is-measured-count)) .list-row-more{display:none!important}
+.list-view .list-row.has-qty:not(.is-purchased):not(:has(.is-measured-count)) .list-row-more{display:none!important}
 .list-view .list-row:is(.is-purchased,.is-deleting,.is-actions-open) .list-qty-stepper,.list-view .list-qty-stepper:has(.is-measured-count){display:none}
 .list-view .list-row.is-busy .list-qty-step{opacity:.35;pointer-events:none}
 .list-view .list-row:not(.is-deleting) .list-row-more{color:rgba(7,62,44,.25)!important}
@@ -3076,7 +3075,8 @@ body{
 .list-view .list-row-delete:active{background:rgba(244,205,210,.60)}
 .list-view .list-row-delete:focus-visible{outline:2px solid #cf4050;outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){.list-view .list-row,.list-view .list-row-delete,.list-view .list-row-more{transition:none}}
-/* v586 — Suppression : la ligne sort vers la gauche, dans le sens du swipe, puis l'espace se referme depuis sa hauteur réelle. */
+/* v586 — Suppression : la corbeille touchée disparaît aussitôt, la ligne rougie sort seule vers la gauche, dans le sens du swipe, puis l'espace se referme depuis sa hauteur réelle. */
+.list-view .list-row.is-deleting .list-row-delete{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 .list-view .list-row.is-deleting.is-removing{transform:translate3d(-40%,0,0)!important;opacity:0!important;transition:transform .38s cubic-bezier(.4,0,.2,1),opacity .3s ease,max-height .34s cubic-bezier(.4,0,.2,1) .2s,min-height .34s cubic-bezier(.4,0,.2,1) .2s,padding .34s ease .2s!important}
 @media(prefers-reduced-motion:reduce){.list-view .list-row.is-deleting.is-removing{transition:none!important}}
 
@@ -3287,6 +3287,9 @@ body{
 .settings-sheet#missingProductsDialog .catalog-remove-panel{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 /* v814 — Une liste qui défile en bas d'une feuille descend jusqu'au bord de l'écran : elle passe sous la marge basse de la feuille et la reprend en fin de défilement (barre d'accueil). Source unique de cette marge pour ces listes. */
 .settings-sheet#preferencesDialog .preference-dialog-scroll,.settings-sheet#missingProductsDialog .catalog-remove-panel,.settings-sheet.recipe-customization-dialog .recipe-dish-picker{margin-bottom:calc(-1 * var(--sheet-bottom-inset))!important;padding-bottom:calc(var(--sheet-bottom-inset) + 12px)!important;scroll-padding-bottom:calc(var(--sheet-bottom-inset) + 12px)}
+/* Personnalisation des recettes en plein écran, même gabarit que le Bureau : sortie par la flèche de l'en-tête. */
+.settings-sheet.recipe-customization-dialog{top:0!important;height:100dvh!important;max-height:none!important;padding-top:calc(max(14px,env(safe-area-inset-top)) + 28px)!important;border-top:0!important;border-radius:0!important}
+.settings-sheet.recipe-customization-dialog::before{display:none}
 /* v652 — la liste ne pousse plus « Ajouter un ingrédient » en bas : il suit la dernière ligne, les actions restent calées en bas. */
 .settings-sheet.recipe-customization-dialog .recipe-customization-list{flex:0 1 auto!important;min-height:0!important;max-height:none!important}
 .settings-sheet.recipe-customization-dialog .dialog-actions{flex:0 0 auto;margin-top:auto!important;padding-top:14px}

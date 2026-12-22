@@ -47,6 +47,13 @@ test('la recherche d un ingrédient garde la même hauteur de résultats : le ch
   assert.doesNotMatch(rule,/max-height/);
 });
 
+test('la personnalisation des recettes est en plein écran et la flèche remonte d un niveau à la fois',()=>{
+  const css=read('css/styles.css'),dishes=read('js/catalog/dishes-ui.js');
+  assert.match(css,/\.settings-sheet\.recipe-customization-dialog\{top:0!important;height:100dvh!important;max-height:none!important;[^}]*border-radius:0!important\}/);
+  assert.match(css,/\.settings-sheet\.recipe-customization-dialog::before\{display:none\}/);
+  assert.match(dishes,/if\(recipeCustomizationDish\)loadRecipeCustomizationDish\('',true\);\s*else if\(recipeCustomizationOpenCategory\)setRecipeCustomizationStep\(null\);\s*else recipeCustomizationDialog\.close\(\);/);
+});
+
 test('le choix d une catégorie produit ne déclenche pas un clic synthétique qui ferme le dialogue',()=>{
   const source=read('js/catalog/missing-products-dishes.js');
   assert.match(source,/original\?\.onclick\?\.\(\);/);
@@ -153,7 +160,7 @@ test('la recherche des recettes personnalisées reste fermée et vide à l ouver
 test('un ingrédient du catalogue peut être ajouté à une recette personnalisée puis repris dans la fiche du plat',()=>{
   const source=read('js/catalog/dishes-ui.js');
   assert.match(source,/recipe-customization-add-button[^\n]*Ajouter un ingrédient/);
-  assert.match(source,/const matches=\[\.\.\.CATALOG_NAMES\]/);
+  assert.match(source,/const matches=\[\.\.\.RECIPE_NAMES\]/);
   assert.match(source,/recipeCustomizationSelection\.add\(name\)/);
   assert.match(source,/saved\.map\(name=>/);
   assert.match(source,/Speculos':'Spéculoos'/);
@@ -239,7 +246,7 @@ test('les explications de popup restent courtes et essentielles',()=>{
   const repurchase=read('js/catalog/repurchase-soon.js');
   assert.match(index,/Connexion OAuth sécurisée\. L’autorisation reste chiffrée sur cet appareil\./);
   assert.doesNotMatch(index,/securityHint|Mot de passe non enregistré/);
-  assert.match(dishes,/Modifiez les ingrédients et les quantités de référence du plat\./);
+  assert.match(dishes,/Modifiez les ingrédients et leurs quantités\./);
   assert.match(dishes,/À ajouter si besoin/);
   assert.match(missing,/Demandez l’ajout d’un produit ou d’un plat\./);
   // v891 : plus d'écran Gestion ; Documentation s'ouvre depuis Réglages › Aide.

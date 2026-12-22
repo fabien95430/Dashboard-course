@@ -3677,7 +3677,9 @@ async function removeGroup(name,row=null,intent='purchase'){
     if(undoToken.cancelled)return;
     state.purchaseUndo.delete(key);
   }else if(row){
+    // La corbeille disparaît au toucher (sans retour des 3 points) : la ligne rougit et part seule.
     row.classList.add('is-deleting','is-busy');
+    row.classList.add('is-actions-open');
     const check=row.querySelector('.purchase-check');if(check)check.disabled=true;
     const more=row.querySelector('.list-row-more');if(more)more.disabled=true;
     window.CoursesHaptics?.play('tick');
