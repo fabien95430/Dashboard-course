@@ -156,16 +156,14 @@ function weekHead(start){
   const n=1+Math.round((weekStart(thu.getTime())-weekStart(jan4.getTime()))/(7*DAY));
   return '<div class="meal-plan-week-head"><span>'+HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n+'</span></div>';
 }
-function strip(start,{selected='',attr,peek=false}){
+function strip(start,{selected='',attr,count=7}){
   const t0=today();let html='';
-  for(let i=0;i<7;i++){
+  for(let i=0;i<count;i++){
     const t=start+i*DAY,key=iso(t),d=new Date(t);
     html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(t<t0?' is-past':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
       ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
   }
-  // Lundi suivant qui dépasse en fondu au bord droit (Planning) : montre qu'on peut glisser ; le toucher passe à la semaine suivante.
-  if(peek){const d=new Date(start+7*DAY);html+='<button type="button" class="meal-plan-day meal-plan-peek" data-plan-next aria-label="Semaine suivante"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>'}
-  return '<div class="meal-plan-strip'+(peek?' has-peek':'')+'">'+html+'</div>';
+  return '<div class="meal-plan-strip">'+html+'</div>';
 }
 
 /* ---------- 1. Bouton du Catalogue : « ••• » qui s'ouvre en tuile ---------- */
@@ -253,7 +251,10 @@ function pickDay(container,{dish}={}){
 }
 
 /* ---------- 3. Fenêtre Planning ---------- */
-let dialog=null,body=null,week=null,weekOffset=0,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
+// dayIndex : premier jour visible de la bande, compté depuis `firstDay` (lundi d'il y a deux semaines).
+const BACK_DAYS=14,TOTAL_DAYS=BACK_DAYS+7*12;
+let firstDay=0,dayIndex=BACK_DAYS,scroller=null,settleTimer=0;
+let dialog=null,body=null,week=null,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
 function ensureDialog(){
   if(dialog)return;
   ensureStyles();
@@ -264,14 +265,7 @@ function ensureDialog(){
   document.body.appendChild(dialog);
   body=dialog.querySelector('.meal-plan-body');week=dialog.querySelector('.meal-plan-week');
   dialog.addEventListener('click',onDialogClick);
-  // Glisser la bande de jours à gauche ou à droite : semaine suivante ou précédente.
-  let weekSwipe=null;
-  week.addEventListener('pointerdown',event=>{weekSwipe={x:event.clientX,y:event.clientY}});
-  week.addEventListener('pointerup',event=>{
-    if(!weekSwipe)return;
-    const dx=event.clientX-weekSwipe.x,dy=event.clientY-weekSwipe.y;weekSwipe=null;
-    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){weekOffset+=dx<0?1:-1;noClickUntil=Date.now()+300;render()}
-  });
+  dialog.addEventListener('scroll',()=>week.classList.toggle('is-stuck',dialog.scrollTop>=listTop()-1),{passive:true});
   dialog.addEventListener('pointerdown',press);
   dialog.addEventListener('pointermove',pointerMove);
   dialog.addEventListener('pointerup',pointerEnd);
@@ -286,9 +280,13 @@ function ensureDialog(){
 function onDialogClick(event){
   if(Date.now()<noClickUntil)return;
   if(event.target===dialog){dialog.close();return}
-  if(event.target.closest?.('[data-plan-next]')){weekOffset+=1;render();return}
   const go=event.target.closest?.('[data-plan-goto]');
-  if(go){dialog.querySelector('.meal-plan-block[data-day="'+go.dataset.planGoto+'"]')?.scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'});return}
+  if(go){
+    // Jour à moitié visible au bord droit : la bande avance jusqu'à lui, puis la liste descend à ce jour.
+    const index=Math.round((new Date(go.dataset.planGoto+'T12:00').getTime()-firstDay)/DAY);
+    if(index>dayIndex+6){setDayIndex(index-6,true);render()}
+    goToDay(go.dataset.planGoto);return;
+  }
   const remove=event.target.closest?.('[data-plan-remove]');
   if(remove){removeRow(remove.closest('.meal-plan-row'));return}
   const more=event.target.closest?.('[data-plan-more]');
@@ -311,8 +309,8 @@ function onDialogClick(event){
   const timer=setTimeout(close,500);
   document.addEventListener('courses:dish-sheet-opened',close);
   // Fiche ouverte depuis le Planning : à sa fermeture, on revient au Planning (seulement dans ce cas).
-  const sheet=document.getElementById('dishDialog'),scroll=dialog.scrollTop,shown=weekOffset;
-  sheet?.addEventListener('close',()=>{if(dialog.open)return;openPlanning();if(shown){weekOffset=shown;render()}dialog.scrollTop=scroll},{once:true});
+  const sheet=document.getElementById('dishDialog'),scroll=dialog.scrollTop,shown=dayIndex;
+  sheet?.addEventListener('close',()=>{if(dialog.open)return;openPlanning();if(shown!==dayIndex){setDayIndex(shown,true);render()}dialog.scrollTop=scroll},{once:true});
   window.COURSES_DISH_SHEET?.open?.(row.dataset.dish);
 }
 function chooseDish(day){
@@ -357,8 +355,8 @@ function removeRow(row){
 function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
-  const start=weekStart(Date.now())+weekOffset*7*DAY,t0=today(),list=items();
-  week.innerHTML=weekHead(start)+strip(start,{attr:'data-plan-goto',peek:true});
+  const start=firstDay+dayIndex*DAY,t0=today(),list=items();
+  week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(start));
   let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
@@ -395,10 +393,44 @@ function scheduleRender(){
   if(renderFrame||!dialog?.open)return;
   renderFrame=requestAnimationFrame(()=>{renderFrame=0;render()});
 }
+/* Bande du Planning (Fabien) : elle défile jour par jour sous le doigt, comme une liste iPhone, et reste fixée
+   en haut quand on descend dans les plats. La liste montre les 7 jours à partir du premier jour visible. */
+function buildWeek(){
+  firstDay=weekStart(Date.now())-BACK_DAYS*DAY;
+  week.innerHTML=weekHead(weekStart(Date.now()))+'<div class="meal-plan-scroll">'+strip(firstDay,{attr:'data-plan-goto',count:TOTAL_DAYS})+'</div>';
+  scroller=week.querySelector('.meal-plan-scroll');
+  week.style.setProperty('--plan-pad',getComputedStyle(dialog).paddingTop);
+  // La feuille de style du Planning peut arriver après l'ouverture (ou l'écran tourner) : la largeur des jours change,
+  // la bande se recale alors sur le même premier jour.
+  if(window.ResizeObserver)new ResizeObserver(()=>{scroller.scrollLeft=dayIndex*dayStep()}).observe(scroller.firstElementChild);
+  scroller.addEventListener('scroll',()=>{
+    const index=Math.max(0,Math.min(TOTAL_DAYS-7,Math.round(scroller.scrollLeft/dayStep())));
+    if(index===dayIndex)return;
+    dayIndex=index;
+    week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(firstDay+dayIndex*DAY));
+    // La liste suit quand la bande s'arrête (pas à chaque image du défilement).
+    clearTimeout(settleTimer);
+    settleTimer=setTimeout(()=>{render();const top=listTop();if(dialog.scrollTop>top)dialog.scrollTop=top},120);
+  },{passive:true});
+}
+function dayStep(){const days=scroller.querySelectorAll('.meal-plan-day');return days.length>1?days[1].offsetLeft-days[0].offsetLeft:1}
+function setDayIndex(index,instant){
+  dayIndex=Math.max(0,Math.min(TOTAL_DAYS-7,index));
+  if(instant||reducedMotion())scroller.scrollLeft=dayIndex*dayStep();
+  else scroller.scrollTo({left:dayIndex*dayStep(),behavior:'smooth'});
+}
+// Hauteur de défilement à laquelle la bande se fixe en haut : la liste commence juste dessous.
+function listTop(){const intro=dialog.querySelector('.dialog-intro');return intro.offsetTop+intro.offsetHeight+parseFloat(getComputedStyle(week).marginTop)}
+function goToDay(key){
+  const block=dialog.querySelector('.meal-plan-block[data-day="'+key+'"]');if(!block)return;
+  const target=dialog.scrollTop+block.getBoundingClientRect().top-week.getBoundingClientRect().bottom-6;
+  dialog.scrollTo({top:Math.max(0,target),behavior:reducedMotion()?'auto':'smooth'});
+}
 function openPlanning(){
   ensureDialog();
-  weekOffset=0;
   if(!dialog.open)dialog.showModal();
+  buildWeek();
+  setDayIndex(BACK_DAYS,true);
   render();
   dialog.focus({preventScroll:true});
   dialog.scrollTop=0;
@@ -435,8 +467,8 @@ function lift(){
 function edgeScroll(){
   const current=drag;if(!current?.active){return}
   // Zones étroites et vitesse douce : avant, le haut de la fenêtre faisait remonter le Planning d'un coup.
-  const view=dialog.getBoundingClientRect(),edge=56;
-  const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*5:current.y<view.top+edge?-((view.top+edge)-current.y)/edge*5:0;
+  const view=dialog.getBoundingClientRect(),edge=56,top=Math.max(view.top,week.getBoundingClientRect().bottom);
+  const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*5:current.y<top+edge?-((top+edge)-current.y)/edge*5:0;
   if(!speed){current.edgeFrame=0;return}
   // Une seule boucle à la fois : la prochaine image est réservée AVANT moveDrag, qui sinon en relançait une
   // deuxième à chaque image (les boucles se multipliaient et le Planning partait d'un coup tout en haut).

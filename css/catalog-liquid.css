@@ -1,4 +1,4 @@
-@import url("./dish-detail.css?v=1047");
+@import url("./dish-detail.css?v=1048");
 
 /* v494 — trait actif uniquement, aucune capsule de fond. */
 .catalog-mode-lens{top:auto!important;bottom:2px!important;height:2px!important;border:0!important;border-radius:1px!important;background:#073e2c!important;box-shadow:none!important;transform:translate3d(var(--catalog-lens-x),0,0) scaleX(var(--catalog-liquid-sx))!important;transition:none!important}
