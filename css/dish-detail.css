@@ -316,7 +316,7 @@
   display:grid!important;
   grid-template-columns:25px minmax(0,1fr)!important;
   gap:8px!important;
-  align-items:start!important;
+  align-items:center!important;
   border:1px solid rgba(27,49,35,.055)!important;
   border-radius:12px!important;
   background:rgba(255,255,255,.72)!important;
@@ -327,28 +327,28 @@
   font-size:19px!important;
   line-height:1.1!important;
 }
-.dish-sheet-note div{display:grid!important;gap:2px!important}
+/* Une seule ligne : le titre puis la précision, à la suite. */
+.dish-sheet-note div{display:flex!important;align-items:baseline!important;gap:6px!important;white-space:nowrap!important}
 .dish-sheet-note strong{
   color:#25342c!important;
   font-size:12.5px!important;
   font-weight:790!important;
 }
 .dish-sheet-note small{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
   color:#738078!important;
-  font-size:0!important;
+  font-size:11px!important;
   line-height:1.25!important;
-}
-.dish-sheet-note small::after{
-  content:"Ces ingrédients de base sont probablement déjà dans votre cuisine.";
-  font-size:11px;
 }
 .dish-sheet-add{
   width:100%!important;
   height:54px!important;
   border:0!important;
   border-radius:27px!important;
-  background:linear-gradient(160deg,#35dc7a,#18bb60)!important;
-  color:#063420!important;
+  background:var(--green)!important;
+  color:#fff!important;
   display:flex!important;
   align-items:center!important;
   justify-content:center!important;
@@ -440,10 +440,8 @@
 #dishDialog.is-confirm-feedback .dish-ingredient.is-partially-listed .dish-ingredient-name::after{display:none!important;content:none!important}
 #dishDialog.is-confirm-feedback .dish-sheet-add{
   transform:scale(.985)!important;
-  background:linear-gradient(160deg,#2fd875,#159c51)!important;
-  color:#fff!important;
   box-shadow:0 8px 22px rgba(22,134,71,.19)!important;
-  transition:transform .16s ease,background .16s ease,box-shadow .16s ease!important;
+  transition:transform .16s ease,box-shadow .16s ease!important;
 }
 #dishDialog.is-confirm-feedback .dish-sheet-add svg{transform:scale(1.08);transition:transform .18s ease}
 html.is-dish-background-sync #dishes .dish-card{pointer-events:none}

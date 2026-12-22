@@ -233,7 +233,7 @@ test('les explications de popup restent courtes et essentielles',()=>{
   assert.match(index,/Connexion OAuth sécurisée\. L’autorisation reste chiffrée sur cet appareil\./);
   assert.doesNotMatch(index,/securityHint|Mot de passe non enregistré/);
   assert.match(dishes,/Modifiez les ingrédients et les quantités de référence du plat\./);
-  assert.match(dishes,/À ajouter manuellement si besoin\./);
+  assert.match(dishes,/À ajouter si besoin/);
   assert.match(missing,/Demandez l’ajout d’un produit ou d’un plat\./);
   // v891 : plus d'écran Gestion ; Documentation s'ouvre depuis Réglages › Aide.
   assert.doesNotMatch(settings,/Documentation, historique et informations/);
