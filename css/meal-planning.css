@@ -3,12 +3,13 @@
 
 /* Bande de 7 jours façon calendrier : lettre du jour, puis la date dans un rond. */
 .meal-plan-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.meal-plan-day{display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d3a2a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
+.meal-plan-day{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d3a2a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .meal-plan-day small{color:#8a948e;font-size:12px;font-weight:700}
-.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;transition:background .18s,color .18s}
+.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;background-color:transparent;transition:background-color .18s,color .18s}
 .meal-plan-day.is-today b{color:#167b43;box-shadow:inset 0 0 0 1.5px rgba(22,123,67,.35)}
-.meal-plan-day.is-active b{background:linear-gradient(160deg,#167b43,#0a6336);color:#fff}
+/* Couleur unie (pas de dégradé) : la sélection s'anime en fondu, sans flash sur iPhone. */
+.meal-plan-day.is-active b{background-color:#107040;color:#fff}
 .meal-plan-day:disabled{opacity:.4}
 
 /* Premier temps de l'ajout d'un plat : carte du jour, même gabarit que « Sélection validée » (js/catalog/dishes-ui.js). */
@@ -39,8 +40,9 @@
 .meal-plan-week{margin:12px 0 4px;touch-action:pan-y}
 .meal-plan-body{position:relative}
 .meal-plan-block{position:relative}
-.meal-plan-block h4{margin:18px 2px 8px;color:#9a8656;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase;transition:color .2s ease}
-.meal-plan-block.is-today h4{color:#2f7a4d}
+.meal-plan-block h4{margin:18px 2px 8px;color:#1d2a22;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase;transition:color .2s ease}
+/* Jour sans plat : titre noir ; avec un plat, il reprend le doré des titres (Fabien). Plus de « Aujourd'hui ». */
+.meal-plan-block.has-dish h4{color:#9a8656}
 .meal-plan-block.is-past{opacity:.55}
 .meal-plan-block h4::after{content:'Lâcher ici';display:inline-block;margin-left:8px;padding:2px 10px;border-radius:10px;background:#dcebdf;color:#2f7a4d;letter-spacing:0;text-transform:none;font-size:var(--fs-label);font-weight:700;vertical-align:1px;opacity:0;transform:translateX(-6px);transition:opacity .2s ease,transform .2s ease}
 .meal-plan-block.is-drop-target h4::after{opacity:1;transform:none}
@@ -52,7 +54,9 @@
 .meal-plan-thumb{flex:0 0 auto;width:60px;height:45px;overflow:hidden;border-radius:12px;background:#fbfaf6}
 .meal-plan-thumb img{width:100%;height:100%;object-fit:contain}
 .meal-plan-name{flex:1;min-width:0;overflow:hidden;color:#1d3a2a;font-size:15.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
-.meal-plan-badge{flex:0 0 auto;padding:3px 9px;border-radius:10px;font-size:12.5px;font-weight:700;line-height:1.3;transition:opacity .18s}
+/* Badge agrandi et touchable : il change le repas (Fabien). */
+.meal-plan-badge{flex:0 0 auto;padding:6px 13px;border:0;border-radius:12px;font-size:14.5px;font-weight:700;line-height:1.3;transition:opacity .18s,background-color .2s,color .2s;-webkit-tap-highlight-color:transparent}
+.meal-plan-row.is-options .meal-plan-badge{opacity:0;pointer-events:none}
 .settings-sheet .meal-plan-badge{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .meal-plan-badge.is-midi{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1px rgba(212,166,58,.55)}
 .meal-plan-badge.is-soir{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1px rgba(47,122,77,.45)}
@@ -70,17 +74,11 @@
 .meal-plan-row.is-swiped :is(.meal-plan-badge,.meal-plan-caret){opacity:0}
 /* Flèche : bouton large, facile à toucher. Touchée, elle laisse place à l'autre repas et à la corbeille. */
 .meal-plan-more{flex:0 0 auto;width:34px;height:44px;margin:-6px -8px -6px -4px;padding:0;border:0;background:none;display:grid;place-items:center;transition:opacity .18s}
-.meal-plan-switch{position:absolute;top:50%;right:48px;height:28px;padding:0 11px;border:0;border-radius:10px;font-size:12.5px;font-weight:700;line-height:1;opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(6px,-50%,0);transition:opacity .18s ease,transform .2s ease,visibility .18s}
-.settings-sheet .meal-plan-switch{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
-.meal-plan-switch.is-midi{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1px rgba(212,166,58,.55)}
-.meal-plan-switch.is-soir{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1px rgba(47,122,77,.45)}
-.meal-plan-row.is-options :is(.meal-plan-switch,.meal-plan-remove){opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,-50%,0)}
-.meal-plan-row.is-options :is(.meal-plan-badge,.meal-plan-more){opacity:0;pointer-events:none}
-.meal-plan-row.is-options .meal-plan-name{padding-right:52px}
-.meal-plan-switch span{margin-right:3px;font-size:17px;font-weight:700;vertical-align:-1px}
+.settings-sheet .meal-plan-row.is-options .meal-plan-remove{opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,-50%,0)}
+.meal-plan-row.is-options .meal-plan-more{opacity:0;pointer-events:none}
 /* Discrets (Fabien) : l'autre repas prend la place du badge, une petite corbeille celle de la flèche. */
-.meal-plan-row.is-options .meal-plan-remove{right:7px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(244,205,210,.32);box-shadow:none}
-.meal-plan-row.is-options .meal-plan-remove svg{width:21px;height:21px}
+.meal-plan-row.is-options .meal-plan-remove{right:6px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(244,205,210,.32);box-shadow:none}
+.meal-plan-row.is-options .meal-plan-remove svg{width:25px;height:25px}
 /* Retrait : la tuile sort vers la gauche en fondu puis l'espace se referme (comme Ma liste). */
 .meal-plan-row.is-removing{max-height:0;margin:0;opacity:0;transform:translate3d(-40%,0,0)}
 

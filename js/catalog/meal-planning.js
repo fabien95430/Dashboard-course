@@ -133,7 +133,7 @@ async function connectShared({newConnection=false}={}){
 function ensureStyles(){
   if(document.querySelector('link[data-meal-planning]'))return;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1035';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1036';link.dataset.mealPlanning='style';
   document.head.appendChild(link);
 }
 function toast(message){
@@ -198,8 +198,14 @@ function pickDay(container,{dish}={}){
   // Bande dessinée une seule fois : un toucher ne fait que déplacer la sélection. La reconstruire à chaque
   // toucher laissait sur iPhone des restes de l'ombre du rond sous la carte floutée.
   container.querySelector('.meal-plan-picker-days').innerHTML=strip(today(),{selected:day,attr:'data-plan-day'});
+  // Un seul plat le midi et un seul le soir par jour (Fabien) : un jour dont ce repas est déjà prévu est grisé.
   const paint=()=>{
-    container.querySelectorAll('[data-plan-day]').forEach(button=>button.classList.toggle('is-active',button.dataset.planDay===day));
+    const taken=new Set(items().filter(item=>item.meal===meal).map(item=>item.day));
+    if(taken.has(day))day='';
+    container.querySelectorAll('[data-plan-day]').forEach(button=>{
+      button.classList.toggle('is-active',button.dataset.planDay===day);
+      if(button.dataset.planDay>=iso(today()))button.disabled=taken.has(button.dataset.planDay);
+    });
     container.querySelector('.meal-plan-meals').dataset.active=meal;
     container.querySelectorAll('[data-meal]').forEach(button=>{
       const active=button.dataset.meal===meal;
@@ -216,7 +222,7 @@ function pickDay(container,{dish}={}){
       if(mealButton){meal=mealButton.dataset.meal;paint();return}
       const action=event.target.closest?.('[data-plan-action]');
       if(!action||action.disabled)return;
-      if(action.dataset.planAction==='ok'&&day&&dish){
+      if(action.dataset.planAction==='ok'&&day&&dish&&!slotTaken(day,meal)){
         addItem(dish,day,meal);
         // Texte repris sous « Sélection validée » (js/catalog/dishes-ui.js).
         resolve({day,meal,label:'Prévu '+dayLabel(day)+mealLabel(meal)});
@@ -282,18 +288,23 @@ function onDialogClick(event){
   const close=()=>{clearTimeout(timer);document.removeEventListener('courses:dish-sheet-opened',close);if(dialog.open)dialog.close()};
   const timer=setTimeout(close,500);
   document.addEventListener('courses:dish-sheet-opened',close);
+  // Fiche ouverte depuis le Planning : à sa fermeture, on revient au Planning (seulement dans ce cas).
+  const sheet=document.getElementById('dishDialog'),scroll=dialog.scrollTop,shown=weekOffset;
+  sheet?.addEventListener('close',()=>{if(dialog.open)return;openPlanning();if(shown){weekOffset=shown;render()}dialog.scrollTop=scroll},{once:true});
   window.COURSES_DISH_SHEET?.open?.(row.dataset.dish);
 }
 function chooseDish(day){
   window.COURSES_DISH_SHEET?.showDishes?.();
   toast('Choisissez un plat pour '+dayLabel(day));
 }
+function slotTaken(day,meal,except=''){return items().some(item=>item.day===day&&item.meal===meal&&item.id!==except)}
 function other(meal){return meal==='midi'?'soir':'midi'}
 // Midi ⇄ Soir depuis la flèche : la tuile change de couleur et reprend sa place dans le jour (midi avant soir).
 function changeMeal(row,meal){
   if(!row||(meal!=='midi'&&meal!=='soir'))return;
   const list=items(),item=list.find(entry=>entry.id===row.dataset.plan);
   if(!item||item.meal===meal)return;
+  if(slotTaken(item.day,meal,item.id)){toast(meal==='midi'?'Un plat est déjà prévu ce midi':'Un plat est déjà prévu ce soir');return}
   const before=positions(),scroll=dialog.scrollTop;
   item.meal=meal;
   writeItems(list);
@@ -321,16 +332,17 @@ function render(){
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
     const rows=list.filter(item=>item.day===key).sort((a,b)=>(a.meal==='midi'?0:1)-(b.meal==='midi'?0:1));
-    html+='<section class="meal-plan-block'+(isToday?' is-today':'')+(past?' is-past':'')+'" data-day="'+key+'"><h4>'+(isToday?'Aujourd’hui · ':'')+esc(dayLabel(key))+'</h4>';
+    html+='<section class="meal-plan-block'+(isToday?' is-today':'')+(past?' is-past':'')+(rows.length?' has-dish':'')+'" data-day="'+key+'"><h4>'+esc(dayLabel(key))+'</h4>';
     if(!rows.length)html+='<button type="button" class="meal-plan-empty" data-plan-add="'+key+'"'+(past?' disabled':'')+'><span>'+(past?'Aucun plat':'Ajouter un plat')+'</span>'+(past?'':'<b aria-hidden="true">+</b>')+'</button>';
     rows.forEach(item=>{
       const image=dishImage(item.dish);
       html+='<div class="meal-plan-row is-'+item.meal+'" data-plan="'+esc(item.id)+'" data-day="'+key+'" data-dish="'+esc(item.dish)+'" role="button" tabindex="0">'+
         '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" decoding="sync">':'')+'</span>'+
-        '<span class="meal-plan-name">'+esc(item.dish)+'</span><span class="meal-plan-badge is-'+item.meal+'">'+(item.meal==='midi'?'Midi':'Soir')+'</span>'+
+        '<span class="meal-plan-name">'+esc(item.dish)+'</span>'+
+        // Toucher le badge : passe du midi au soir (ou l'inverse) si l'autre repas du jour est libre.
+        '<button type="button" class="meal-plan-badge is-'+item.meal+'" data-plan-meal="'+other(item.meal)+'" aria-label="Passer au '+other(item.meal)+'">'+(item.meal==='midi'?'Midi':'Soir')+'</button>'+
         '<button type="button" class="meal-plan-more" data-plan-more aria-label="Options du plat"><svg class="meal-plan-caret" aria-hidden="true"><use href="#i-chevron"></use></svg></button>'+
-        // Flèche touchée : l'autre repas (« Midi » pour un plat du soir, et inversement) et la corbeille.
-        '<button type="button" class="meal-plan-switch is-'+other(item.meal)+'" data-plan-meal="'+other(item.meal)+'" aria-label="Passer au '+other(item.meal)+'"><span aria-hidden="true">⇄</span> '+(item.meal==='midi'?'Soir':'Midi')+'</button>'+
+        // Flèche touchée : seulement la corbeille, à sa place.
         '<button type="button" class="meal-plan-remove" data-plan-remove aria-label="Retirer du planning"><svg aria-hidden="true"><use href="#i-trash"></use></svg></button></div></div>';
     });
     html+='</section>';
@@ -420,7 +432,9 @@ function moveDrag(y){
   if(!drag.edgeFrame)drag.edgeFrame=requestAnimationFrame(edgeScroll);
   // Doigt au-dessus des jours (en-tête, dates, jours passés) : le premier jour à venir reste visé.
   const first=dialog.querySelector('.meal-plan-block:not(.is-past)');
-  const block=blockAt(y)||(first&&y<first.querySelector('h4').getBoundingClientRect().top?first:null),target=block&&block.dataset.day!==drag.row.dataset.day?block:null;
+  const block=blockAt(y)||(first&&y<first.querySelector('h4').getBoundingClientRect().top?first:null);
+  // Jour dont ce repas est déjà prévu : pas de cible (un seul plat le midi et un seul le soir).
+  const target=block&&block.dataset.day!==drag.row.dataset.day&&!slotTaken(block.dataset.day,drag.row.classList.contains('is-midi')?'midi':'soir')?block:null;
   if(target!==drag.target){
     drag.target?.classList.remove('is-drop-target');target?.classList.add('is-drop-target');
     drag.target=target;

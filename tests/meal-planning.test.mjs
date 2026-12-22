@@ -73,7 +73,9 @@ test('ajout d’un plat en deux temps : carte du jour, puis « Sélection valid�
 });
 
 test('fenêtre Planning : une ligne par plat, badge Midi doré ou Soir vert, aucun rebond au déplacement',()=>{
-  assert.match(source,/<span class="meal-plan-badge is-'\+item\.meal\+'">'\+\(item\.meal==='midi'\?'Midi':'Soir'\)\+'<\/span>/);
+  // v1036 : le badge est un bouton qui change le repas (Midi ⇄ Soir).
+  assert.match(source,/<button type="button" class="meal-plan-badge is-'\+item\.meal\+'" data-plan-meal="'\+other\(item\.meal\)\+'"/);
+  assert.match(source,/\(item\.meal==='midi'\?'Midi':'Soir'\)\+'<\/button>/);
   assert.match(source,/sort\(\(a,b\)=>\(a\.meal==='midi'\?0:1\)-\(b\.meal==='midi'\?0:1\)\)/,'le midi avant le soir');
   assert.match(css,/\.meal-plan-row\.is-midi \.meal-plan-face\{border-color:#d4a63a\}/);
   assert.match(css,/\.meal-plan-thumb img\{width:100%;height:100%;object-fit:contain\}/,'photo entière');
