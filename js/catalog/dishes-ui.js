@@ -476,7 +476,7 @@ function buildRecipeCustomizationDialog(){
       .recipe-customization-ingredient-search svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;flex:0 0 17px}
       .recipe-customization-ingredient-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:#1d2821;font:inherit;font-size:14px}
       .recipe-customization-ingredient-cancel{height:42px;padding:0 6px;border:0;background:transparent;color:#16804c;font:inherit;font-size:13px;font-weight:760;-webkit-appearance:none;appearance:none}
-      .recipe-customization-ingredient-suggestions{max-height:min(24dvh,180px);overflow:auto;-webkit-overflow-scrolling:touch;margin-top:5px;padding-top:3px;border-top:1px solid #edf1ed}
+      .recipe-customization-ingredient-suggestions{height:min(24dvh,180px);overflow:auto;-webkit-overflow-scrolling:touch;margin-top:5px;padding-top:3px;border-top:1px solid #edf1ed}
       .recipe-customization-dialog .dialog-actions{flex:0 0 auto;margin-top:12px}
       .recipe-customization-dialog .dialog-actions button{flex:1 1 0;width:0;height:44px;margin:0;padding:0 12px;border-radius:13px;font-weight:750}
       .recipe-customization-dialog .dialog-actions button:disabled{opacity:.45}

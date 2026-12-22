@@ -40,6 +40,13 @@ test('le clavier ne déplace ni ne redimensionne les popups de préférences pen
   assert.match(source,/#preferencesDialog\.is-preference-keyboard-locked,[\s\S]*?position:fixed!important;[\s\S]*?top:var\(--preference-dialog-lock-top\)!important;[\s\S]*?height:var\(--preference-dialog-lock-height\)!important;[\s\S]*?margin:0!important/);
 });
 
+test('la recherche d un ingrédient garde la même hauteur de résultats : le champ ne bouge pas à chaque lettre',()=>{
+  const dishes=read('js/catalog/dishes-ui.js');
+  const rule=dishes.match(/\.recipe-customization-ingredient-suggestions\{([^}]*)\}/)?.[1]||'';
+  assert.match(rule,/^height:/);
+  assert.doesNotMatch(rule,/max-height/);
+});
+
 test('le choix d une catégorie produit ne déclenche pas un clic synthétique qui ferme le dialogue',()=>{
   const source=read('js/catalog/missing-products-dishes.js');
   assert.match(source,/original\?\.onclick\?\.\(\);/);
