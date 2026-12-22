@@ -45,7 +45,9 @@
 .meal-planning-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .meal-planning-dialog:focus{outline:none}
 .meal-planning-dialog .settings-sheet-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.meal-plan-week{position:sticky;top:0;z-index:6;margin-top:12px;margin-bottom:4px;padding:8px 0 10px}
+.meal-plan-week{position:sticky;top:0;z-index:6;margin-top:12px;margin-bottom:14px;padding:8px 0 14px}
+/* Filet fin entre les jours et les plats (choix 1 de Fabien), effacé aux deux bouts. */
+.meal-plan-week::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,rgba(20,45,31,0),rgba(20,45,31,.16) 12%,rgba(20,45,31,.16) 88%,rgba(20,45,31,0))}
 /* Fond de la bande fixée, d'un bord à l'autre de la fenêtre (la feuille impose width:100% à ses enfants directs). */
 .meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:rgba(246,245,240,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 /* Une fois fixée, le fond remonte jusqu'au haut de la fenêtre : rien ne défile au-dessus de la bande. */
