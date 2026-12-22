@@ -1,13 +1,14 @@
 (() => {
 'use strict';
 /* Écran « Familles » (Réglages › Administrateur) — propriétaire unique.
-   Foyers → fiche du foyer avec onglets Retours / Stats / Appareils / Erreurs.
-   L'onglet Retours regroupe les demandes de catalogue, les idées et corrections (table retours) et les
-   plats modifiés ; l'onglet Erreurs, les achats non enregistrés (table erreurs_achats).
+   Foyers → fiche du foyer avec onglets Retours / Catalogue / Stats / Appareils.
+   L'onglet Retours contient seulement les idées et corrections (table retours) ; l'onglet Catalogue, les
+   demandes d'ajout et les plats modifiés ; l'onglet Appareils montre aussi les achats non enregistrés (table
+   erreurs_achats), seulement s'il y en a.
    Rien des familles n'entre dans les onglets de l'administrateur : tout reste ici. */
 
 const DAY=864e5;
-const TABS=Object.freeze([['retours','Retours'],['stats','Stats'],['appareils','Appareils'],['erreurs','Erreurs']]);
+const TABS=Object.freeze([['retours','Retours'],['catalogue','Catalogue'],['stats','Stats'],['appareils','Appareils']]);
 const ERROR_REASONS=Object.freeze({memoire:'Mémoire pleine',serveur:'Refus du serveur'});
 const SVG_OPENAI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.7c.55 4.55 2.75 6.75 7.3 7.3-4.55.55-6.75 2.75-7.3 7.3-.55-4.55-2.75-6.75-7.3-7.3 4.55-.55 6.75-2.75 7.3-7.3Z" fill="currentColor"/><circle cx="18.4" cy="17.9" r="1.55" fill="currentColor" opacity=".75"/></svg>';
 const SVG_CHATGPT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -93,8 +94,8 @@ function statsFor(purchases,now=Date.now()){
   return {courses:days.size,checked:recent.length,top,categories};
 }
 /* Plats modifiés par un foyer (table `personnalisations`) : ingrédients ajoutés ou retirés et
-   quantités pour 2 personnes changées, comparés au plat de base, qui n'est jamais modifié.
-   `donnees` : liste d'ingrédients (format historique) ou {ingredients?, quantites}. */
+   quantités changées, comparés au plat de base, qui n'est jamais modifié. `donnees` : liste d'ingrédients
+   (format historique) ou {ingredients?, quantites? (pour 2), collectif? (préparation entière)}. */
 function modifsFor(customizations,base=window.COURSES_DISH_BASE||{},quantities=window.COURSES_QUANTITIES){
   const amountText=(name,value)=>quantities?.formatNeed?.(name,value)||String(Math.round(value*100)/100).replace('.',',');
   return (customizations||[]).map(row=>{
@@ -114,12 +115,15 @@ function modifsFor(customizations,base=window.COURSES_DISH_BASE||{},quantities=w
       if(added.length)parts.push('+ '+added.join(', '));
       if(removed.length)parts.push('− '+removed.join(', '));
     }
-    const amounts=!Array.isArray(data)&&data.quantites&&typeof data.quantites==='object'&&!Array.isArray(data.quantites)?data.quantites:{};
+    const amountsOf=key=>!Array.isArray(data)&&data[key]&&typeof data[key]==='object'&&!Array.isArray(data[key])?data[key]:null;
+    // Les anciennes quantités pour 2 l'emportent sur la préparation entière, comme dans catalog-quantities.js.
+    const amounts=amountsOf('quantites')||amountsOf('collectif')||{};
+    const servings=amountsOf('quantites')?2:(quantities?.getRecipeEditServings?.(dish)||2);
     chosen.forEach(name=>{
       if(!Object.prototype.hasOwnProperty.call(amounts,name))return;
       const value=Number(amounts[name]);
       if(!Number.isFinite(value)||value<=0)return;
-      const before=Number(quantities?.getBaseNeed?.(dish,name,2));
+      const before=Number(quantities?.getBaseNeed?.(dish,name,servings));
       if(Number.isFinite(before)&&before>0){
         if(Math.abs(before-value)<0.001)return;
         parts.push(name+' '+amountText(name,before)+' → '+amountText(name,value));
@@ -163,6 +167,9 @@ function access(){return window.COURSES_ADMIN_ACCESS||null}
 function service(){return window.COURSES_FAMILY||null}
 function pendingOf(family){return family.requests.filter(row=>!requestState.get(row.id)?.done).length}
 function feedbackOf(family){return (family.feedback||[]).filter(row=>!requestState.get(row.id)?.done).length}
+function modifsOf(family){return modifsFor(family.customizations).length}
+// Plats de base pas encore chargés (Catalogue jamais ouvert) alors que ce foyer a des plats modifiés.
+function baseMissing(family){return !window.COURSES_DISH_BASE&&(family.customizations||[]).length>0}
 function errorsOf(family){return (family.errors||[]).filter(row=>!row.resolu_le).length}
 // Ligne d'erreur : raison (ou « Arrivé au Ne essai » une fois résolu), téléphone et heure du coché.
 function errorDetail(row,devices=[]){
@@ -284,9 +291,12 @@ function renderFamilies(node){
   if(lastError&&!families.length)body='<p class="family-admin-empty">Service famille indisponible.</p>';
   else if(!families.length)body='<p class="family-admin-empty">Aucun foyer pour le moment.</p>';
   else body='<div class="family-admin-list">'+families.map(family=>{
-    const pending=pendingOf(family),ideas=feedbackOf(family);
+    const pending=pendingOf(family),ideas=feedbackOf(family),modifs=modifsOf(family);
+    // Les appareils en dernier : si la ligne est trop longue, l'activité du foyer reste lisible.
+    const summary=[[pending,'demande'],[ideas,'retour'],[modifs,'modif'],[errorsOf(family),'erreur']].filter(([count])=>count).map(([count,word])=>plural(count,word));
+    summary.push(plural(family.devices.length,'appareil'));
     return '<button type="button" class="family-admin-row" data-family="'+esc(family.id)+'"><span class="family-admin-name">'+esc(family.name)+
-      '<small>'+plural(family.devices.length,'appareil')+' · '+plural(pending,'demande')+(ideas?' · '+plural(ideas,'retour'):'')+(errorsOf(family)?' · '+plural(errorsOf(family),'erreur'):'')+'</small></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
+      '<small>'+summary.join(' · ')+'</small></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
   }).join('')+'</div>';
   const add=lastError&&!families.length?'':'<button type="button" class="family-admin-add" data-action="add-family"><span aria-hidden="true">＋</span> Ajouter un foyer</button>';
   node.innerHTML=header('Familles')+'<p class="dialog-intro">Choisissez un foyer.</p>'+body+add;
@@ -355,6 +365,7 @@ function deleteFamily(node,button){
 }
 async function openFamilies(){
   const node=dialog();
+  if(!window.COURSES_DISH_BASE)document.dispatchEvent(new CustomEvent('courses:dish-base-needed'));
   if(!access()?.credentials()){renderAccess(node);show(node);return}
   // Aucun texte d'attente : la liste connue s'affiche tout de suite, sinon l'écran attend les foyers sans texte.
   if(families.length)renderFamilies(node);
@@ -402,9 +413,11 @@ function errorRows(family,rows){
 }
 function tabBody(family,tab){
   if(tab==='retours'){
-    const ideas=(family.feedback||[]).length?'<h4 class="sheet-section-title">Idées et corrections</h4><div class="family-request-list">'+feedbackRows(family)+'</div>':'';
+    return (family.feedback||[]).length?'<h4 class="sheet-section-title">Idées et corrections</h4><div class="family-request-list">'+feedbackRows(family)+'</div>':'<p class="family-admin-empty">Aucun retour pour le moment.</p>';
+  }
+  if(tab==='catalogue'){
     const modifs=modifsFor(family.customizations);
-    const dishes=modifs.length?'<h4 class="sheet-section-title">Plats modifiés</h4>'+lines(modifs.map(item=>'<div class="connection-sync-line is-left"><span class="family-admin-name">'+esc(item.dish)+'<small>'+esc(item.detail)+'</small></span></div>')):'';
+    const dishes=modifs.length?'<h4 class="sheet-section-title">Plats modifiés</h4>'+lines(modifs.map(item=>'<div class="connection-sync-line is-left"><span class="family-admin-name is-modif">'+esc(item.dish)+'<small>'+esc(item.detail.replace(/(\d) (?=[^\s·→])/g,'$1\u00a0'))+'</small></span></div>')):'';
     const requests=family.requests.length?'<h4 class="sheet-section-title">Demandes de catalogue</h4><div class="family-request-list">'+family.requests.map(row=>{
       const dish=row.type==='plat',state=requestState.get(row.id);
       const detail=state?.label?(state.running?'<span class="family-admin-progress">'+esc(state.label)+'</span>':esc(state.label)):(dish?'Plat':'Produit')+' · '+esc(relativeDays(row.cree_le));
@@ -414,13 +427,8 @@ function tabBody(family,tab){
         '<svg class="family-request-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>'+
         '<div class="family-row-tools" hidden>'+toolsMarkup(row.nom)+'</div></div>';
     }).join('')+'</div>':'';
-    return requests+ideas+dishes||'<p class="family-admin-empty">Aucun retour pour le moment.</p>';
-  }
-  if(tab==='erreurs'){
-    const open=(family.errors||[]).filter(row=>!row.resolu_le),done=(family.errors||[]).filter(row=>row.resolu_le);
-    if(!open.length&&!done.length)return '<p class="family-admin-empty">Aucune erreur sur 31 jours.</p>';
-    return (open.length?'<h4 class="sheet-section-title">Achats non enregistrés</h4><div class="family-request-list">'+errorRows(family,open)+'</div><p class="family-admin-empty">Ces achats manquent dans les tickets.</p>':'')+
-      (done.length?'<h4 class="sheet-section-title">Résolus</h4><div class="family-request-list">'+errorRows(family,done)+'</div>':'');
+    // Jamais « Aucune demande » tant que les plats modifiés ne peuvent pas encore être comparés.
+    return requests+dishes||(baseMissing(family)?'':'<p class="family-admin-empty">Aucune demande ni plat modifié.</p>');
   }
   if(tab==='stats'){
     const stats=statsFor(family.purchases);
@@ -428,11 +436,15 @@ function tabBody(family,tab){
       '<h4 class="sheet-section-title">Les plus achetés</h4>'+(stats.top.length?lines(stats.top.map(item=>'<div class="connection-sync-line"><span class="family-admin-name">'+esc(item.name)+'<small>'+esc(item.rhythm)+'</small></span><span>'+item.count+' fois'+'</span></div>')):'<p class="family-admin-empty">Aucun achat sur 31 jours.</p>')+
       (stats.categories.length?'<h4 class="sheet-section-title">Catégories</h4>'+lines(stats.categories.map(cat=>'<div class="connection-sync-line"><span>'+esc(cat.name)+'</span><span>'+esc(cat.share)+'</span></div>')):'');
   }
+  // Achats non enregistrés : en tête de l'onglet tant qu'il en reste, rien d'affiché sinon.
+  const open=(family.errors||[]).filter(row=>!row.resolu_le),done=(family.errors||[]).filter(row=>row.resolu_le);
+  const errors=(open.length?'<h4 class="sheet-section-title">Achats non enregistrés</h4><div class="family-request-list">'+errorRows(family,open)+'</div><p class="family-admin-empty">Ces achats manquent dans les tickets.</p>':'')+
+    (done.length?'<h4 class="sheet-section-title">Achats retrouvés</h4><div class="family-request-list">'+errorRows(family,done)+'</div>':'');
   const account='<h4 class="sheet-section-title">Compte</h4><div class="family-admin-account">'+
     '<button type="button" class="family-admin-account-row" data-action="password-family">Changer le mot de passe</button>'+
     '<button type="button" class="family-admin-account-row is-danger" data-action="delete-family">Supprimer le foyer</button></div>';
-  if(!family.devices.length)return '<p class="family-admin-empty">Aucun appareil connecté.</p>'+account;
-  return lines(family.devices.map(device=>'<div class="connection-sync-line"><span class="family-admin-name">'+esc(device.nom)+'<small>'+esc(activityLabel(device.derniere_activite))+'</small></span><button type="button" class="family-admin-action is-danger" data-device="'+esc(device.id)+'">Déconnecter</button></div>'))+account;
+  if(!family.devices.length)return errors+'<p class="family-admin-empty">Aucun appareil connecté.</p>'+account;
+  return errors+(errors?'<h4 class="sheet-section-title">Téléphones</h4>':'')+lines(family.devices.map(device=>'<div class="connection-sync-line"><span class="family-admin-name">'+esc(device.nom)+'<small>'+esc(activityLabel(device.derniere_activite))+'</small></span><button type="button" class="family-admin-action is-danger" data-device="'+esc(device.id)+'">Déconnecter</button></div>'))+account;
 }
 function renderFamily(node,familyId,tab='retours'){
   const family=families.find(item=>item.id===familyId);
@@ -442,7 +454,7 @@ function renderFamily(node,familyId,tab='retours'){
   node.dataset.tab=tab;
   node.innerHTML=header(family.name,true)+'<p class="dialog-intro">Activité du foyer.</p>'+
     '<div class="family-admin-tabs" role="tablist">'+TABS.map(([id,label])=>{
-      const count=id==='erreurs'?errorsOf(family):0;
+      const count=id==='retours'?feedbackOf(family):id==='catalogue'?pendingOf(family):id==='appareils'?errorsOf(family):0;
       return '<button type="button" role="tab" class="family-admin-tab'+(id===tab?' is-active':'')+'" aria-selected="'+(id===tab)+'" data-tab="'+id+'">'+label+(count?'<span class="settings-count">'+count+'</span>':'')+'</button>';
     }).join('')+'</div>'+
     '<div class="family-admin-body">'+tabBody(family,tab)+'</div>';
@@ -519,7 +531,7 @@ async function runTool(node,tool){
   if(kind==='keep'){box.className='family-row-tools';box.innerHTML=toolsMarkup(name);return}
   const type=request.type==='plat'?'dish':'product';
   const item={id:request.id,name,category:request.categorie||''};
-  const rerender=()=>{if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'retours');renderSummary()};
+  const rerender=()=>{if(node.dataset.view==='family'&&node.dataset.family)renderFamily(node,node.dataset.family,'catalogue');renderSummary()};
   box.querySelectorAll('button').forEach(button=>{button.disabled=true});
   try{
     if(kind==='refuse'){
@@ -605,6 +617,12 @@ function init(){
     else reload();
   });
   document.addEventListener('courses:account-changed',reload);
+  document.addEventListener('courses:dish-base-ready',()=>{
+    const node=document.getElementById('familyAdminDialog');
+    if(!node?.open)return;
+    if(node.dataset.view==='families')renderFamilies(node);
+    else if(node.dataset.view==='family'&&node.dataset.tab==='catalogue'&&!node.querySelector('.family-request-row.is-open'))renderFamily(node,node.dataset.family,'catalogue');
+  });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload()});
   reload();
 }

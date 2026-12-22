@@ -161,22 +161,23 @@ test('historique : les achats du serveur complètent les tickets sans doublon',(
   assert.equal(ctx.merge([{id:BUY,nom:'Beurre',quantite:'1',coche_le:new Date(t+60000).toISOString()}]),false);
 });
 
-test('admin : onglets Retours, Stats, Appareils, Erreurs et achats non enregistrés par foyer',()=>{
+test('admin : onglets Retours, Catalogue, Stats, Appareils et achats non enregistrés par foyer',()=>{
   const sandbox={console,document:{readyState:'complete',addEventListener(){},querySelector:()=>null,getElementById:()=>null,documentElement:{dataset:{}}},
     CustomEvent:class{},COURSES_TEXT:{key:v=>String(v||'').toLowerCase()},COURSES_CATALOG:{groups:{}},COURSES_DISH_BASE:{},COURSES_FAMILY:{displayName:()=>'Karina'}};
   sandbox.window=sandbox;vm.createContext(sandbox);vm.runInContext(read('js/admin/family-admin.js'),sandbox);
   const admin=sandbox.COURSES_FAMILY_ADMIN;
   const ui=read('js/admin/family-admin.js');
-  assert.match(ui,/const TABS=Object\.freeze\(\[\['retours','Retours'\],\['stats','Stats'\],\['appareils','Appareils'\],\['erreurs','Erreurs'\]\]\);/);
+  assert.match(ui,/const TABS=Object\.freeze\(\[\['retours','Retours'\],\['catalogue','Catalogue'\],\['stats','Stats'\],\['appareils','Appareils'\]\]\);/);
   const [family]=admin.buildFamilies({families:[{id:'a',email:'karina@famille.invalid'}],devices:[{id:'d1',famille:'a',nom:'Karina'}],
     errors:[{id:BUY,famille:'a',appareil:'d1',nom:'Lardons',raison:'memoire',coche_le:'2026-12-19T13:34:00Z',essais:1,resolu_le:null},
       {id:'x',famille:'a',appareil:'d1',nom:'Saumon',raison:'serveur',coche_le:'2026-12-19T13:41:00Z',essais:1,resolu_le:'2026-12-19T13:45:00Z'}]});
   assert.equal(family.errors.length,2);
   assert.match(admin.errorDetail(family.errors[0],family.devices),/^Mémoire pleine · Karina · 19\/12 \d+ h 34$/);
   assert.match(admin.errorDetail(family.errors[1],family.devices),/^Arrivé au 2e essai · Karina/);
-  const body=admin.tabBody(family,'erreurs');
-  assert.ok(body.indexOf('Achats non enregistrés')<body.indexOf('Lardons')&&body.indexOf('Lardons')<body.indexOf('Résolus')&&body.indexOf('Résolus')<body.indexOf('Saumon'));
-  assert.match(admin.tabBody({...family,errors:[]},'erreurs'),/Aucune erreur/);
+  const body=admin.tabBody(family,'appareils');
+  assert.ok(body.indexOf('Achats non enregistrés')<body.indexOf('Lardons')&&body.indexOf('Lardons')<body.indexOf('Achats retrouvés')&&body.indexOf('Achats retrouvés')<body.indexOf('Saumon'));
+  assert.match(body,/Karina[\s\S]*Changer le mot de passe/);
+  assert.doesNotMatch(admin.tabBody({...family,errors:[]},'appareils'),/Achats|erreur/i,'sans erreur, l’onglet n’en parle pas');
   assert.match(admin.tabBody(family,'retours'),/Aucun retour pour le moment/);
   const service=read('js/family/family-service.js'),sql=read('supabase/12-achats-fiables.sql');
   assert.match(service,/from\('erreurs_achats'\)\.select\(/);

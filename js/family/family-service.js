@@ -24,7 +24,8 @@ const KEYS=Object.freeze({
   list:'courses-external-demo-items-v2',
   listSync:'courses-family-list-sync-v1',
   customizations:'courses-dish-customizations-v1',
-  needs:'courses-dish-need-overrides-v2'
+  needs:'courses-dish-need-overrides-v2',
+  recipesSync:'courses-family-recipes-sync-v1'
 });
 // Données locales de la famille reflétées dans `preferences.donnees` (aucune donnée secrète).
 const PREFERENCE_KEYS=Object.freeze([
@@ -363,15 +364,21 @@ function cleanQuantities(raw){
   return out;
 }
 /* Un plat personnalisé dans `personnalisations.donnees` : la liste des ingrédients seule (format
-   historique) ou, dès qu'une quantité pour 2 personnes a changé, {ingredients?, quantites}.
+   historique) ou, dès qu'une quantité a changé, {ingredients?, quantites?, collectif?} : `quantites`
+   pour 2 personnes, `collectif` pour la préparation entière (quiches, tarte, terrine). `collectif` est
+   une copie pour l'administrateur : les téléphones reprennent ces quantités de leur propre journal.
    L'écran admin « Familles › Modifs » lit cette table ; le plat de base n'est jamais modifié. */
-function customizationPayload(custom,needs){
+function customizationPayload(custom,needs,collective){
   const out={};
-  const dishes=new Set([...Object.keys(custom||{}),...Object.keys(needs||{})]);
+  const dishes=new Set([...Object.keys(custom||{}),...Object.keys(needs||{}),...Object.keys(collective||{})]);
   dishes.forEach(dish=>{
     const ingredients=Array.isArray(custom?.[dish])?custom[dish].map(String):null;
     const quantites=cleanQuantities(needs?.[dish]);
-    if(Object.keys(quantites).length)out[dish]=ingredients?{ingredients,quantites}:{quantites};
+    const collectif=cleanQuantities(collective?.[dish]);
+    const data={};
+    if(Object.keys(quantites).length)data.quantites=quantites;
+    if(Object.keys(collectif).length)data.collectif=collectif;
+    if(Object.keys(data).length)out[dish]=ingredients?{ingredients,...data}:data;
     else if(ingredients)out[dish]=ingredients;
   });
   return out;
@@ -389,7 +396,7 @@ function splitCustomizations(rows){
   return {custom,needs};
 }
 function localCustomizationPayload(){
-  return customizationPayload(readJson(KEYS.customizations,{})||{},readJson(KEYS.needs,{})||{});
+  return customizationPayload(readJson(KEYS.customizations,{})||{},readJson(KEYS.needs,{})||{},readJson(COLLECTIVE_KEY,{})||{});
 }
 /* Préférences d'affichage du foyer : passées par COURSES_PREFERENCES pour que l'écran se mette à jour
    sans attendre le lancement suivant. */
@@ -538,6 +545,16 @@ function acceptCollective(owner,written,start,conflicts){
   document.dispatchEvent(new CustomEvent('courses:collective-needs-updated'));
   collectiveSyncNotice(conflicts);
 }
+/* Dernier état des recettes partagé avec le serveur, gardé sur l'appareil : une recette modifiée puis
+   l'appli fermée avant l'envoi (ou hors ligne) est reconnue à l'ouverture suivante et part, au lieu
+   d'être remplacée par la copie du serveur. */
+function localRecipes(){return {custom:readJson(KEYS.customizations,{})||{},needs:readJson(KEYS.needs,{})||{}}}
+function rememberRecipes(owner,recipes){writeJson(KEYS.recipesSync,{userId:owner.user.id,...recipes})}
+function keepUnsent(base,local,server){
+  const out={...server};
+  for(const dish of new Set([...Object.keys(base||{}),...Object.keys(local)]))if(!sameEntry(local,base||{},dish))copyEntry(out,dish,local);
+  return out;
+}
 async function pullPreferences(){
   const owner=session;
   captureCollective(owner);
@@ -555,6 +572,7 @@ async function pullPreferences(){
   const displayKey=window.COURSES_PREFERENCES?.storageKey;
   // Achats de cet appareil pas encore envoyés : complétés par ceux du foyer, jamais remplacés.
   const localHistory=localStorage.getItem(PURCHASE_HISTORY_KEY);
+  const unsent=localRecipes(),known=readJson(KEYS.recipesSync);
   PREFERENCE_KEYS.forEach(key=>{if(key!==displayKey)removeKey(key)});
   Object.entries(prefs?.donnees||{}).forEach(([key,raw])=>{if(key!==displayKey&&PREFERENCE_KEYS.includes(key)&&typeof raw==='string')try{localStorage.setItem(key,raw)}catch(_){}});
   const history=mergePurchaseHistory(prefs?.donnees?.[PURCHASE_HISTORY_KEY],localHistory);
@@ -567,6 +585,15 @@ async function pullPreferences(){
   if(Object.keys(customizations).length)writeJson(KEYS.customizations,customizations);else removeKey(KEYS.customizations);
   // Les quantités voyagent aussi dans les préférences (copie complète) ; à défaut, celles des plats modifiés.
   if(!Object.prototype.hasOwnProperty.call(prefs?.donnees||{},KEYS.needs)&&Object.keys(needs).length)writeJson(KEYS.needs,needs);
+  const shared=localRecipes();
+  if(known?.userId===owner.user.id){
+    const kept={custom:keepUnsent(known.custom,unsent.custom,shared.custom),needs:keepUnsent(known.needs,unsent.needs,shared.needs)};
+    if(stableJson(kept.custom)!==stableJson(shared.custom))writeJson(KEYS.customizations,kept.custom);
+    if(stableJson(kept.needs)!==stableJson(shared.needs))writeJson(KEYS.needs,kept.needs);
+  }
+  rememberRecipes(owner,shared);
+  // Les écrans Plats relisent les recettes : une copie d'avant la récupération effacerait celles du foyer.
+  document.dispatchEvent(new CustomEvent('courses:family-recipes-pulled'));
   const baseline={};
   // Référence des préférences d'affichage : la valeur adoptée (normalisée) ; une simple normalisation n'est pas une modification locale.
   PREFERENCE_KEYS.forEach(key=>{const raw=key===displayKey?localStorage.getItem(key):prefs?.donnees?.[key];if(typeof raw==='string')baseline[key]=raw});
@@ -598,6 +625,7 @@ async function pushPreferenceSnapshot(owner){
   captureCollective(owner);
   const prefs=preferencePayload(),prefsText=JSON.stringify(prefs);
   const custom=localCustomizationPayload(),customText=stableJson(custom);
+  const recipes=localRecipes();
   const start=collectiveSync?.userId===owner.user.id?readJson(COLLECTIVE_SYNC_PREFIX+owner.user.id):null;
   const pending=start&&stableJson(start.base)!==stableJson(start.local);
   if(prefsText===preferenceSnapshot&&customText===customizationSnapshot&&!pending)return true;
@@ -650,6 +678,7 @@ async function pushPreferenceSnapshot(owner){
     if(session!==owner)return false;
     customizationSnapshot=customText;
   }
+  rememberRecipes(owner,recipes);
   return !conflicts.length;
 }
 /* Préférences changées sur un autre téléphone du foyer (temps réel, ou retour au premier plan).
@@ -808,7 +837,7 @@ async function revoked(){
 /* ---------- Session ---------- */
 function clearFamilyLocalData(){
   captureCollective();collectiveSync=null;
-  [KEYS.list,KEYS.listSync,KEYS.customizations,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
+  [KEYS.list,KEYS.listSync,KEYS.customizations,KEYS.recipesSync,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
   prepareSession(current);
@@ -1000,7 +1029,7 @@ async function adminOverview(credentials){
     db.from('achats').select('famille,nom,quantite,categorie,coche_le').gte('coche_le',since).order('coche_le',{ascending:false}).limit(2000),
     // Retours (supabase/06-famille.sql) : table absente → aucun retour, le reste de l'écran fonctionne.
     Promise.resolve(db.from('retours').select('id,famille,type,message,contexte,statut,cree_le').eq('statut','nouveau').order('cree_le',{ascending:false}).limit(200)).then(result=>result?.error?{data:[]}:result,()=>({data:[]})),
-    // Achats non enregistrés (supabase/12-achats-fiables.sql) : table absente → onglet Erreurs vide.
+    // Achats non enregistrés (supabase/12-achats-fiables.sql) : table absente → aucune erreur affichée.
     Promise.resolve(db.from('erreurs_achats').select('id,famille,appareil,nom,raison,detail,coche_le,essais,resolu_le').gte('coche_le',since).order('coche_le',{ascending:false}).limit(500)).then(result=>result?.error?{data:[]}:result,()=>({data:[]}))
   ]);
   const failed=[devices,requests,custom,purchases].find(result=>result.error);

@@ -27,10 +27,12 @@ Réglages › Administrateur › Familles. Au premier accès, saisir le compte a
 
 Pour chaque foyer :
 
-- **Demandes** : produits et plats demandés. Ligne dépliable → ✦ OpenAI, ↗ ChatGPT (mêmes intégrations que « À intégrer »), corbeille = refuser (avec confirmation). Rien n’arrive dans les onglets de l’administrateur.
+- **Retours** : idées et corrections envoyées par le foyer, rien d’autre.
+- **Catalogue** : demandes d’ajout (produits et plats), puis plats modifiés.
+  Demandes : Ligne dépliable → ✦ OpenAI, ↗ ChatGPT (mêmes intégrations que « À intégrer »), corbeille = refuser (avec confirmation). Rien n’arrive dans les onglets de l’administrateur.
 - **Stats** : courses du mois, produits cochés, plus achetés (31 jours), catégories.
-- **Modifs** : plats personnalisés comparés au plat de base (le plat de base ne change jamais).
-- **Appareils** : téléphones actifs, « Déconnecter » (deux appuis).
+- **Plats modifiés** (onglet Catalogue) : recettes personnalisées comparées au plat de base (le plat de base ne change jamais).
+- **Appareils** : téléphones actifs, « Déconnecter » (deux appuis) ; achats non enregistrés en tête, seulement s’il y en a.
 
 ## Supabase
 
@@ -46,7 +48,7 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 8. `supabase/09-preferences.sql` — préférences du foyer en temps réel (voir « Préférences du compte »).
 9. `supabase/10-preferences-collectives.sql` — protège les personnalisations collectives des anciens clients (installé le 9 décembre 2026 ; voir `docs/PREFERENCES_COLLECTIVES.md`).
 10. `supabase/11-notification-publication.sql` — notification « disponible dans le catalogue » envoyée une seule fois.
-11. `supabase/12-achats-fiables.sql` — achats fiables (v1029) : quantité affichée des achats (`montant`) et table `erreurs_achats` (onglet « Erreurs » de l’écran Familles).
+11. `supabase/12-achats-fiables.sql` — achats fiables (v1029) : quantité affichée des achats (`montant`) et table `erreurs_achats` (onglet « Appareils » de l’écran Familles).
 
 ## Achats des comptes famille (v1029)
 

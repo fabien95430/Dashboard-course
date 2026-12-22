@@ -3470,6 +3470,7 @@ html[data-account="family"] #missingProductsDialog .missing-product-row.missing-
 .settings-sheet#familyAdminDialog .connection-sync-line.is-left{justify-content:flex-start}
 .settings-sheet#familyAdminDialog .family-admin-name{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;text-align:left}
 .settings-sheet#familyAdminDialog .family-admin-name small{max-width:100%;font-size:var(--fs-label);font-weight:400;color:var(--sheet-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.settings-sheet#familyAdminDialog .family-admin-name.is-modif small{white-space:normal}
 .settings-sheet#familyAdminDialog .family-admin-list{display:flex;flex-direction:column;gap:10px}
 .settings-sheet#familyAdminDialog .family-admin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--tile-line);border-radius:18px;background:var(--tile-bg);box-shadow:var(--tile-shadow);font:inherit;font-size:var(--fs-text);font-weight:400;color:#25392b;text-align:left;-webkit-appearance:none;appearance:none}
 .settings-sheet#familyAdminDialog .family-admin-row .chevron{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:#8b968e;stroke-width:2}

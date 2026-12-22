@@ -59,7 +59,7 @@
     if(dishStylesReadyPromise)return dishStylesReadyPromise;
     dishStylesReadyPromise=Promise.all([
       ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=675','catalogDishes'),
-      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1037','catalogLiquid')
+      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1038','catalogLiquid')
     ]).catch(error=>{
       dishStylesReadyPromise=null;
       throw error;
@@ -98,7 +98,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1037';
+    images.src='./js/catalog/dish-local-images.js?v=1038';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -118,7 +118,7 @@
     loadDishStyles().then(()=>{
       if(document.querySelector('script[data-catalog-dishes]')){loadLiquid();return}
       const script=document.createElement('script');
-      script.src='./js/catalog/dishes-ui.js?v=1037';
+      script.src='./js/catalog/dishes-ui.js?v=1038';
       script.async=false;
       script.dataset.catalogDishes='script';
       script.addEventListener('load',loadLiquid,{once:true});
@@ -129,7 +129,7 @@
     if(window.COURSES_QUANTITIES){loadDishes();return}
     if(document.querySelector('script[data-catalog-quantities]'))return;
     const quantities=document.createElement('script');
-    quantities.src='./js/catalog/catalog-quantities.js?v=1018';
+    quantities.src='./js/catalog/catalog-quantities.js?v=1038';
     quantities.async=false;
     quantities.dataset.catalogQuantities='script';
     quantities.addEventListener('load',loadDishes,{once:true});
@@ -192,6 +192,8 @@
       });
     }
   });
+  // Écran « Familles » ouvert avant le Catalogue (js/admin/family-admin.js) : il compare aux plats de base.
+  document.addEventListener('courses:dish-base-needed',()=>{startProductCatalog();startDishFeatures()});
   document.addEventListener('courses:product-images-idle',()=>{
     productImagesIdle=true;
     warmDishImages();

@@ -1148,6 +1148,10 @@ function bindUiEvents(){
   document.addEventListener('courses:collective-needs-updated',()=>{
     collectiveNeedOverrides=readCollectiveNeedOverrides();scheduleDishRefresh();
   });
+  // Recettes du foyer récupérées après l'ouverture (js/family/family-service.js).
+  document.addEventListener('courses:family-recipes-pulled',()=>{
+    recipeNeedOverrides=readRecipeNeedOverrides();scheduleDishRefresh();
+  });
   document.addEventListener('courses:account-changed',()=>{
     migrationGeneration++;recipeNeedOverrides=readRecipeNeedOverrides();collectiveNeedOverrides=readCollectiveNeedOverrides();dishContributions=readDishContributions();migrationSignature='';
     scheduleShoppingListRefresh();scheduleDishRefresh();

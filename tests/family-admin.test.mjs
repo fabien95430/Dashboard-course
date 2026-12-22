@@ -200,3 +200,32 @@ test('Familles s ouvre sans afficher « Chargement… »',()=>{
   assert.doesNotMatch(read('js/admin/family-admin.js'),/Chargement…/);
   assert.match(read('js/admin/family-admin.js'),/if\(families\.length\)renderFamilies\(node\);/);
 });
+
+test('modifs : quantités d’une préparation entière (quiche, terrine) comparées pour son nombre de parts',()=>{
+  const base={'Quiche lorraine':['Pâte brisée','Œufs','Lardons']};
+  const quantities={
+    getRecipeEditServings:()=>6,
+    getBaseNeed:(dish,name,count)=>count===6?{'Pâte brisée':1,'Œufs':3,Lardons:200}[name]:1,
+    formatNeed:(name,value)=>value+' g'
+  };
+  const admin=loadAdmin({COURSES_DISH_BASE:base,COURSES_QUANTITIES:quantities});
+  const modifs=admin.modifsFor([{recette_id:'Quiche lorraine',donnees:{collectif:{Lardons:300}}}]);
+  assert.equal(modifs.map(item=>item.detail).join(),'Lardons 200 g → 300 g');
+});
+
+test('modifs : plats de base pas encore chargés, l’écran les demande et n’affiche jamais « Aucune demande »',()=>{
+  const customizations=[{recette_id:'Penne poulet crème',donnees:['Penne','Dinde']}];
+  const family={requests:[],feedback:[],customizations};
+  assert.equal(loadAdmin({COURSES_DISH_BASE:undefined}).tabBody(family,'catalogue'),'');
+  assert.match(loadAdmin().tabBody(family,'catalogue'),/Plats modifiés/);
+  assert.match(loadAdmin().tabBody({...family,customizations:[]},'catalogue'),/Aucune demande/);
+  // L'onglet Retours reste réservé aux idées et corrections.
+  const all={...family,requests:[{id:'r',type:'plat',nom:'Paëlla'}],feedback:[{id:'f',type:'correction',message:'Photo floue'}]};
+  assert.match(loadAdmin().tabBody(all,'retours'),/Photo floue/);
+  assert.doesNotMatch(loadAdmin().tabBody(all,'retours'),/Paëlla|Plats modifiés/);
+  assert.match(loadAdmin().tabBody(all,'catalogue'),/Paëlla[\s\S]*Plats modifiés/);
+  assert.doesNotMatch(loadAdmin().tabBody(all,'catalogue'),/Photo floue/);
+  assert.match(read('js/admin/family-admin.js'),/CustomEvent\('courses:dish-base-needed'\)/);
+  assert.match(read('js/catalog/catalog.js'),/addEventListener\('courses:dish-base-needed'/);
+  assert.match(read('js/catalog/dishes-ui.js'),/CustomEvent\('courses:dish-base-ready'\)/);
+});

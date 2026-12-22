@@ -227,6 +227,10 @@ function selectionMatchesBase(dish,selection){
   return Boolean(dish)&&selection.size===dish.ingredients.length&&dish.ingredients.every(name=>selection.has(name));
 }
 recipeCustomizations=readRecipeCustomizations();
+// Recettes du foyer récupérées après l'ouverture (js/family/family-service.js).
+document.addEventListener('courses:family-recipes-pulled',()=>{recipeCustomizations=readRecipeCustomizations()});
+// Plats de base disponibles : l'écran « Familles » (js/admin/family-admin.js) peut comparer.
+document.dispatchEvent(new CustomEvent('courses:dish-base-ready'));
 
 function showToast(message){
   const toast=document.getElementById('toast');
