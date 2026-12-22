@@ -409,61 +409,60 @@ function lift(){
   requestAnimationFrame(()=>{if(drag===current)ghost.classList.add('is-lifted')});
   window.CoursesHaptics?.vibrate?.(10);
 }
-// Jour sous le doigt : l'espace entre deux jours appartient au jour du dessus (aucun trou sans cible).
-// Un jour ne commence qu'à son titre : frôler le bas de son propre jour ne vise pas le suivant.
-function blockAt(y){
-  const blocks=[...dialog.querySelectorAll('.meal-plan-block')];
-  let found=null;
-  blocks.forEach(block=>{if(block.querySelector('h4').getBoundingClientRect().top<=y)found=block});
-  if(!found||found.classList.contains('is-past'))return null;
-  return y<=found.getBoundingClientRect().bottom+24?found:null;
-}
-// Place exacte où la tuile arrivera dans le jour visé : sur « Ajouter un plat », avant le soir pour un midi,
-// sinon sous le dernier plat. Comme l'Historique, la tuile s'y cale au survol.
-function slotTop(block){
-  const midi=drag.row.classList.contains('is-midi');
-  // Place libre du même repas (Midi ou Soir) dans le jour visé.
-  const empty=block.querySelector('.meal-plan-empty[data-slot="'+(midi?'midi':'soir')+'"]');
-  const rows=[...block.querySelectorAll('.meal-plan-row')];
-  const before=midi?rows.find(row=>!row.classList.contains('is-midi')):null;
-  const anchor=empty||before;
-  const box=body.getBoundingClientRect();
-  if(anchor)return anchor.getBoundingClientRect().top-box.top;
-  const last=rows.at(-1);
-  return last?last.getBoundingClientRect().bottom-box.top+8:block.querySelector('h4').getBoundingClientRect().bottom-box.top+8;
-}
 // Doigt près du haut ou du bas de la fenêtre : le Planning défile doucement pour atteindre les autres jours.
 function edgeScroll(){
   const current=drag;if(!current?.active){return}
   // Zones étroites et vitesse douce : avant, le haut de la fenêtre faisait remonter le Planning d'un coup.
   const view=dialog.getBoundingClientRect(),edge=56;
   const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*5:current.y<view.top+edge?-((view.top+edge)-current.y)/edge*5:0;
-  current.edgeFrame=0;
-  if(!speed)return;
+  if(!speed){current.edgeFrame=0;return}
+  // Une seule boucle à la fois : la prochaine image est réservée AVANT moveDrag, qui sinon en relançait une
+  // deuxième à chaque image (les boucles se multipliaient et le Planning partait d'un coup tout en haut).
+  current.edgeFrame=requestAnimationFrame(edgeScroll);
   const before=dialog.scrollTop;dialog.scrollTop+=Math.max(-5,Math.min(5,speed));
   if(dialog.scrollTop!==before)moveDrag(current.y);
-  current.edgeFrame=requestAnimationFrame(edgeScroll);
+}
+// Place (Midi ou Soir d'un jour à venir) sous le doigt. Chaque jour commence à son titre ; l'espace entre
+// deux places appartient à celle du dessus. Doigt au-dessus des jours : première place à venir, si visible.
+function slotAt(y){
+  const view=dialog.getBoundingClientRect();let found=null,lastBlock=null;
+  dialog.querySelectorAll('.meal-plan-block:not(.is-past)').forEach(block=>{
+    block.querySelectorAll(':scope>.meal-plan-row,:scope>.meal-plan-empty[data-slot]').forEach((el,index)=>{
+      const start=index?el.getBoundingClientRect().top-4:block.querySelector('h4').getBoundingClientRect().top;
+      if(start<=y){found=el;lastBlock=block}
+    });
+  });
+  if(found)return y<=lastBlock.getBoundingClientRect().bottom+24?found:null;
+  const first=dialog.querySelector('.meal-plan-block:not(.is-past) :is(.meal-plan-row,.meal-plan-empty[data-slot])');
+  return first&&first.getBoundingClientRect().top>=view.top?first:null;
+}
+function slotMeal(el){return el.classList.contains('meal-plan-empty')?el.dataset.slot:(el.classList.contains('is-midi')?'midi':'soir')}
+// La copie soulevée prend la couleur et le badge du repas de la place survolée.
+function paintGhost(meal){
+  const ghost=drag.ghost;if(!ghost)return;
+  ghost.classList.toggle('is-midi',meal==='midi');ghost.classList.toggle('is-soir',meal!=='midi');
+  const badge=ghost.querySelector('.meal-plan-badge');
+  if(badge){badge.classList.toggle('is-midi',meal==='midi');badge.classList.toggle('is-soir',meal!=='midi');badge.textContent=meal==='midi'?'Midi':'Soir'}
 }
 function moveDrag(y){
   drag.y=y;
   if(!drag.edgeFrame)drag.edgeFrame=requestAnimationFrame(edgeScroll);
-  // Doigt au-dessus des jours (en-tête, dates, jours passés) : le premier jour à venir reste visé.
-  const first=dialog.querySelector('.meal-plan-block:not(.is-past)');
-  const block=blockAt(y)||(first&&y<first.querySelector('h4').getBoundingClientRect().top?first:null);
-  // Jour dont ce repas est déjà prévu : pas de cible (un seul plat le midi et un seul le soir).
-  const target=block&&block.dataset.day!==drag.row.dataset.day&&!slotTaken(block.dataset.day,drag.row.classList.contains('is-midi')?'midi':'soir')?block:null;
-  if(target!==drag.target){
+  // Midi ⇄ Soir en déplaçant (Fabien) : toute place libre est une cible, y compris l'autre repas du même jour.
+  const el=slotAt(y),free=el&&el.classList.contains('meal-plan-empty');
+  const target=free?el.closest('.meal-plan-block'):null,meal=free?el.dataset.slot:null;
+  if(target!==drag.target||meal!==drag.meal){
     drag.target?.classList.remove('is-drop-target');target?.classList.add('is-drop-target');
-    drag.target=target;
     if(target)window.CoursesHaptics?.vibrate?.(6);
+    drag.target=target;drag.meal=meal;
   }
+  paintGhost(meal||(drag.row.classList.contains('is-midi')?'midi':'soir'));
   // La tuile se cale à sa place future seulement si cette place est à l'écran : sinon elle reste sous
   // le doigt (avant, elle filait hors de vue et semblait disparaître).
   // Au-dessus de son propre jour, la tuile se recale à sa place d'origine : entre deux jours, elle ne
   // flotte plus librement (le passage d'un jour à l'autre ne saute plus).
   const box=body.getBoundingClientRect(),view=dialog.getBoundingClientRect();
-  const own=block&&!target?drag.row.getBoundingClientRect().top-box.top:null;
-  const slot=target?slotTop(target):own;
+  const own=el===drag.row?drag.row.getBoundingClientRect().top-box.top:null;
+  const slot=free?el.getBoundingClientRect().top-box.top:own;
   const visible=slot!==null&&slot+box.top>=view.top&&slot+box.top+drag.ghost.offsetHeight<=view.bottom-8;
   if(visible){
     drag.ghost.classList.add('is-snapped');drag.ghost.classList.remove('is-lifted');
@@ -540,11 +539,12 @@ function finishDrag(drop){
   if(!item){ghost.remove();return}
   const before=positions(),scroll=dialog.scrollTop;
   item.day=target.dataset.day;
+  if(current.meal)item.meal=current.meal;
   writeItems(list);
   render();
   dialog.scrollTop=scroll;
   slideFrom(before,id);
-  toast('Déplacé au '+dayLabel(item.day));
+  toast('Déplacé au '+dayLabel(item.day)+mealLabel(item.meal));
   window.CoursesHaptics?.play?.('success');
   // La copie soulevée glisse jusqu'à la place finale puis laisse la vraie tuile, sans rebond.
   const row=body.querySelector('.meal-plan-row[data-plan="'+CSS.escape(id)+'"]');
