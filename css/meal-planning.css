@@ -49,7 +49,10 @@
 /* Fond de la bande fixée, d'un bord à l'autre de la fenêtre (la feuille impose width:100% à ses enfants directs). */
 .meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:rgba(246,245,240,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 /* Une fois fixée, le fond remonte jusqu'au haut de la fenêtre : rien ne défile au-dessus de la bande. */
-.meal-plan-week.is-stuck::before{top:calc(-1 * var(--plan-pad,0px))}
+/* Au repos, pas de fond : le dégradé vert de l'en-tête continue sous le mois et les jours (Fabien). */
+.meal-plan-week::before{opacity:0;transition:opacity .18s ease}
+/* Fixée : le fond descend un peu sous les jours et s'efface en fondu, au lieu de couper les plats d'un trait net. */
+.meal-plan-week.is-stuck::before{top:calc(-1 * var(--plan-pad,0px));bottom:-18px;opacity:1;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 /* Bande qui défile jour par jour (Fabien) : chaque jour se cale au bord gauche ; 7 jours entiers + le suivant en fondu à droite. */
 .meal-plan-scroll{margin-right:-21px;container-type:inline-size;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent)}
 .meal-plan-scroll::-webkit-scrollbar{display:none}
