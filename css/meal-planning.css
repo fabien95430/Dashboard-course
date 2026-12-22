@@ -17,18 +17,24 @@
 .meal-plan-picker{width:100%;display:flex;flex-direction:column}
 .meal-plan-picker-days{touch-action:pan-y}
 /* Titre fixe « Planning des repas », sans ligne du jour dessous (Fabien) ; popup aéré. */
-.meal-plan-picker-title{display:block;margin:0 0 20px;text-align:center;color:#173126;font-size:18px;line-height:1.1;font-weight:850}
+.meal-plan-picker-title{display:block;margin:0 0 20px;text-align:center;color:#173126;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:21px;line-height:1.1;font-weight:700}
 .meal-plan-picker .meal-plan-day small{font-size:10.5px}
 .meal-plan-picker .meal-plan-day b{width:31px;height:31px;font-size:14.5px}
+/* Popup : la semaine et ses jours dans un encart blanc (choix 2 de Fabien). Les jours passés ne sont pas montrés ;
+   les jours restants de la même semaine (lundi → dimanche, comme le Planning) sont centrés. Un jour grisé = repas déjà prévu. */
+.meal-plan-picker-days{background:rgba(255,255,255,.8);border-radius:20px;padding:12px 8px 10px;box-shadow:inset 0 0 0 1px rgba(20,45,31,.06),0 4px 14px rgba(20,45,31,.05)}
+.meal-plan-picker .meal-plan-strip{display:flex;justify-content:center}
+.meal-plan-picker .meal-plan-day{flex:0 0 35px}
+.meal-plan-picker .meal-plan-day.is-past{display:none}
 /* Midi / Soir en onglets, comme Produits / Plats : texte Baskerville et trait qui glisse sous le choix,
    doré pour Midi, vert pour Soir. */
-.meal-plan-meals{position:relative;display:grid;grid-template-columns:1fr 1fr;width:200px;height:40px;margin:0 auto 22px}
-.meal-plan-meals button{position:relative;z-index:1;border:0;background:none;color:#87928b;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:18px;font-weight:600;transition:color .22s ease}
+/* Midi / Soir en sélecteur segmenté, comme les onglets de la fiche d'un foyer (Fabien) : piste grise, pastille blanche qui glisse. */
+.meal-plan-meals{position:relative;display:grid;grid-template-columns:1fr 1fr;width:220px;height:42px;margin:0 auto 20px;padding:3px;border-radius:13px;background:rgba(118,128,120,.13)}
+.meal-plan-meals button{position:relative;z-index:1;border:0;background:none;color:#55655a;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:17px;font-weight:500;transition:color .22s ease}
 .meal-plan-meals button[data-meal="midi"].is-active{color:#8a6418;font-weight:760}
 .meal-plan-meals button[data-meal="soir"].is-active{color:#1f6b40;font-weight:760}
-.meal-plan-meals::after{content:"";position:absolute;bottom:2px;left:calc(25% - 27px);width:54px;height:2px;border-radius:1px;background:#2f7a4d;transition:transform .42s cubic-bezier(.22,.78,.18,1),background .22s ease}
-.meal-plan-meals[data-active="midi"]::after{background:#d4a63a}
-.meal-plan-meals[data-active="soir"]::after{transform:translateX(100px)}
+.meal-plan-meals::after{content:"";position:absolute;top:3px;left:3px;width:calc(50% - 3px);height:calc(100% - 6px);border-radius:10px;background:#fffefb;box-shadow:0 2px 7px rgba(40,60,46,.12);transition:transform .42s cubic-bezier(.22,.78,.18,1)}
+.meal-plan-meals[data-active="soir"]::after{transform:translateX(100%)}
 @media(prefers-reduced-motion:reduce){.meal-plan-meals::after{transition:none}}
 .meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
 .meal-plan-actions button{height:44px;border:0;border-radius:12px;background:rgba(32,46,37,.05);color:#4d5a52;font-size:14.5px;font-weight:700}
@@ -48,6 +54,10 @@
 .meal-plan-week .meal-plan-day b{width:30px;height:30px}
 /* Le lundi suivant dépasse au bord droit de la fenêtre, coupé par son bord, en fondu (choix de Fabien). */
 .meal-plan-week{margin-right:-21px}
+.meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px;padding-right:21px}
+.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:16px;color:#1d2a22}
+.meal-plan-picker .meal-plan-week-head{justify-content:center;padding-right:0;margin:0 0 8px;min-height:0}
+.meal-plan-picker .meal-plan-week-head span{font-size:14.5px;white-space:nowrap}
 .meal-plan-week .meal-plan-strip.has-peek{grid-template-columns:repeat(7,minmax(0,1fr)) 26px}
 .meal-plan-week .meal-plan-peek{width:46px;opacity:.6;-webkit-mask-image:linear-gradient(90deg,#000 10%,transparent 60%);mask-image:linear-gradient(90deg,#000 10%,transparent 60%)}
 .meal-plan-body{position:relative}

@@ -392,7 +392,7 @@ function buildDishDialog(){
     '</div>'+ 
     '<div class="dish-sheet-list" aria-label="Ingrédients à ajouter"></div>'+ 
     '<div class="dish-sheet-footer">'+
-      '<div class="dish-sheet-note"><span aria-hidden="true">ⓘ</span><div><strong>Sel, huile, poivre non inclus</strong><small>À ajouter si besoin</small></div></div>'+ 
+      '<div class="dish-sheet-note"><span aria-hidden="true">ⓘ</span><strong>Sel, huile, poivre non inclus</strong></div>'+ 
       '<button type="button" class="dish-sheet-add"><svg><use href="#i-cart"></use></svg><span>Ajouter à ma liste</span></button>'+ 
     '</div>';
   document.body.appendChild(dishDialog);

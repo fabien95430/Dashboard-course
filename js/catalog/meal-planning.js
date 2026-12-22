@@ -149,11 +149,18 @@ function dishImage(name){
   return files?.card?files.card(name):'';
 }
 // Bande de 7 jours façon calendrier : lettre du jour, date dans un rond.
+// Repère au-dessus des jours (Fabien) : « Décembre – Semaine 52 », mois et numéro ISO pris au jeudi de la semaine.
+const HEAD_MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+function weekHead(start){
+  const thu=new Date(start+3*DAY+12*3600e3),jan4=new Date(thu.getFullYear(),0,4);
+  const n=1+Math.round((weekStart(thu.getTime())-weekStart(jan4.getTime()))/(7*DAY));
+  return '<div class="meal-plan-week-head"><span>'+HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n+'</span></div>';
+}
 function strip(start,{selected='',attr,peek=false}){
   const t0=today();let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),d=new Date(t);
-    html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
+    html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(t<t0?' is-past':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
       ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
   }
   // Lundi suivant qui dépasse en fondu au bord droit (Planning) : montre qu'on peut glisser ; le toucher passe à la semaine suivante.
@@ -203,7 +210,7 @@ function pickDay(container,{dish}={}){
   // (Avant : les 7 jours à partir d'aujourd'hui, d'où un 28 possible ici mais absent du Planning.)
   const days=container.querySelector('.meal-plan-picker-days');
   let shown=day?Math.max(0,Math.round((weekStart(new Date(day+'T12:00').getTime())-weekStart(Date.now()))/(7*DAY))):0,swipeAt=null,noDayClick=0;
-  const drawWeek=()=>{days.innerHTML=strip(weekStart(Date.now())+shown*7*DAY,{selected:day,attr:'data-plan-day'})};
+  const drawWeek=()=>{const start=weekStart(Date.now())+shown*7*DAY;days.innerHTML=weekHead(start)+strip(start,{selected:day,attr:'data-plan-day'})};
   drawWeek();
   days.addEventListener('pointerdown',event=>{swipeAt={x:event.clientX,y:event.clientY}});
   days.addEventListener('pointerup',event=>{
@@ -351,7 +358,7 @@ function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
   const start=weekStart(Date.now())+weekOffset*7*DAY,t0=today(),list=items();
-  week.innerHTML=strip(start,{attr:'data-plan-goto',peek:true});
+  week.innerHTML=weekHead(start)+strip(start,{attr:'data-plan-goto',peek:true});
   let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;

@@ -327,20 +327,10 @@
   font-size:19px!important;
   line-height:1.1!important;
 }
-/* Une seule ligne : le titre puis la précision, à la suite. */
-.dish-sheet-note div{display:flex!important;align-items:baseline!important;gap:6px!important;white-space:nowrap!important}
 .dish-sheet-note strong{
   color:#25342c!important;
   font-size:12.5px!important;
   font-weight:790!important;
-}
-.dish-sheet-note small{
-  min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  color:#738078!important;
-  font-size:11px!important;
-  line-height:1.25!important;
 }
 .dish-sheet-add{
   width:100%!important;
