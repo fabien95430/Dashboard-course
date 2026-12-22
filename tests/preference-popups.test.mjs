@@ -408,7 +408,7 @@ test('v1051 : recettes en photos filtrées par catégorie avec flèche retour, e
   const dishes=read('js/catalog/dishes-ui.js'),app=read('js/core/app.js'),css=read('css/styles.css'),html=read('index.html');
   assert.doesNotMatch(dishes,/recipe-dish-current|recipeCustomizationCurrent/);
   assert.match(dishes,/data-recipe-category="'\+escapeHtml\(name\)\+'"/);
-  assert.match(dishes,/'Tous',\.\.\.\(customized\.size\?\['Modifiés'\]:\[\]\)/);
+  assert.match(dishes,/'Tous',\.\.\.\(customized\.size\?\['Personnalisés'\]:\[\]\)/);
   assert.match(dishes,/class="settings-sheet-back"/);
   assert.match(dishes,/recipeCustomizationBack\.addEventListener\('click',goBackInRecipeCustomization\)/);
   assert.match(dishes,/step==='choose'\?'Personnalisation des recettes'/);

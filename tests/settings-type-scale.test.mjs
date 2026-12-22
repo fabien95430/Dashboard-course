@@ -119,8 +119,12 @@ test('recette : compteur sans « ingrédients sur », quantités de largeur iden
   const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.doesNotMatch(dishes,/ sur '\+total/);
-  assert.match(dishes,/'Quantités pour '\+recipeEditServings\(dish\)\+' personnes'\+\(recipeQuantities\(\)\?\.isLegacyRecipeCustomization\?\.\(dish\.name\)\?' \(ancienne base\)':''\)/);
+  assert.match(dishes,/'Quantités pour '\+recipeShownServings\(dish\)\+' personne'\+\(recipeShownServings\(dish\)>1\?'s':''\)\+\(recipeQuantities\(\)\?\.isLegacyRecipeCustomization\?\.\(dish\.name\)\?' \(ancienne base\)':''\)/);
   assert.match(dishes,/\.recipe-customization-item\{[^}]*grid-template-columns:44px minmax\(0,1fr\) 124px 34px;/);
+  // Nombre de personnes réglable ici, partagé avec la fiche du plat ; un plat personnalisé est signalé partout.
+  assert.match(dishes,/data-recipe-servings="1"/);
+  assert.match(dishes,/setServings\?\.\(recipeShownServings\(recipeCustomizationDish\)/);
+  assert.match(dishes,/customized\?'Personnalisé':dish\.ingredients\.length\+' ingrédients'/);
   // Plus de badge « Auto » : chaque ingrédient, même ajouté (ex. un fruit), a son champ de quantité.
   assert.doesNotMatch(dishes,/recipe-customization-auto|>Auto</);
   assert.match(dishes,/function defaultRecipeNeed\(name\)/);

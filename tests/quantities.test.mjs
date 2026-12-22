@@ -125,3 +125,12 @@ test('les références techniques restent séparées des libellés visibles',()=
   assert.deepEqual(JSON.parse(JSON.stringify(refs['Vanille'])),{amount:1,unit:'piece'});
   assert.deepEqual(JSON.parse(JSON.stringify(refs['Lentilles'])),{amount:400,unit:'g'});
 });
+test('recette réglée pour trois personnes : la conversion ne fait pas acheter une unité de trop',()=>{
+  const api=context.window.COURSES_QUANTITIES;
+  api.setRecipeNeeds('Wrap poulet crudités',{Poulet:250*2/3,Avocat:2/3});
+  assert.equal(api.getNeed('Wrap poulet crudités','Poulet',3),250);
+  assert.equal(api.getNeed('Wrap poulet crudités','Avocat',3),1);
+  assert.equal(api.getQuantity('Wrap poulet crudités','Avocat',3),1);
+  assert.equal(api.getQuantity('Wrap poulet crudités','Avocat',6),2);
+  api.resetRecipeNeeds("Wrap poulet crudités");
+});

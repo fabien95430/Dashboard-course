@@ -592,12 +592,14 @@ function sanitizeRecipeNeeds(raw,scale=1){
     const dishValues={};
     Object.entries(values).forEach(([name,value])=>{
       const amount=Number(value)*scale;
-      if(PRODUCT_META.has(name)&&Number.isFinite(amount)&&amount>0)dishValues[name]=Math.round(amount*100)/100;
+      if(PRODUCT_META.has(name)&&Number.isFinite(amount)&&amount>0)dishValues[name]=roundStoredNeed(amount);
     });
     if(Object.keys(dishValues).length)clean[String(dish)]=dishValues;
   });
   return clean;
 }
+// Base enregistrée au dix-millième : 250 g réglés pour 3 personnes (166,6667 g pour 2) redonnent bien 250 g.
+function roundStoredNeed(amount){return Math.round(amount*10000)/10000}
 function readRecipeNeedOverrides(){
   try{
     const current=JSON.parse(localStorage.getItem(STORAGE_RECIPE_NEEDS)||'null');
@@ -675,8 +677,10 @@ function getRecipeEditBaseNeed(dish,name){
   return isLegacyRecipeCustomization(dish)?legacyBaseNeedFor(name,dish,BASE_SERVINGS):baseNeedFor(name,dish,recipeEditServings(dish));
 }
 function getRecipeEditNeed(dish,name){
-  if(!isLegacyRecipeCustomization(dish))return needFor(name,dish,recipeEditServings(dish));
   const custom=Number(recipeNeedOverrides[dish]?.[name]);
+  // Valeur enregistrée telle quelle : l'éditeur la convertit pour un autre nombre de personnes, puis arrondit une seule fois.
+  if(!collectiveRecipeFor(dish)&&Number.isFinite(custom)&&custom>0)return custom;
+  if(!isLegacyRecipeCustomization(dish))return needFor(name,dish,recipeEditServings(dish));
   return Number.isFinite(custom)&&custom>0?custom:legacyBaseNeedFor(name,dish,BASE_SERVINGS);
 }
 function needFor(name,dish=currentDish(),count=servings()){
@@ -689,7 +693,7 @@ function needFor(name,dish=currentDish(),count=servings()){
   }
   const custom=Number(recipeNeedOverrides[dish]?.[name]);
   const legacy=isLegacyRecipeCustomization(dish);
-  const amount=Number.isFinite(custom)&&custom>0?custom*n/BASE_SERVINGS:legacy?legacyBaseNeedFor(name,dish,n):baseNeedFor(name,dish,n);
+  const amount=Number.isFinite(custom)&&custom>0?Math.round(custom*n/BASE_SERVINGS*100)/100:legacy?legacyBaseNeedFor(name,dish,n):baseNeedFor(name,dish,n);
   // Même une ancienne personnalisation ne peut utiliser moins d'une pâte pour 6 parts.
   return name==='Pâte brisée'&&amount!==null?Math.max(Math.ceil(n/6),Math.ceil(amount)):amount;
 }
@@ -891,7 +895,7 @@ function setRecipeNeeds(dish,values){
     if(!PRODUCT_META.has(name))return;
     const amount=Number(value);
     if(!Number.isFinite(amount)||amount<=0)return;
-    const rounded=Math.round(amount*100)/100;
+    const rounded=roundStoredNeed(amount);
     const base=getRecipeEditBaseNeed(dishName,name);
     // La base elle-même (ex. 333,33… g) n'est pas une personnalisation, même arrondie.
     if(!legacy&&base!==null&&(Math.abs(base-rounded)<0.001||Math.abs(base-amount)<0.001))return;
@@ -1241,6 +1245,7 @@ window.COURSES_QUANTITIES=Object.freeze({
   getCumulativeQuantity:(dish,name,count)=>cumulativeQuantityFor(name,dish,count),
   getNeed:(dish,name,count)=>needFor(name,dish,count),
   getBaseNeed:(dish,name,count)=>baseNeedFor(name,dish,count),
+  getServings:servings,
   getRecipeEditServings:recipeEditServings,
   getRecipeEditBaseNeed,
   getRecipeEditNeed,

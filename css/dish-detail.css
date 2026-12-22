@@ -145,6 +145,9 @@
   font-weight:720;
   white-space:nowrap;
 }
+.dish-sheet-edit.is-customized{border-color:rgba(22,134,71,.22);background:#e4efe1}
+/* Écran étroit : « Personnalisé » prend la place de l'icône du nombre d'ingrédients. */
+@media(max-width:400px){.dish-sheet-meta:has(.is-customized) p svg{display:none!important}}
 .dish-sheet-edit svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 .dish-sheet-tags{display:none!important}
 .dish-servings{

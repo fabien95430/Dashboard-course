@@ -428,6 +428,10 @@ const WHATS_NEW=Object.freeze({
   1051:Object.freeze([
     'Modifiez une recette depuis la fiche du plat',
     'Dosez avec − et +, tout s’enregistre tout seul'
+  ]),
+  1054:Object.freeze([
+    'Réglez une recette pour le nombre de personnes voulu',
+    'Les plats personnalisés sont signalés dans le Catalogue'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
