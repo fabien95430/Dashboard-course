@@ -183,12 +183,12 @@ function installButton(){
 }
 
 /* ---------- 2. Choix du jour dans « Sélection validée » ---------- */
-let presetDay='';
+let presetDay='',presetMeal='';
 // Monte le choix dans `container` ; la promesse se résout sur « Sans jour » ou « Valider ».
 function pickDay(container,{dish}={}){
   ensureStyles();
-  let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal='soir';
-  presetDay='';
+  let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal=presetMeal||'soir';
+  presetDay='';presetMeal='';
   // Ordre de la carte : titre, Midi / Soir, puis les jours, et les boutons en bas.
   container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title">Planning des repas</strong>'+
     '<div class="meal-plan-meals" role="group" aria-label="Repas"><button type="button" data-meal="midi">Midi</button><button type="button" data-meal="soir">Soir</button></div>'+
@@ -279,7 +279,7 @@ function onDialogClick(event){
   const meal=event.target.closest?.('[data-plan-meal]');
   if(meal){changeMeal(meal.closest('.meal-plan-row'),meal.dataset.planMeal);return}
   const add=event.target.closest?.('[data-plan-add]');
-  if(add&&!add.disabled){presetDay=add.dataset.planAdd;dialog.close();chooseDish(presetDay);return}
+  if(add&&!add.disabled){presetDay=add.dataset.planAdd;presetMeal=add.dataset.slot||'';dialog.close();chooseDish(presetDay);return}
   const row=event.target.closest?.('.meal-plan-row');
   if(!row)return;
   if(row.classList.contains('is-swiped')||row.classList.contains('is-options')){row.classList.remove('is-swiped','is-options');return}
@@ -296,6 +296,15 @@ function onDialogClick(event){
 function chooseDish(day){
   window.COURSES_DISH_SHEET?.showDishes?.();
   toast('Choisissez un plat pour '+dayLabel(day));
+}
+// Nom du plat sur une ligne et en entier, et même taille pour tous les plats (Fabien) : on cherche la taille
+// qui fait tenir le nom le plus long (par demi-pixel, 13 px au plus petit) et on l'applique à toutes les tuiles.
+function fitNames(){
+  const names=[...body.querySelectorAll('.meal-plan-name')];
+  names.forEach(name=>{name.style.fontSize=''});
+  let size=15.5;
+  const overflows=()=>names.some(name=>name.scrollWidth>name.clientWidth+1);
+  while(size>13&&overflows()){size-=.5;names.forEach(name=>{name.style.fontSize=size+'px'})}
 }
 function slotTaken(day,meal,except=''){return items().some(item=>item.day===day&&item.meal===meal&&item.id!==except)}
 function other(meal){return meal==='midi'?'soir':'midi'}
@@ -333,17 +342,23 @@ function render(){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
     const rows=list.filter(item=>item.day===key).sort((a,b)=>(a.meal==='midi'?0:1)-(b.meal==='midi'?0:1));
     html+='<section class="meal-plan-block'+(isToday?' is-today':'')+(past?' is-past':'')+(rows.length?' has-dish':'')+'" data-day="'+key+'"><h4>'+esc(dayLabel(key))+'</h4>';
-    if(!rows.length)html+='<button type="button" class="meal-plan-empty" data-plan-add="'+key+'"'+(past?' disabled':'')+'><span>'+(past?'Aucun plat':'Ajouter un plat')+'</span>'+(past?'':'<b aria-hidden="true">+</b>')+'</button>';
-    rows.forEach(item=>{
-      const image=dishImage(item.dish);
-      html+='<div class="meal-plan-row is-'+item.meal+'" data-plan="'+esc(item.id)+'" data-day="'+key+'" data-dish="'+esc(item.dish)+'" role="button" tabindex="0">'+
-        '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" decoding="sync">':'')+'</span>'+
-        '<span class="meal-plan-name">'+esc(item.dish)+'</span>'+
-        // Toucher le badge : passe du midi au soir (ou l'inverse) si l'autre repas du jour est libre.
-        '<button type="button" class="meal-plan-badge is-'+item.meal+'" data-plan-meal="'+other(item.meal)+'" aria-label="Passer au '+other(item.meal)+'">'+(item.meal==='midi'?'Midi':'Soir')+'</button>'+
-        '<button type="button" class="meal-plan-more" data-plan-more aria-label="Options du plat"><svg class="meal-plan-caret" aria-hidden="true"><use href="#i-chevron"></use></svg></button>'+
-        // Flèche touchée : seulement la corbeille, à sa place.
-        '<button type="button" class="meal-plan-remove" data-plan-remove aria-label="Retirer du planning"><svg aria-hidden="true"><use href="#i-trash"></use></svg></button></div></div>';
+    // Deux places fixes par jour (Fabien) : Midi en haut, Soir en bas. Une place libre invite à ajouter un plat.
+    // Jour passé sans plat : une seule ligne « Aucun plat ».
+    if(past&&!rows.length)html+='<button type="button" class="meal-plan-empty" data-plan-add="'+key+'" data-slot="" disabled><span>Aucun plat</span></button>';
+    ['midi','soir'].forEach(slot=>{
+      const inSlot=rows.filter(item=>item.meal===slot);
+      if(!inSlot.length&&!past)html+='<button type="button" class="meal-plan-empty is-'+slot+'" data-plan-add="'+key+'" data-slot="'+slot+'"><span>'+(slot==='midi'?'Ajouter un midi':'Ajouter un soir')+'</span><b aria-hidden="true">+</b></button>';
+      inSlot.forEach(item=>{
+        const image=dishImage(item.dish);
+        html+='<div class="meal-plan-row is-'+item.meal+'" data-plan="'+esc(item.id)+'" data-day="'+key+'" data-dish="'+esc(item.dish)+'" role="button" tabindex="0">'+
+          '<div class="meal-plan-face"><span class="meal-plan-thumb" aria-hidden="true">'+(image?'<img src="'+esc(image)+'" alt="" decoding="sync">':'')+'</span>'+
+          '<span class="meal-plan-name">'+esc(item.dish)+'</span>'+
+          // Toucher le badge : passe du midi au soir (ou l'inverse) si l'autre repas du jour est libre.
+          '<button type="button" class="meal-plan-badge is-'+item.meal+'" data-plan-meal="'+other(item.meal)+'" aria-label="Passer au '+other(item.meal)+'">'+(item.meal==='midi'?'Midi':'Soir')+'</button>'+
+          '<button type="button" class="meal-plan-more" data-plan-more aria-label="Options du plat"><svg class="meal-plan-caret" aria-hidden="true"><use href="#i-chevron"></use></svg></button>'+
+          // Flèche touchée : seulement la corbeille, à sa place.
+          '<button type="button" class="meal-plan-remove" data-plan-remove aria-label="Retirer du planning"><svg aria-hidden="true"><use href="#i-trash"></use></svg></button></div></div>';
+      });
     });
     html+='</section>';
   }
@@ -352,6 +367,7 @@ function render(){
   body.querySelectorAll('.meal-plan-row:not(.meal-plan-ghost) img').forEach(img=>{const src=img.getAttribute('src'),list=kept.get(src)||[];list.push(img);kept.set(src,list)});
   body.innerHTML=html;
   body.querySelectorAll('img').forEach(img=>{const old=kept.get(img.getAttribute('src'))?.shift();if(old)img.replaceWith(old)});
+  fitNames();
 }
 function scheduleRender(){
   if(renderFrame||!dialog?.open)return;
@@ -405,9 +421,10 @@ function blockAt(y){
 // Place exacte où la tuile arrivera dans le jour visé : sur « Ajouter un plat », avant le soir pour un midi,
 // sinon sous le dernier plat. Comme l'Historique, la tuile s'y cale au survol.
 function slotTop(block){
-  const empty=block.querySelector('.meal-plan-empty');
-  const rows=[...block.querySelectorAll('.meal-plan-row')];
   const midi=drag.row.classList.contains('is-midi');
+  // Place libre du même repas (Midi ou Soir) dans le jour visé.
+  const empty=block.querySelector('.meal-plan-empty[data-slot="'+(midi?'midi':'soir')+'"]');
+  const rows=[...block.querySelectorAll('.meal-plan-row')];
   const before=midi?rows.find(row=>!row.classList.contains('is-midi')):null;
   const anchor=empty||before;
   const box=body.getBoundingClientRect();
@@ -503,7 +520,7 @@ function positions(){
   body.querySelectorAll('.meal-plan-row,.meal-plan-empty,.meal-plan-block>h4').forEach(el=>map.set(positionKey(el),el.getBoundingClientRect().top));
   return map;
 }
-function positionKey(el){return el.dataset.plan||el.dataset.planAdd||'h'+el.parentElement.dataset.day}
+function positionKey(el){return el.dataset.plan||(el.dataset.planAdd?el.dataset.planAdd+':'+el.dataset.slot:'h'+el.parentElement.dataset.day)}
 function slideFrom(before,skip){
   if(reducedMotion())return;
   body.querySelectorAll('.meal-plan-row,.meal-plan-empty,.meal-plan-block>h4').forEach(el=>{

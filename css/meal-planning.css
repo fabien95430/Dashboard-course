@@ -49,22 +49,25 @@
 
 /* Une ligne par plat : photo entière (4:3), nom, badge Midi (doré) ou Soir (vert), contour de la même couleur. */
 .meal-plan-row{position:relative;margin:0 0 8px;border-radius:20px;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:max-height .34s cubic-bezier(.4,0,.2,1) .2s,margin .34s ease .2s,opacity .3s ease,transform .38s cubic-bezier(.4,0,.2,1)}
-.meal-plan-face{position:relative;display:flex;align-items:center;gap:12px;padding:3px 12px 3px 3px;border:1.5px solid #2f7a4d;border-radius:20px;background:#fcfbf8;box-shadow:0 6px 18px rgba(43,61,50,.06);transition:box-shadow .22s ease,background .22s ease}
+.meal-plan-face{position:relative;display:flex;align-items:center;gap:12px;padding:3px 8px 3px 3px;border:1.5px solid #2f7a4d;border-radius:20px;background:#fcfbf8;box-shadow:0 6px 18px rgba(43,61,50,.06);transition:box-shadow .22s ease,background .22s ease}
 .meal-plan-row.is-midi .meal-plan-face{border-color:#d4a63a}
 /* Photo agrandie (Fabien) : elle remplit la hauteur de la tuile, à 3 px du bord, coins suivant ceux de la tuile.
    Même proportion que les photos des cartes (720×520) : rien n'est rogné. */
 .meal-plan-thumb{flex:0 0 auto;width:79px;height:57px;overflow:hidden;border-radius:17px;background:#fbfaf6}
 .meal-plan-thumb img{width:100%;height:100%;object-fit:contain}
+/* Nom sur une seule ligne (Fabien) : réduit juste assez pour tenir en entier (fitNames), badge et flèche serrés à droite. */
 .meal-plan-name{flex:1;min-width:0;overflow:hidden;color:#1d3a2a;font-size:15.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
 /* Badge agrandi et touchable : il change le repas (Fabien). */
 .meal-plan-badge{flex:0 0 auto;padding:6px 13px;border:0;border-radius:12px;font-size:14.5px;font-weight:700;line-height:1.3;transition:opacity .18s,background-color .2s,color .2s;-webkit-tap-highlight-color:transparent}
 .meal-plan-row.is-options .meal-plan-badge{opacity:0;pointer-events:none}
-.settings-sheet .meal-plan-badge{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
+.settings-sheet .meal-plan-badge{font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:15.5px}
 .meal-plan-badge.is-midi{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1px rgba(212,166,58,.55)}
 .meal-plan-badge.is-soir{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1px rgba(47,122,77,.45)}
 .meal-plan-caret{flex:0 0 auto;width:16px;height:16px;fill:none;stroke:#a3aaa5;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .18s}
 /* Même hauteur qu'une tuile de plat : quand un plat quitte ou rejoint un jour, rien ne bouge autour. */
 .meal-plan-empty{min-height:65px;display:flex;align-items:center;justify-content:space-between;width:100%;margin:0 0 8px;padding:13px 14px;border:1.5px dashed rgba(47,107,71,.25);border-radius:20px;background:transparent;color:#7b867f;font-size:var(--fs-text);transition:box-shadow .22s ease,background .22s ease}
+/* Place libre sobre : même cadre que « Ajouter un plat », seul le « + » prend la couleur du repas. */
+.meal-plan-empty.is-midi b{background:#c99a2e}
 .meal-plan-empty b{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#2f6b47;color:#fff;font-size:18px;font-weight:600}
 .meal-plan-empty:disabled{border-style:solid;border-color:rgba(20,45,31,.06)}
 
@@ -75,7 +78,7 @@
 .meal-plan-row.is-swiped .meal-plan-remove{opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,-50%,0)}
 .meal-plan-row.is-swiped :is(.meal-plan-badge,.meal-plan-caret){opacity:0}
 /* Flèche : bouton large, facile à toucher. Touchée, elle laisse place à l'autre repas et à la corbeille. */
-.meal-plan-more{flex:0 0 auto;width:34px;height:44px;margin:-6px -8px -6px -4px;padding:0;border:0;background:none;display:grid;place-items:center;transition:opacity .18s}
+.meal-plan-more{flex:0 0 auto;width:26px;height:44px;margin:-6px -4px -6px -6px;padding:0;border:0;background:none;display:grid;place-items:center;transition:opacity .18s}
 .settings-sheet .meal-plan-row.is-options .meal-plan-remove{opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,-50%,0)}
 .meal-plan-row.is-options .meal-plan-more{opacity:0;pointer-events:none}
 /* Discrets (Fabien) : l'autre repas prend la place du badge, une petite corbeille celle de la flèche. */

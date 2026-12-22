@@ -66,7 +66,8 @@ test('ajout d’un plat en deux temps : carte du jour, puis « Sélection valid�
   assert.match(dishes,/layer\.className='dish-confirm-feedback-layer dish-plan-layer';/,'même carte que « Sélection validée »');
   assert.match(read('css/dish-detail.css'),/#dishDialog\.is-plan-choice \.dish-plan-layer\{animation:dishConfirmFeedback \.48s/,'même entrée');
   const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
-  assert.match(picker,/let day=presetDay&&presetDay>=iso\(today\(\)\)\?presetDay:'',meal='soir';/,'Soir par défaut, aucun jour imposé');
+  // v1038 : une place « Midi » ou « Soir » du Planning impose son repas ; sinon Soir par défaut.
+  assert.match(picker,/let day=presetDay&&presetDay>=iso\(today\(\)\)\?presetDay:'',meal=presetMeal\|\|'soir';/,'Soir par défaut, aucun jour imposé');
   assert.match(picker,/<button type="button" data-meal="midi">Midi<\/button><button type="button" data-meal="soir">Soir<\/button>/,'Midi et Soir visibles dès l’ouverture');
   assert.match(picker,/data-plan-action="none">Sans jour<\/button>/);
   assert.match(picker,/ok\.disabled=!day;/,'Valider reste grisé sans jour');
