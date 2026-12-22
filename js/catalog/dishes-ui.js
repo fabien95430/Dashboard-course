@@ -246,6 +246,7 @@ function makeButton(label,value,className){
   button.textContent=label;
   return button;
 }
+let openingDish=false;
 function useDishImage(image,name){
   if(!image)return;
   image.dataset.dishImage=name;
@@ -976,11 +977,22 @@ function toggleFavorite(name,fromSheet=false){
   if(fromSheet&&currentDish)renderDishSheetFavorite();
 }
 function openDishSheet(dish){
-  if(busyDish)return;
+  if(busyDish||openingDish)return;
   currentDish=dish;
   selectedIngredients=new Set(selectedDefaultsForDish(dish));
   useDishImage(dishSheetPhoto,dish.name);
   dishSheetPhoto.alt=dish.name;
+  // La fiche ne s'ouvre qu'une fois sa photo prête (au plus 350 ms) : avant, elle s'affichait vide
+  // ou avec la photo du plat précédent, puis la bonne arrivait d'un coup (flash).
+  if(!dishSheetPhoto.complete&&typeof dishSheetPhoto.decode==='function'){
+    openingDish=true;
+    Promise.race([dishSheetPhoto.decode().catch(()=>{}),new Promise(done=>setTimeout(done,350))])
+      .then(()=>{openingDish=false;if(currentDish===dish)showDishSheet(dish)});
+    return;
+  }
+  showDishSheet(dish);
+}
+function showDishSheet(dish){
   dishSheetTitle.textContent=dish.name;
   dishSheetTags.innerHTML=dish.tags.slice(0,2).map(tag=>'<span>'+escapeHtml(tag)+'</span>').join('');
   renderDishSheetFavorite();

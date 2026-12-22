@@ -424,7 +424,9 @@
 #dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{content:'';position:fixed;inset:0;z-index:29;background:rgba(244,247,242,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;animation:dishConfirmBlur .24s ease both}
 @keyframes dishConfirmBlur{from{opacity:0}to{opacity:1}}
 /* Premier temps : choix du jour (js/catalog/meal-planning.js), même carte et même entrée que « Sélection validée ». */
-#dishDialog .dish-plan-layer{gap:0;pointer-events:auto}
+/* Couche à part (iOS) : toucher un jour ne fait plus recalculer le flou de fond, qui clignotait. */
+#dishDialog .dish-plan-layer{gap:0;pointer-events:auto;will-change:transform;-webkit-transform-style:flat}
+#dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{will-change:opacity;transform:translateZ(0)}
 #dishDialog.is-plan-choice .dish-plan-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
 #dishDialog.is-plan-choice .dish-plan-layer.is-leaving{animation:dishPlanLeave .16s ease both}
 @keyframes dishPlanLeave{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(-50%,-50%) scale(.94)}}

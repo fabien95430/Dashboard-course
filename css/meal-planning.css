@@ -70,17 +70,17 @@
 .meal-plan-row.is-swiped :is(.meal-plan-badge,.meal-plan-caret){opacity:0}
 /* Flèche : bouton large, facile à toucher. Touchée, elle laisse place à l'autre repas et à la corbeille. */
 .meal-plan-more{flex:0 0 auto;width:34px;height:44px;margin:-6px -8px -6px -4px;padding:0;border:0;background:none;display:grid;place-items:center;transition:opacity .18s}
-.meal-plan-switch{position:absolute;top:50%;right:44px;height:24px;padding:0 10px;border:0;border-radius:10px;font-size:12.5px;font-weight:700;line-height:1;opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(6px,-50%,0);transition:opacity .18s ease,transform .2s ease,visibility .18s}
+.meal-plan-switch{position:absolute;top:50%;right:48px;height:28px;padding:0 11px;border:0;border-radius:10px;font-size:12.5px;font-weight:700;line-height:1;opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(6px,-50%,0);transition:opacity .18s ease,transform .2s ease,visibility .18s}
 .settings-sheet .meal-plan-switch{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
 .meal-plan-switch.is-midi{background:rgba(212,166,58,.16);color:#8a6418;box-shadow:inset 0 0 0 1px rgba(212,166,58,.55)}
 .meal-plan-switch.is-soir{background:rgba(47,122,77,.12);color:#1f6b40;box-shadow:inset 0 0 0 1px rgba(47,122,77,.45)}
 .meal-plan-row.is-options :is(.meal-plan-switch,.meal-plan-remove){opacity:1;visibility:visible;pointer-events:auto;transform:translate3d(0,-50%,0)}
 .meal-plan-row.is-options :is(.meal-plan-badge,.meal-plan-more){opacity:0;pointer-events:none}
 .meal-plan-row.is-options .meal-plan-name{padding-right:52px}
-.meal-plan-switch span{margin-right:2px;font-weight:600;opacity:.75}
+.meal-plan-switch span{margin-right:3px;font-size:17px;font-weight:700;vertical-align:-1px}
 /* Discrets (Fabien) : l'autre repas prend la place du badge, une petite corbeille celle de la flèche. */
-.meal-plan-row.is-options .meal-plan-remove{right:8px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(244,205,210,.32);box-shadow:none}
-.meal-plan-row.is-options .meal-plan-remove svg{width:17px;height:17px}
+.meal-plan-row.is-options .meal-plan-remove{right:7px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(244,205,210,.32);box-shadow:none}
+.meal-plan-row.is-options .meal-plan-remove svg{width:21px;height:21px}
 /* Retrait : la tuile sort vers la gauche en fondu puis l'espace se referme (comme Ma liste). */
 .meal-plan-row.is-removing{max-height:0;margin:0;opacity:0;transform:translate3d(-40%,0,0)}
 

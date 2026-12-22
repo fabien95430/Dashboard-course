@@ -133,7 +133,7 @@ async function connectShared({newConnection=false}={}){
 function ensureStyles(){
   if(document.querySelector('link[data-meal-planning]'))return;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1034';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1035';link.dataset.mealPlanning='style';
   document.head.appendChild(link);
 }
 function toast(message){
@@ -277,7 +277,11 @@ function onDialogClick(event){
   const row=event.target.closest?.('.meal-plan-row');
   if(!row)return;
   if(row.classList.contains('is-swiped')||row.classList.contains('is-options')){row.classList.remove('is-swiped','is-options');return}
-  dialog.close();
+  // La fiche s'ouvre par-dessus avant que le Planning se ferme : plus d'instant sans fenêtre (flash).
+  // (la fiche attend sa photo : le Planning ne se ferme qu'une fois la fiche affichée)
+  const close=()=>{clearTimeout(timer);document.removeEventListener('courses:dish-sheet-opened',close);if(dialog.open)dialog.close()};
+  const timer=setTimeout(close,500);
+  document.addEventListener('courses:dish-sheet-opened',close);
   window.COURSES_DISH_SHEET?.open?.(row.dataset.dish);
 }
 function chooseDish(day){
@@ -402,11 +406,12 @@ function slotTop(block){
 // Doigt près du haut ou du bas de la fenêtre : le Planning défile doucement pour atteindre les autres jours.
 function edgeScroll(){
   const current=drag;if(!current?.active){return}
-  const view=dialog.getBoundingClientRect(),edge=70;
-  const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*9:current.y<view.top+edge+120?-((view.top+edge+120)-current.y)/edge*9:0;
+  // Zones étroites et vitesse douce : avant, le haut de la fenêtre faisait remonter le Planning d'un coup.
+  const view=dialog.getBoundingClientRect(),edge=56;
+  const speed=current.y>view.bottom-edge?(current.y-(view.bottom-edge))/edge*5:current.y<view.top+edge?-((view.top+edge)-current.y)/edge*5:0;
   current.edgeFrame=0;
   if(!speed)return;
-  const before=dialog.scrollTop;dialog.scrollTop+=Math.max(-9,Math.min(9,speed));
+  const before=dialog.scrollTop;dialog.scrollTop+=Math.max(-5,Math.min(5,speed));
   if(dialog.scrollTop!==before)moveDrag(current.y);
   current.edgeFrame=requestAnimationFrame(edgeScroll);
 }
