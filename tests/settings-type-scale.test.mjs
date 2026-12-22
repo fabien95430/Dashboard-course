@@ -115,17 +115,16 @@ test('Catalogue : les messages du bas tiennent sur une ligne (titres courts, dé
   assert.deepEqual(problems,[]);
 });
 
-test('recette : compteur sans « ingrédients sur », champs de quantité de largeur identique pour tous, ajout collé à la liste',()=>{
+test('recette : compteur sans « ingrédients sur », quantités de largeur identique pour tous, ajout dans la liste',()=>{
   const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.doesNotMatch(dishes,/ sur '\+total/);
-  assert.match(dishes,/recipeCustomizationStatus\.textContent='Quantités pour '\+recipeEditServings\(dish\)\+' personnes'\+\(recipeQuantities\(\)\?\.isLegacyRecipeCustomization\?\.\(dish\.name\)\?' \(ancienne base\)':''\)/);
-  assert.match(dishes,/\.recipe-customization-quantity\{box-sizing:border-box;width:112px;/);
+  assert.match(dishes,/'Quantités pour '\+recipeEditServings\(dish\)\+' personnes'\+\(recipeQuantities\(\)\?\.isLegacyRecipeCustomization\?\.\(dish\.name\)\?' \(ancienne base\)':''\)/);
+  assert.match(dishes,/\.recipe-customization-item\{[^}]*grid-template-columns:44px minmax\(0,1fr\) 124px 34px;/);
   // Plus de badge « Auto » : chaque ingrédient, même ajouté (ex. un fruit), a son champ de quantité.
   assert.doesNotMatch(dishes,/recipe-customization-auto|>Auto</);
   assert.match(dishes,/function defaultRecipeNeed\(name\)/);
-  assert.match(css,/\.recipe-customization-list\{flex:0 1 auto!important;/);
-  assert.match(css,/\.recipe-customization-dialog \.dialog-actions\{flex:0 0 auto;margin-top:auto!important;/);
+  assert.doesNotMatch(css,/\.recipe-customization-dialog \.dialog-actions/);
 });
 
 test('catalogue (Suppression) : Annuler rouge, ligne en retrait rouge franc sans rose, aucun balayage sur les plats',()=>{

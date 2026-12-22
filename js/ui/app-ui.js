@@ -424,6 +424,10 @@ const WHATS_NEW=Object.freeze({
     'Planning des plats : touchez ••• dans le Catalogue',
     'Choisissez le jour, midi ou soir, en ajoutant un plat',
     'Appui long pour changer de jour, glisser pour retirer'
+  ]),
+  1051:Object.freeze([
+    'Modifiez une recette depuis la fiche du plat',
+    'Dosez avec − et +, tout s’enregistre tout seul'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

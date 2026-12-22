@@ -3208,20 +3208,6 @@ body{
   min-width:0;
   margin-inline:auto!important;
 }
-.settings-sheet.recipe-customization-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10px}
-.settings-sheet.recipe-customization-dialog .dialog-actions > button{
-  min-width:0;
-  width:100%!important;
-  margin:0!important;
-  box-sizing:border-box;
-  min-height:48px!important;
-  height:48px!important;
-  padding:0 12px!important;
-  border-radius:15px!important;
-  font:inherit;
-  font-size:var(--fs-text)!important;
-  line-height:1!important;
-}
 
 .settings-sheet::-webkit-scrollbar,.settings-sheet *::-webkit-scrollbar{display:none}
 .settings-sheet::before{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);width:38px;height:5px;border-radius:4px;background:rgba(126,135,129,.51);pointer-events:none;z-index:2}
@@ -3242,7 +3228,7 @@ body{
 .settings-sheet .settings-sheet-title{min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .settings-sheet .dialog-intro,.settings-sheet .preference-dialog-scroll>.dialog-intro,.settings-sheet#missingProductsDialog .missing-products-header .dialog-intro{margin:0 auto 22px!important;padding-left:58px!important;color:var(--sheet-muted)!important;font-size:var(--fs-sub)!important;font-weight:400!important;line-height:20px!important;width:100%!important;max-width:var(--sheet-inner-max)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .settings-sheet .field>span,.settings-sheet .missing-category-heading strong,.settings-sheet .sheet-section-title{color:#4c6152!important;font-size:var(--fs-label)!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important}
-.settings-sheet .field input,.settings-sheet .field select,.settings-sheet .missing-products-add input,.settings-sheet .missing-category-select,.settings-sheet .recipe-customization-search,.settings-sheet .recipe-customization-ingredient-search,.settings-sheet .courses-product-admin-search{min-height:46px;font-size:var(--fs-text)!important;border:1px solid rgba(59,83,65,.12)!important;border-radius:14px!important;background:rgba(255,255,255,.56)!important;color:#25392b!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.63)!important}
+.settings-sheet .field input,.settings-sheet .field select,.settings-sheet .missing-products-add input,.settings-sheet .missing-category-select,.settings-sheet .recipe-customization-search,.settings-sheet .courses-product-admin-search{min-height:46px;font-size:var(--fs-text)!important;border:1px solid rgba(59,83,65,.12)!important;border-radius:14px!important;background:rgba(255,255,255,.56)!important;color:#25392b!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.63)!important}
 .settings-sheet select{color:#263b2e!important}
 .settings-sheet .primary,.settings-sheet .dialog-actions .primary{min-height:47px!important;font-size:var(--fs-text)!important;white-space:nowrap!important;border:0!important;border-radius:15px!important;background:linear-gradient(150deg,#315d46,#284b39)!important;color:#fff!important;font-weight:750!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.17)!important}
 .settings-sheet .secondary,.settings-sheet .dialog-actions .secondary{min-height:44px!important;font-size:var(--fs-text)!important;white-space:nowrap!important;border:1px solid rgba(71,98,77,.11)!important;border-radius:15px!important;background:rgba(255,255,255,.35)!important;color:#385540!important;box-shadow:none!important}
@@ -3277,8 +3263,6 @@ body{
 .settings-sheet .dialog-feedback.is-visible{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 .settings-sheet #preferencesNotificationsPanel .notifications-management-summary{border:1px solid var(--tile-line)!important;background:var(--tile-bg)!important;box-shadow:var(--tile-shadow)!important}
 .settings-sheet .courses-product-admin-item:not(.is-deleting)>.courses-product-admin-row{background:var(--tile-bg)!important;border-color:var(--tile-line)!important;box-shadow:var(--tile-shadow)!important}
-.settings-sheet .recipe-customization-ingredient-picker{background:rgba(255,255,255,.49)!important;border-color:rgba(40,70,49,.10)!important;box-shadow:none!important}
-.settings-sheet .recipe-customization-add-button{border-color:rgba(51,108,63,.19)!important;background:rgba(237,247,234,.57)!important;color:#296043!important}
 .settings-sheet .missing-product-row{background:rgba(255,255,255,.50)!important;border-color:rgba(40,70,49,.085)!important;box-shadow:none!important}
 .settings-sheet#missingProductsDialog .missing-products-header{padding-right:0!important;flex:0 0 auto}
 .settings-sheet#preferencesDialog[open],.settings-sheet#missingProductsDialog[open],.settings-sheet.recipe-customization-dialog[open]{display:flex!important;flex-direction:column!important;overflow:hidden!important}
@@ -3290,9 +3274,6 @@ body{
 /* Personnalisation des recettes en plein écran, même gabarit que le Bureau : sortie par la flèche de l'en-tête. */
 .settings-sheet.recipe-customization-dialog{top:0!important;height:100dvh!important;max-height:none!important;padding-top:calc(max(14px,env(safe-area-inset-top)) + 28px)!important;border-top:0!important;border-radius:0!important}
 .settings-sheet.recipe-customization-dialog::before{display:none}
-/* v652 — la liste ne pousse plus « Ajouter un ingrédient » en bas : il suit la dernière ligne, les actions restent calées en bas. */
-.settings-sheet.recipe-customization-dialog .recipe-customization-list{flex:0 1 auto!important;min-height:0!important;max-height:none!important}
-.settings-sheet.recipe-customization-dialog .dialog-actions{flex:0 0 auto;margin-top:auto!important;padding-top:14px}
 /* Finitions Réglages : actions, lignes et états des feuilles iOS. */
 .settings-sheet#connectionDialog[open],.settings-sheet#settingsDialog[open]{display:flex!important;flex-direction:column!important}
 .settings-sheet#connectionDialog .dialog-actions{flex:0 0 auto;margin-top:auto!important;padding-top:18px}

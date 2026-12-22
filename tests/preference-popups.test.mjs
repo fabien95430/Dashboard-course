@@ -40,18 +40,19 @@ test('le clavier ne déplace ni ne redimensionne les popups de préférences pen
   assert.match(source,/#preferencesDialog\.is-preference-keyboard-locked,[\s\S]*?position:fixed!important;[\s\S]*?top:var\(--preference-dialog-lock-top\)!important;[\s\S]*?height:var\(--preference-dialog-lock-height\)!important;[\s\S]*?margin:0!important/);
 });
 
-test('la recherche d un ingrédient garde la même hauteur de résultats : le champ ne bouge pas à chaque lettre',()=>{
+test('la recherche d un ingrédient est un écran entier : champ fixe en haut, résultats en photo dessous',()=>{
   const dishes=read('js/catalog/dishes-ui.js');
-  const rule=dishes.match(/\.recipe-customization-ingredient-suggestions\{([^}]*)\}/)?.[1]||'';
-  assert.match(rule,/^height:/);
-  assert.doesNotMatch(rule,/max-height/);
+  // Les résultats occupent le reste de la feuille (flex) : leur nombre ne déplace jamais le champ.
+  assert.match(dishes,/\.recipe-customization-search\{flex:0 0 46px;/);
+  assert.match(dishes,/\.recipe-dish-picker\{flex:1 1 auto;min-height:0;overflow-y:auto;/);
+  assert.match(dishes,/data-recipe-ingredient="'\+escapeHtml\(name\)\+'"><img src="'\+escapeHtml\(ingredientImageSource\(name\)\)/);
 });
 
 test('la personnalisation des recettes est en plein écran et la flèche remonte d un niveau à la fois',()=>{
   const css=read('css/styles.css'),dishes=read('js/catalog/dishes-ui.js');
   assert.match(css,/\.settings-sheet\.recipe-customization-dialog\{top:0!important;height:100dvh!important;max-height:none!important;[^}]*border-radius:0!important\}/);
   assert.match(css,/\.settings-sheet\.recipe-customization-dialog::before\{display:none\}/);
-  assert.match(dishes,/if\(recipeCustomizationDish\)loadRecipeCustomizationDish\('',true\);\s*else if\(recipeCustomizationOpenCategory\)setRecipeCustomizationStep\(null\);\s*else recipeCustomizationDialog\.close\(\);/);
+  assert.match(dishes,/if\(recipeCustomizationStep==='add'\)setRecipeCustomizationStep\('edit'\);\s*else if\(recipeCustomizationStep==='edit'&&!recipeCustomizationFromSheet\)setRecipeCustomizationStep\('choose'\);\s*else recipeCustomizationDialog\.close\(\);/);
 });
 
 test('le choix d une catégorie produit ne déclenche pas un clic synthétique qui ferme le dialogue',()=>{
@@ -123,10 +124,10 @@ test('la précision image reste séparée du nom et atteint les deux intégratio
   assert.match(generator,/image=generate_image\(name,category,subgroup,image_hint,api_key\)/);
 });
 
-test('la personnalisation des recettes se réinitialise durablement et s enregistre sans fermer le popup',()=>{
+test('la personnalisation des recettes se réinitialise durablement et s enregistre à chaque changement sans fermer le popup',()=>{
   const source=read('js/catalog/dishes-ui.js');
   const resetStart=source.indexOf('function resetRecipeCustomizationDraft()');
-  const resetEnd=source.indexOf('function recipeCustomizationMatchesBase()',resetStart);
+  const resetEnd=source.indexOf('function openRecipeCustomization(',resetStart);
   const saveStart=source.indexOf('function saveRecipeCustomization()');
   const saveEnd=source.indexOf('function validateDishes()',saveStart);
   assert.ok(resetStart>=0&&resetEnd>resetStart,'fonction de réinitialisation introuvable');
@@ -136,25 +137,21 @@ test('la personnalisation des recettes se réinitialise durablement et s enregis
   assert.match(reset,/delete recipeCustomizations\[dish\.name\]/);
   assert.match(reset,/persistRecipeCustomizations\(\)/);
   assert.match(reset,/resetRecipeNeeds\?\.\(dish\.name\)/);
-  assert.match(reset,/showRecipeCustomizationFeedback\('Recette '\+dish\.name\+' réinitialisée'\)/);
+  assert.match(reset,/showRecipeCustomizationFeedback\('Recette d’origine rétablie'\)/);
   assert.match(save,/setRecipeNeeds\?\.\(dish\.name,recipeCustomizationNeeds\)/);
-  assert.match(save,/loadRecipeCustomizationDish\(dish\.name\)/);
+  assert.match(save,/showRecipeCustomizationFeedback\('Enregistré ✓'\)/);
+  assert.doesNotMatch(source,/recipe-customization-save/);
   assert.doesNotMatch(save,/recipeCustomizationDialog\.close\(\)/);
 });
 
-test('la recherche des recettes personnalisées reste fermée et vide à l ouverture',()=>{
+test('la recherche des recettes personnalisées est vide et sans clavier à l ouverture',()=>{
   const source=read('js/catalog/dishes-ui.js');
-  const start=source.indexOf('function openRecipeCustomization()');
-  const end=source.indexOf('function saveRecipeCustomization()',start);
-  assert.ok(start>=0&&end>start,'fonction d ouverture introuvable');
-  const open=source.slice(start,end);
-  const show=open.indexOf("recipeCustomizationDialog.showModal()");
-  const focus=open.indexOf("recipeCustomizationDialog.focus({preventScroll:true})");
-  const hide=open.lastIndexOf('hideRecipeCustomizationSuggestions()');
-  assert.match(open,/recipeCustomizationSearch\.value='';/);
-  assert.ok(show>=0,'showModal introuvable');
-  assert.ok(focus>show,'le dialogue doit reprendre le focus après showModal');
-  assert.ok(hide>focus,'les suggestions doivent être refermées après la gestion du focus');
+  const open=source.slice(source.indexOf('function openRecipeCustomization('),source.indexOf('function saveRecipeCustomization()'));
+  const show=open.indexOf('recipeCustomizationDialog.showModal()');
+  const focus=open.indexOf('recipeCustomizationDialog.focus({preventScroll:true})');
+  assert.ok(show>=0&&focus>show,'le dialogue doit reprendre le focus après showModal');
+  assert.match(source,/function setRecipeCustomizationStep\(step\)\{[\s\S]*?recipeCustomizationSearch\.value='';/);
+  assert.doesNotMatch(source,/recipeCustomizationSearch\.focus\(/);
 });
 
 test('un ingrédient du catalogue peut être ajouté à une recette personnalisée puis repris dans la fiche du plat',()=>{
@@ -190,7 +187,7 @@ test('les validations restent dans leur popup tant que celui-ci reste ouvert',()
   assert.match(app,/setDialogFeedback\(UI\.settingsDialogFeedback,'Verrouillage après '\+next\+' min'\)/);
   assert.match(app,/setDialogFeedback\(UI\.settingsDialogFeedback,'Mot de passe modifié'\)/);
   const resetStart=dishes.indexOf('function resetRecipeCustomizationDraft()');
-  const resetEnd=dishes.indexOf('function recipeCustomizationMatchesBase()',resetStart);
+  const resetEnd=dishes.indexOf('function openRecipeCustomization(',resetStart);
   const saveStart=dishes.indexOf('function saveRecipeCustomization()');
   const saveEnd=dishes.indexOf('function validateDishes()',saveStart);
   assert.match(dishes.slice(resetStart,resetEnd),/showRecipeCustomizationFeedback\(/);
@@ -246,7 +243,7 @@ test('les explications de popup restent courtes et essentielles',()=>{
   const repurchase=read('js/catalog/repurchase-soon.js');
   assert.match(index,/Connexion OAuth sécurisée\. L’autorisation reste chiffrée sur cet appareil\./);
   assert.doesNotMatch(index,/securityHint|Mot de passe non enregistré/);
-  assert.match(dishes,/Modifiez les ingrédients et leurs quantités\./);
+  assert.match(dishes,/Touchez un plat pour le modifier\./);
   assert.match(dishes,/<strong>Sel, huile, poivre non inclus<\/strong><\/div>/);
   assert.doesNotMatch(dishes,/À ajouter (manuellement )?si besoin/);
   assert.match(missing,/Demandez l’ajout d’un produit ou d’un plat\./);
@@ -307,8 +304,6 @@ test('Réglages aligne les éléments internes sur une colonne centrale sobre',(
   assert.match(css,/\.settings-sheet \.preference-dialog-scroll > :is\(\.field,\.preference-options,\.dialog-actions,#preferencesNotificationsPanel\)\{/);
   assert.match(css,/\.settings-sheet \.dialog-actions\{\s*display:flex;\s*align-items:stretch;\s*justify-content:center;/);
   assert.match(css,/\.settings-sheet \.dialog-actions > button:only-child\{[^}]*width:100%!important;[^}]*margin-inline:auto!important/s);
-  assert.match(css,/\.settings-sheet\.recipe-customization-dialog \.dialog-actions\{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10px\}/);
-  assert.match(css,/\.settings-sheet\.recipe-customization-dialog \.dialog-actions > button\{[^}]*min-width:0;[^}]*width:100%!important;[^}]*min-height:48px!important;[^}]*height:48px!important;/s);
   // Bouton « Verrouiller maintenant » retiré de l'interface : sa règle CSS est supprimée (v890).
   assert.match(css,/\.settings-sheet \.dialog-intro,[^\n]*\{[^}]*padding-left:58px!important;[^}]*max-width:var\(--sheet-inner-max\)!important/);
 });
@@ -354,12 +349,12 @@ test('v607 : en-têtes lisibles, champs ouverts par l utilisateur seulement, rec
   assert.match(css,/\.settings-sheet \.security-setting-copy strong,[^{]*\{[^}]*font-size:var\(--fs-text\)!important;font-weight:400!important/);
   for(const id of ['connectionDialog','preferencesDialog','settingsDialog'])assert.match(html,new RegExp('<dialog id="'+id+'"[^>]*tabindex="-1" autofocus>'));
   assert.match(dishes,/recipeCustomizationDialog\.autofocus=true;/);
-  const open=dishes.slice(dishes.indexOf('function openRecipeCustomization()'),dishes.indexOf('function saveRecipeCustomization()'));
-  assert.match(open,/loadRecipeCustomizationDish\(''\);/);
+  const open=dishes.slice(dishes.indexOf('function openRecipeCustomization('),dishes.indexOf('function saveRecipeCustomization()'));
+  assert.match(open,/setRecipeCustomizationStep\('choose'\);/);
   assert.doesNotMatch(open,/DISHES\[0\]/);
-  assert.match(dishes,/function setRecipeCustomizationStep\(dish,keepCategory\)\{[\s\S]*?dataset\.step=dish\?'edit':'choose'/);
-  assert.match(dishes,/recipeCustomizationPicker\.addEventListener\('click',[\s\S]*?selectRecipeCustomizationDish\(/);
-  assert.match(dishes,/\[data-step="choose"\] :is\(\.recipe-customization-list,\.recipe-customization-status,\.recipe-customization-add,\.dialog-actions\)\{display:none!important\}/);
+  assert.match(dishes,/recipeCustomizationDialog\.dataset\.step=step;/);
+  assert.match(dishes,/recipeCustomizationPicker\.addEventListener\('click',handleRecipeCustomizationClick\)/);
+  assert.match(dishes,/if\(dishRow\)\{loadRecipeCustomizationDish\(dishRow\.dataset\.recipeDish\);return\}/);
 });
 
 test('v891 : Réglages ouvre directement les sous-vues, sans menu Gestion ni flèche retour ; ordre des sections',()=>{
@@ -396,15 +391,14 @@ test('v618 : Messages d erreur en liste groupée, détails dépliés sur place, 
   assert.match(css,/#preferencesDialog \.courses-error-tabs > button\{[^}]*font:inherit!important;[^}]*font-size:var\(--fs-text\)!important/);
 });
 
-test('v621 : recettes par catégories repliables avec flèche retour, et rafraîchissement qui affiche son état',()=>{
+test('v1051 : recettes en photos filtrées par catégorie avec flèche retour, et rafraîchissement qui affiche son état',()=>{
   const dishes=read('js/catalog/dishes-ui.js'),app=read('js/core/app.js'),css=read('css/styles.css'),html=read('index.html');
   assert.doesNotMatch(dishes,/recipe-dish-current|recipeCustomizationCurrent/);
-  assert.match(dishes,/data-recipe-category="'\+escapeHtml\(category\)\+'"/);
-  assert.match(dishes,/recipeCustomizationOpenCategory=recipeCustomizationOpenCategory===next\?'':next;\s*setRecipeCustomizationStep\(null,true\);/);
-  assert.match(dishes,/recipeCustomizationBack\.className='settings-sheet-back';/);
-  assert.match(dishes,/recipeCustomizationBack\.addEventListener\('click',\(\)=>\{[\s\S]*?loadRecipeCustomizationDish\('',true\)/);
-  assert.match(dishes,/label\.textContent=dish\?\.name\|\|'Personnalisation des recettes';/);
-  assert.match(dishes,/\.recipe-cat-head span\{[^}]*font-weight:600/);
+  assert.match(dishes,/data-recipe-category="'\+escapeHtml\(name\)\+'"/);
+  assert.match(dishes,/'Tous',\.\.\.\(customized\.size\?\['Modifiés'\]:\[\]\)/);
+  assert.match(dishes,/class="settings-sheet-back"/);
+  assert.match(dishes,/recipeCustomizationBack\.addEventListener\('click',goBackInRecipeCustomization\)/);
+  assert.match(dishes,/step==='choose'\?'Personnalisation des recettes'/);
   assert.match(html,/<p id="settingsHeaderStatus" aria-live="polite">Personnalisez votre expérience<\/p>/);
   assert.match(html,/class="refresh-done"[^>]*><use href="#i-check">/);
   assert.match(app,/setHeaderRefreshStatus\('Vérification de la mise à jour…','busy'\)/);

@@ -91,23 +91,23 @@ const server=http.createServer((req,res)=>{
             await page.waitForFunction(()=>window.COURSES_DISH_NAMES&&document.querySelector('.dish-filters'));
           }
           await editor();
-          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 6 personnes');
+          assert.equal(await page.locator('#recipeCustomizationDialog .dialog-intro').textContent(),'Quantités pour 6 personnes');
           await page.locator('[data-recipe-quantity="Lardons"]').fill('300');
-          await page.locator('.recipe-customization-save').click();
+          await page.locator('[data-recipe-quantity="Lardons"]').blur();
           await reload();await editor();
           assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'300');
           assert.equal(await page.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',7)),600);
-          await page.locator('.recipe-customization-reset').click();await page.locator('.recipe-customization-save').click();
+          await page.locator('.recipe-customization-reset').click();
           assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'200');
-          await page.keyboard.press('Escape');
+          await page.keyboard.press('Escape');await page.keyboard.press('Escape');
           await page.evaluate(()=>localStorage.setItem('courses-dish-need-overrides-v2',JSON.stringify({'Quiche lorraine':{'Lardons':150}})));
           await reload();await editor();
-          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 2 personnes (ancienne base)');
+          assert.equal(await page.locator('#recipeCustomizationDialog .dialog-intro').textContent(),'Quantités pour 2 personnes (ancienne base)');
           assert.equal(await page.locator('[data-recipe-quantity="Lardons"]').inputValue(),'150');
           assert.equal(await page.evaluate(()=>COURSES_QUANTITIES.getNeed('Quiche lorraine','Lardons',8)),600);
-          await page.locator('.recipe-customization-reset').click();await page.locator('.recipe-customization-save').click();
-          assert.equal(await page.locator('.recipe-customization-status').textContent(),'Quantités pour 6 personnes');
-          await page.keyboard.press('Escape');
+          await page.locator('.recipe-customization-reset').click();
+          await page.waitForFunction(()=>document.querySelector('#recipeCustomizationDialog .dialog-intro').textContent==='Quantités pour 6 personnes');
+          await page.keyboard.press('Escape');await page.keyboard.press('Escape');
         }
         await page.locator('.catalog-mode[data-mode="dishes"]').click();
         await page.locator('.dish-card[data-dish='+JSON.stringify(scenario.dish)+']').click();

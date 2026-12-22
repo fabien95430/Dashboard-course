@@ -893,7 +893,8 @@ function setRecipeNeeds(dish,values){
     if(!Number.isFinite(amount)||amount<=0)return;
     const rounded=Math.round(amount*100)/100;
     const base=getRecipeEditBaseNeed(dishName,name);
-    if(!legacy&&base!==null&&Math.abs(base-rounded)<0.001)return;
+    // La base elle-même (ex. 333,33… g) n'est pas une personnalisation, même arrondie.
+    if(!legacy&&base!==null&&(Math.abs(base-rounded)<0.001||Math.abs(base-amount)<0.001))return;
     clean[name]=collective&&name==='Pâte brisée'?Math.max(1,Math.ceil(rounded)):rounded;
   });
   if(collective){

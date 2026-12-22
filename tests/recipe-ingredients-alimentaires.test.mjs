@@ -43,5 +43,5 @@ test('les recettes du catalogue ne contiennent que des produits alimentaires',()
 
 test('la recherche et l ajout d un ingrédient utilisent la même liste',()=>{
   assert.match(source,/const matches=\[\.\.\.RECIPE_NAMES\]/);
-  assert.match(source,/if\(!dish\|\|!RECIPE_NAMES\.has\(name\)\)return;/);
+  assert.match(source,/if\(!recipeCustomizationDish\|\|!RECIPE_NAMES\.has\(name\)\)return;/);
 });

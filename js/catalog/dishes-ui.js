@@ -155,20 +155,16 @@ let currentDish=null;
 let selectedIngredients=new Set();
 let recipeCustomizationDialog;
 let recipeCustomizationSearch;
-let recipeCustomizationSuggestions;
-let recipeCustomizationList;
 let recipeCustomizationStatus;
-let recipeCustomizationFeedback;
-let recipeCustomizationReset;
-let recipeCustomizationSave;
-let recipeCustomizationAddButton;
-let recipeCustomizationIngredientPicker;
-let recipeCustomizationIngredientSearch;
-let recipeCustomizationIngredientSuggestions;
-let recipeCustomizationIngredientCancel;
-let recipeCustomizationBack;
-let recipeCustomizationOpenCategory='';
+let recipeCustomizationFilters;
 let recipeCustomizationPicker;
+let recipeCustomizationUndo;
+let recipeCustomizationBack;
+let recipeCustomizationStep='';
+let recipeCustomizationCategory='Tous';
+let recipeCustomizationListTop=0;
+let recipeCustomizationFromSheet=false;
+let recipeCustomizationChanged=false;
 let recipeCustomizationDish=null;
 let recipeCustomizationSelection=new Set();
 let recipeCustomizationNeeds={};
@@ -387,6 +383,7 @@ function buildDishDialog(){
       '<h2></h2>'+ 
       '<div class="dish-sheet-meta">'+
         '<p><svg><use href="#i-cart"></use></svg><strong class="dish-sheet-count">0 ingrédient</strong></p>'+ 
+        '<button type="button" class="dish-sheet-edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l.9-4.1L16.2 4.6a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.1 19.1z"/></svg>Modifier</button>'+
         '<div class="dish-sheet-tags" aria-hidden="true"></div>'+ 
       '</div>'+ 
     '</div>'+ 
@@ -407,92 +404,61 @@ function buildDishDialog(){
   dishDialog.querySelector('.dish-sheet-close').addEventListener('click',closeDishSheet);
   dishSheetFavorite.addEventListener('click',()=>{if(currentDish)toggleFavorite(currentDish.name,true)});
   dishConfirmButton.addEventListener('click',confirmDishAdd);
+  dishDialog.querySelector('.dish-sheet-edit').addEventListener('click',()=>{if(currentDish&&!busyDish)openRecipeCustomization(currentDish.name)});
   dishDialog.addEventListener('click',event=>{if(event.target===dishDialog)closeDishSheet()});
   dishDialog.addEventListener('cancel',event=>{event.preventDefault();closeDishSheet()});
   window.COURSES_QUANTITIES.bind();
 }
 function buildRecipeCustomizationDialog(){
   const settingsButton=document.getElementById('settingsRecipeCustomizationBtn');
-  if(!settingsButton)return;
+  if(!settingsButton||recipeCustomizationDialog)return;
   if(!document.getElementById('recipe-customization-style')){
     const style=document.createElement('style');
     style.id='recipe-customization-style';
     style.textContent=`
-      .recipe-customization-dialog{max-height:calc(100dvh - max(48px,env(safe-area-inset-top)) - max(48px,env(safe-area-inset-bottom)));overflow:hidden}
-      .recipe-customization-dialog[open]{display:flex;flex-direction:column}
+      .recipe-customization-dialog{overflow:hidden;background:#fbf9f3!important}
       .recipe-customization-dialog>h3,.recipe-customization-dialog>.dialog-intro{flex-shrink:0}
-      .recipe-dish-picker{flex:1 1 auto;min-height:0;overflow-y:auto;padding-top:2px!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-      .recipe-dish-picker[hidden]{display:none}
-      .recipe-cat-card{border:1px solid var(--tile-line,rgba(33,55,40,.035));border-radius:18px;background:var(--tile-bg,#fffefb);box-shadow:none!important;overflow:hidden;margin:0 1px}
-      .recipe-customization-dialog{background:#fbf9f3!important}
-      .recipe-customization-dialog .recipe-dish-picker{margin:0 -21px!important;width:calc(100% + 42px)!important;max-width:none!important;box-sizing:border-box;padding-top:0!important;padding-inline:0!important;border-top:1px solid rgba(39,66,47,.10)}
-      .recipe-customization-dialog .recipe-cat-card{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
-      .recipe-customization-dialog .recipe-cat-head,.recipe-customization-dialog .recipe-dish-row{padding-left:20px!important;padding-right:18px!important}
-      .recipe-customization-dialog .recipe-cat+.recipe-cat{border-top:1px solid rgba(39,66,47,.10)}
-      .recipe-cat+.recipe-cat{border-top:1px solid rgba(39,66,47,.09)}
-      .recipe-cat-head,.recipe-dish-row{width:100%;display:grid;align-items:center;gap:10px;border:0;background:transparent;color:#1b2d21;font:inherit;text-align:left;-webkit-appearance:none;appearance:none}
-      .recipe-cat-head{min-height:56px;grid-template-columns:minmax(0,1fr) auto 18px;padding:0 14px 0 16px}
-      .recipe-cat-head span{font-size:16.5px;font-weight:600;color:#263f30}
-      .recipe-cat-head small{color:#617366;font-size:13px;font-variant-numeric:tabular-nums}
-      .recipe-cat.is-open>.recipe-cat-head{background:rgba(221,237,216,.8)}
-      .recipe-cat-caret{width:16px;height:16px;fill:none;stroke:#8e9990;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
-      .recipe-cat.is-open .recipe-cat-caret{transform:rotate(90deg)}
-            .recipe-cat-body{position:relative;padding:0;border-top:1px solid rgba(39,66,47,.09);background:transparent}
-      .recipe-cat-body::before{display:none}
-      .recipe-cat.is-open .recipe-dish-row span{color:#1f7a4a}
-      .recipe-dish-row{min-height:52px;grid-template-columns:minmax(0,1fr) auto 15px;padding:0 14px 0 16px}
-      .recipe-dish-row+.recipe-dish-row{border-top:1px solid rgba(39,66,47,.06)}
+      .recipe-customization-dialog .dialog-intro.is-visible{color:#157545!important}
+      .recipe-customization-dialog .recipe-customization-search{flex:0 0 46px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:10px;color:#718078}
+      .recipe-customization-search svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.9}
+      .recipe-customization-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#1d2821;font-size:16px}
+      .recipe-customization-search input::placeholder{color:#8a958d}
+      .recipe-customization-search input::-webkit-search-cancel-button{-webkit-appearance:none}
+      .recipe-customization-dialog[data-step="edit"] :is(.recipe-customization-search,.recipe-cat-filters),.recipe-customization-dialog[data-step="add"] .recipe-cat-filters{display:none!important}
+      .recipe-customization-dialog .recipe-cat-filters{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -21px 0!important;width:calc(100% + 42px)!important;max-width:none!important;padding:0 21px}
+      .recipe-cat-filters button{flex:0 0 auto;height:38px;padding:0 16px;border:1px solid rgba(40,70,49,.10);border-radius:19px;background:#fffefb;color:#2c4334;font-size:15px;-webkit-appearance:none;appearance:none}
+      .recipe-cat-filters button.is-active{border-color:var(--green);background:var(--green);color:#fff;font-weight:600}
+      .recipe-customization-dialog .recipe-dish-picker{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin-top:12px!important;margin-inline:-21px!important;width:calc(100% + 42px)!important;max-width:none!important;padding-inline:21px}
+      .recipe-customization-dialog[data-step="edit"] .recipe-dish-picker{margin-top:0!important;padding-top:2px}
+      .recipe-dish-row{width:100%;min-height:68px;padding:7px 0;display:grid;grid-template-columns:72px minmax(0,1fr) auto 17px;align-items:center;gap:14px;border:0;border-bottom:1px solid rgba(39,66,47,.09);background:transparent;color:#1b2d21;text-align:left;-webkit-appearance:none;appearance:none}
       .recipe-dish-row:active{background:rgba(51,106,66,.07)}
-      .recipe-dish-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;color:#2c4334}
-      .recipe-dish-row small{color:#617366;font-size:12px;white-space:nowrap}
-      @media(prefers-reduced-motion:reduce){.recipe-cat-caret{transition:none}}
-      .recipe-customization-dialog .chevron{width:15px;height:15px;fill:none;stroke:#8e9990;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-      .recipe-customization-dialog[data-step="choose"] :is(.recipe-customization-list,.recipe-customization-status,.recipe-customization-add,.dialog-actions){display:none!important}
-      .recipe-customization-dialog .dialog-intro{margin:5px 0 13px;color:#7a837d;font-size:13px;line-height:1.4}
-      .recipe-customization-search-wrap{position:relative;z-index:4;flex:0 0 auto;margin-bottom:10px}
-      .recipe-customization-search{height:46px;padding:0 13px;border:1px solid #e1e7e1;border-radius:15px;display:flex;align-items:center;gap:9px;background:#f8faf7;color:#718078}
-      .recipe-customization-search svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;flex:0 0 18px}
-      .recipe-customization-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:#1d2821;font:inherit;font-size:14px}
-      .recipe-customization-search input::placeholder{color:#98a19b}
-      .recipe-customization-suggestions{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:8;max-height:min(36dvh,280px);overflow:auto;-webkit-overflow-scrolling:touch;padding:6px;border:1px solid #dfe7e1;border-radius:16px;background:#fff;box-shadow:0 16px 34px rgba(31,55,40,.16)}
-      .recipe-customization-suggestions[hidden]{display:none}
-      .recipe-customization-suggestion{width:100%;min-height:46px;border:0;border-radius:11px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:transparent;color:#253028;text-align:left;font:inherit;-webkit-appearance:none;appearance:none}
-      .recipe-customization-suggestion:active{background:#eef7f0}
-      .recipe-customization-suggestion span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:720}
-      .recipe-customization-suggestion small{flex:0 0 auto;color:#8a948e;font-size:11px;font-weight:650}
-      .recipe-customization-suggestion-empty{padding:14px 10px;color:#7d8781;text-align:center;font-size:13px;font-weight:650}
-      .recipe-customization-status{flex:0 0 auto;margin:0 2px 8px;color:#4c6152;font-size:var(--fs-label,13.5px);font-weight:600}
-      .recipe-customization-list{min-height:0;max-height:46dvh;overflow:auto;-webkit-overflow-scrolling:touch;display:block;padding:0;border:1px solid var(--tile-line,rgba(33,55,40,.035));border-radius:18px;background:var(--tile-bg,#fffefb);box-shadow:var(--tile-shadow,none)}
-      .recipe-customization-empty{padding:30px 12px;color:#7d8781;text-align:center;font-size:13px;font-weight:650}
-      .recipe-customization-item{box-sizing:border-box;width:100%;min-height:58px;padding:8px 12px 8px 14px;border:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:transparent;color:#7a857d}
-      .recipe-customization-item+.recipe-customization-item{border-top:1px solid rgba(39,66,47,.09)}
-      .recipe-customization-item.is-selected{color:#1b2d21}
-      .recipe-customization-toggle{min-width:0;border:0;padding:4px 0;display:flex;align-items:center;gap:12px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:var(--fs-text,14px);font-weight:400;-webkit-appearance:none;appearance:none}
-      .recipe-customization-toggle i{width:22px;height:22px;flex:0 0 22px;border:1.5px solid #c9d2cb;border-radius:50%;display:grid;place-items:center;color:transparent;font-style:normal;font-size:12px;font-weight:700;background:#fff}
-      .recipe-customization-item.is-selected .recipe-customization-toggle i{border-color:#238b50;background:#238b50;color:#fff}
-      .recipe-customization-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .recipe-customization-quantity{box-sizing:border-box;width:112px;height:38px;padding:0 10px;border:1px solid rgba(40,70,49,.12);border-radius:12px;display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:center;column-gap:6px;background:rgba(255,255,255,.85);color:#637068}
-      .recipe-customization-quantity input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#1d2821;text-align:right;font:inherit;font-size:var(--fs-text,14px);font-weight:400;-moz-appearance:textfield}
-      .recipe-customization-quantity input::-webkit-outer-spin-button,.recipe-customization-quantity input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-      .recipe-customization-quantity input:disabled{color:#a6aea9}
-      .recipe-customization-quantity span{font-size:var(--fs-note,13.5px);font-weight:400;white-space:nowrap;text-align:left}
-      .recipe-customization-item:not(.is-selected) .recipe-customization-quantity{opacity:.55}
-      .recipe-customization-add{flex:0 0 auto;margin-top:8px}
-      .recipe-customization-add-button{width:100%;height:44px;border:1px dashed #8dc5a0;border-radius:13px;background:#f8fcf9;color:#157545;font:inherit;font-size:var(--fs-text,14px);font-weight:400;-webkit-appearance:none;appearance:none}
-      .recipe-customization-add-button:active{background:#edf8f0}
-      .recipe-customization-add-button:disabled{opacity:.45}
-      .recipe-customization-ingredient-picker{padding:8px;border:1px solid #dfe7e1;border-radius:15px;background:#fff;box-shadow:0 10px 24px rgba(31,55,40,.09)}
-      .recipe-customization-ingredient-picker[hidden]{display:none}
-      .recipe-customization-ingredient-search-row{display:flex;align-items:center;gap:8px}
-      .recipe-customization-ingredient-search{height:42px;min-width:0;flex:1;padding:0 11px;border:1px solid #e1e7e1;border-radius:12px;display:flex;align-items:center;gap:8px;background:#f7f9f7;color:#718078}
-      .recipe-customization-ingredient-search svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;flex:0 0 17px}
-      .recipe-customization-ingredient-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:#1d2821;font:inherit;font-size:14px}
-      .recipe-customization-ingredient-cancel{height:42px;padding:0 6px;border:0;background:transparent;color:#16804c;font:inherit;font-size:13px;font-weight:760;-webkit-appearance:none;appearance:none}
-      .recipe-customization-ingredient-suggestions{height:min(24dvh,180px);overflow:auto;-webkit-overflow-scrolling:touch;margin-top:5px;padding-top:3px;border-top:1px solid #edf1ed}
-      .recipe-customization-dialog .dialog-actions{flex:0 0 auto;margin-top:12px}
-      .recipe-customization-dialog .dialog-actions button{flex:1 1 0;width:0;height:44px;margin:0;padding:0 12px;border-radius:13px;font-weight:750}
-      .recipe-customization-dialog .dialog-actions button:disabled{opacity:.45}
-      @media(max-width:390px){.recipe-customization-suggestions{max-height:32dvh}.recipe-customization-list{max-height:40dvh}.recipe-customization-quantity{width:100px;padding:0 8px}}
+      .recipe-dish-row img{width:72px;height:54px;object-fit:cover;border-radius:11px;background:#eef1ea}
+      .recipe-dish-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.4}
+      .recipe-dish-row small{color:#157545;font-size:13.5px}
+      .recipe-customization-dialog .chevron{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+      .recipe-dish-row.is-ingredient{min-height:60px;grid-template-columns:44px minmax(0,1fr) 32px}
+      .recipe-dish-row.is-ingredient span{font-weight:400}
+      .recipe-dish-row.is-ingredient img,.recipe-customization-item img{width:44px;height:44px;object-fit:contain;border-radius:0;background:transparent}
+      .recipe-customization-dialog .recipe-plus{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e4efe1;color:#157545;font:500 21px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+      .recipe-customization-list{border:1px solid var(--tile-line);border-radius:18px;background:var(--tile-bg);box-shadow:var(--tile-shadow);overflow:hidden}
+      .recipe-customization-item{min-height:68px;padding:0 4px 0 10px;display:grid;grid-template-columns:44px minmax(0,1fr) 124px 34px;align-items:center;column-gap:8px;border-bottom:1px solid rgba(39,66,47,.09)}
+      .recipe-customization-name{min-width:0;color:#1b2d21;font-size:16px;line-height:1.2}
+      .recipe-customization-name small{display:block;margin-top:2px;color:#637068;font-size:13.5px}
+      .recipe-customization-quantity{box-sizing:border-box;height:40px;display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;border:1px solid rgba(40,70,49,.10);border-radius:20px;background:#fff}
+      .recipe-customization-dialog .recipe-customization-quantity button{height:38px;padding:0;border:0;background:transparent;color:#157545;font:500 21px/1 -apple-system,BlinkMacSystemFont,sans-serif;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+      .recipe-customization-quantity label{min-width:0;height:38px;display:flex;align-items:center;justify-content:center;gap:2px}
+      .recipe-customization-quantity input{min-width:0;padding:0;border:0;outline:0;background:transparent;color:#1d2821;font-size:16px;font-weight:600;text-align:center}
+      .recipe-customization-quantity em{color:#637068;font-size:13.5px;font-style:normal}
+      .recipe-customization-remove{width:34px;height:44px;padding:0;border:0;display:grid;place-items:center;background:transparent;color:#8e9990;-webkit-appearance:none;appearance:none}
+      .recipe-customization-remove:disabled{opacity:.3}
+      .recipe-customization-remove svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+      .recipe-customization-add-button{width:100%;min-height:60px;padding:0 10px;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;border:0;background:transparent;color:#157545;font-size:16px;text-align:left;-webkit-appearance:none;appearance:none}
+      .recipe-customization-add-button .recipe-plus{justify-self:center}
+      .recipe-customization-reset{display:block;margin:18px auto 0;padding:10px 16px;border:0;background:transparent;color:#4c6152;font-size:15px;text-decoration:underline;text-decoration-color:rgba(76,97,82,.35);text-underline-offset:4px;-webkit-appearance:none;appearance:none}
+      .recipe-customization-empty{padding:40px 0;color:#637068;text-align:center;font-size:15px}
+      .recipe-customization-dialog>.recipe-customization-undo{position:absolute;left:21px;right:21px;bottom:calc(var(--sheet-bottom-inset) + 6px);width:auto!important;height:50px;padding:0 8px 0 18px;display:flex;align-items:center;justify-content:space-between;border-radius:16px;background:#263f30;color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+      .recipe-customization-dialog>.recipe-customization-undo.is-visible{opacity:1;visibility:visible}
+      .recipe-customization-undo button{height:44px;padding:0 12px;border:0;background:transparent;color:#bfe3c4;font-size:15px;font-weight:600;-webkit-appearance:none;appearance:none}
     `;
     document.head.appendChild(style);
   }
@@ -502,306 +468,258 @@ function buildRecipeCustomizationDialog(){
   recipeCustomizationDialog.tabIndex=-1;
   recipeCustomizationDialog.autofocus=true;
   recipeCustomizationDialog.innerHTML=
-    '<h3><span class="settings-sheet-icon" aria-hidden="true"><svg><use href="#i-grid"></use></svg></span><span class="settings-sheet-title">Personnalisation des recettes</span></h3>'+ 
-    '<p class="dialog-intro">Modifiez les ingrédients et leurs quantités.</p>'+
-    '<div class="recipe-customization-search-wrap" hidden><label class="recipe-customization-search"><svg aria-hidden="true"><use href="#i-search"></use></svg><input type="search" autocomplete="off" placeholder="Rechercher un plat…" aria-label="Rechercher un plat" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="recipeCustomizationSuggestions"></label><div id="recipeCustomizationSuggestions" class="recipe-customization-suggestions" role="listbox" hidden></div></div>'+ 
-    '<div class="recipe-dish-picker" aria-label="Choisir un plat"></div>'+
-    '<p class="recipe-customization-status" aria-live="polite"></p>'+ 
-    '<div class="recipe-customization-list" aria-label="Aliments et quantités de la recette"></div>'+ 
-    '<div class="recipe-customization-add"><button class="recipe-customization-add-button" type="button">＋ Ajouter un ingrédient</button><div class="recipe-customization-ingredient-picker" hidden><div class="recipe-customization-ingredient-search-row"><label class="recipe-customization-ingredient-search"><svg aria-hidden="true"><use href="#i-search"></use></svg><input type="search" autocomplete="off" placeholder="Rechercher un ingrédient…" aria-label="Rechercher un ingrédient" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="recipeCustomizationIngredientSuggestions"></label><button class="recipe-customization-ingredient-cancel" type="button">Annuler</button></div><div id="recipeCustomizationIngredientSuggestions" class="recipe-customization-ingredient-suggestions" role="listbox"></div></div></div>'+ 
-    '<p class="recipe-customization-feedback dialog-feedback" role="status" aria-live="polite"></p>'+ 
-    '<div class="dialog-actions"><button class="secondary recipe-customization-reset" type="button">Réinitialiser</button><button class="primary recipe-customization-save" type="button">Enregistrer</button></div>';
+    '<h3><button type="button" class="settings-sheet-back"><svg aria-hidden="true"><use href="#i-chevron"></use></svg></button><span class="settings-sheet-title"></span></h3>'+
+    '<p class="dialog-intro" aria-live="polite"></p>'+
+    '<label class="recipe-customization-search"><svg aria-hidden="true"><use href="#i-search"></use></svg><input type="search" autocomplete="off"></label>'+
+    '<div class="recipe-cat-filters" aria-label="Catégories de plats"></div>'+
+    '<div class="recipe-dish-picker"></div>'+
+    '<div class="recipe-customization-undo" role="status"><span></span><button type="button">Annuler</button></div>';
   document.body.appendChild(recipeCustomizationDialog);
   recipeCustomizationSearch=recipeCustomizationDialog.querySelector('.recipe-customization-search input');
-  recipeCustomizationSuggestions=recipeCustomizationDialog.querySelector('.recipe-customization-suggestions');
-  recipeCustomizationList=recipeCustomizationDialog.querySelector('.recipe-customization-list');
-  recipeCustomizationStatus=recipeCustomizationDialog.querySelector('.recipe-customization-status');
-  recipeCustomizationFeedback=recipeCustomizationDialog.querySelector('.recipe-customization-feedback');
-  recipeCustomizationReset=recipeCustomizationDialog.querySelector('.recipe-customization-reset');
-  recipeCustomizationSave=recipeCustomizationDialog.querySelector('.recipe-customization-save');
-  recipeCustomizationAddButton=recipeCustomizationDialog.querySelector('.recipe-customization-add-button');
-  recipeCustomizationIngredientPicker=recipeCustomizationDialog.querySelector('.recipe-customization-ingredient-picker');
-  recipeCustomizationIngredientSearch=recipeCustomizationDialog.querySelector('.recipe-customization-ingredient-search input');
-  recipeCustomizationIngredientSuggestions=recipeCustomizationDialog.querySelector('.recipe-customization-ingredient-suggestions');
-  recipeCustomizationIngredientCancel=recipeCustomizationDialog.querySelector('.recipe-customization-ingredient-cancel');
-  /* Plein écran comme le Bureau : la flèche devant le titre remonte d'un niveau (recette, catégorie ouverte, catégories), puis revient aux Réglages. */
-  const recipeTitle=recipeCustomizationDialog.querySelector('h3');
-  recipeCustomizationBack=document.createElement('button');
-  recipeCustomizationBack.type='button';
-  recipeCustomizationBack.className='settings-sheet-back';
-  recipeCustomizationBack.setAttribute('aria-label','Retour aux catégories');
-  recipeCustomizationBack.innerHTML='<svg aria-hidden="true"><use href="#i-chevron"></use></svg>';
-  recipeTitle?.classList.add('has-back');
-  recipeTitle?.prepend(recipeCustomizationBack);
+  recipeCustomizationStatus=recipeCustomizationDialog.querySelector('.dialog-intro');
+  recipeCustomizationFilters=recipeCustomizationDialog.querySelector('.recipe-cat-filters');
   recipeCustomizationPicker=recipeCustomizationDialog.querySelector('.recipe-dish-picker');
-  renderRecipeCustomizationPicker();
-  recipeCustomizationPicker.addEventListener('click',event=>{
-    const category=event.target.closest('[data-recipe-category]');
-    if(category){
-      const next=category.dataset.recipeCategory||'';
-      recipeCustomizationOpenCategory=recipeCustomizationOpenCategory===next?'':next;
-      setRecipeCustomizationStep(null,true);
-      return;
-    }
-    const button=event.target.closest('[data-recipe-dish]');
-    if(button)selectRecipeCustomizationDish(button.dataset.recipeDish||'');
+  recipeCustomizationUndo=recipeCustomizationDialog.querySelector('.recipe-customization-undo');
+  recipeCustomizationBack=recipeCustomizationDialog.querySelector('.settings-sheet-back');
+  recipeCustomizationBack.addEventListener('click',goBackInRecipeCustomization);
+  recipeCustomizationDialog.addEventListener('cancel',event=>{event.preventDefault();goBackInRecipeCustomization()});
+  recipeCustomizationDialog.addEventListener('close',()=>{hideRecipeCustomizationUndo();refreshDishSheetAfterCustomization()});
+  recipeCustomizationSearch.addEventListener('input',()=>{renderRecipeCustomizationStep();recipeCustomizationPicker.scrollTop=0});
+  // Faire défiler les résultats referme le clavier, qui en cache la moitié basse.
+  recipeCustomizationPicker.addEventListener('touchmove',()=>{if(document.activeElement===recipeCustomizationSearch)recipeCustomizationSearch.blur()},{passive:true});
+  recipeCustomizationFilters.addEventListener('click',event=>{
+    const button=event.target.closest('[data-recipe-category]');
+    if(!button)return;
+    recipeCustomizationCategory=button.dataset.recipeCategory;
+    recipeCustomizationSearch.value='';
+    renderRecipeCustomizationPicker();
+    recipeCustomizationPicker.scrollTop=0;
   });
-  recipeCustomizationBack.addEventListener('click',()=>{
-    if(recipeCustomizationDish)loadRecipeCustomizationDish('',true);
-    else if(recipeCustomizationOpenCategory)setRecipeCustomizationStep(null);
-    else recipeCustomizationDialog.close();
+  recipeCustomizationPicker.addEventListener('click',handleRecipeCustomizationClick);
+  recipeCustomizationPicker.addEventListener('change',event=>{
+    const input=event.target.closest('[data-recipe-quantity]');
+    if(input)commitRecipeCustomizationQuantity(input);
   });
-  recipeCustomizationSearch.addEventListener('input',renderRecipeCustomizationDishOptions);
-  recipeCustomizationSearch.addEventListener('focus',renderRecipeCustomizationDishOptions);
-  recipeCustomizationSearch.addEventListener('keydown',event=>{if(event.key==='Escape')hideRecipeCustomizationSuggestions()});
-  recipeCustomizationSuggestions.addEventListener('pointerdown',event=>{if(event.target.closest('[data-recipe-dish]'))event.preventDefault()});
-  recipeCustomizationSuggestions.addEventListener('click',event=>{
-    const button=event.target.closest('[data-recipe-dish]');
-    if(button)selectRecipeCustomizationDish(button.dataset.recipeDish||'');
+  recipeCustomizationPicker.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('[data-recipe-quantity]'))event.target.blur()});
+  recipeCustomizationUndo.querySelector('button').addEventListener('click',()=>{
+    const undo=recipeCustomizationUndo._undo;
+    hideRecipeCustomizationUndo();
+    undo?.();
   });
-  recipeCustomizationAddButton.addEventListener('click',openRecipeCustomizationIngredientPicker);
-  recipeCustomizationIngredientSearch.addEventListener('input',renderRecipeCustomizationIngredientOptions);
-  recipeCustomizationIngredientSearch.addEventListener('keydown',event=>{if(event.key==='Escape')hideRecipeCustomizationIngredientPicker()});
-  recipeCustomizationIngredientSuggestions.addEventListener('pointerdown',event=>{if(event.target.closest('[data-recipe-ingredient]'))event.preventDefault()});
-  recipeCustomizationIngredientSuggestions.addEventListener('click',event=>{
-    const button=event.target.closest('[data-recipe-ingredient]');
-    if(button)addRecipeCustomizationIngredient(button.dataset.recipeIngredient||'');
-  });
-  recipeCustomizationIngredientCancel.addEventListener('click',hideRecipeCustomizationIngredientPicker);
-  recipeCustomizationReset.addEventListener('click',resetRecipeCustomizationDraft);
-  recipeCustomizationSave.addEventListener('click',saveRecipeCustomization);
-  recipeCustomizationDialog.addEventListener('click',event=>{
-    if(event.target===recipeCustomizationDialog){hideRecipeCustomizationSuggestions();hideRecipeCustomizationIngredientPicker();recipeCustomizationDialog.close();return}
-    if(!event.target.closest('.recipe-customization-search-wrap'))hideRecipeCustomizationSuggestions();
-  });
-  recipeCustomizationDialog.addEventListener('cancel',event=>{event.preventDefault();hideRecipeCustomizationSuggestions();hideRecipeCustomizationIngredientPicker();recipeCustomizationDialog.close()});
-  settingsButton.addEventListener('click',openRecipeCustomization);
-}
-function clearRecipeCustomizationFeedback(){
-  if(!recipeCustomizationFeedback)return;
-  clearTimeout(recipeCustomizationFeedback._t);
-  recipeCustomizationFeedback.textContent='';
-  recipeCustomizationFeedback.classList.remove('is-visible','is-error');
-}
-function showRecipeCustomizationFeedback(message){
-  if(!recipeCustomizationFeedback)return;
-  clearTimeout(recipeCustomizationFeedback._t);
-  recipeCustomizationFeedback.textContent=String(message||'');
-  recipeCustomizationFeedback.classList.remove('is-error');
-  recipeCustomizationFeedback.classList.add('is-visible');
-  recipeCustomizationFeedback._t=setTimeout(clearRecipeCustomizationFeedback,3000);
+  settingsButton.addEventListener('click',()=>openRecipeCustomization());
 }
 function recipeQuantities(){return window.COURSES_QUANTITIES||null}
 function recipeEditServings(dish){return recipeQuantities()?.getRecipeEditServings?.(dish?.name)||RECIPE_CUSTOMIZATION_SERVINGS}
 const REFERENCE_NET_PRODUCTS=new Set(['Haricots rouges','Pois chiches','Maïs en boîte']);
-function recipeUnitLabel(unit,name){return REFERENCE_NET_PRODUCTS.has(name)?'g net (réf.)':name==='Ail'?'tête':unit==='piece'?'pièce':unit}
-/* Choix du plat sans clavier : catégories repliables avec leur nombre de plats, une seule ouverte à la fois. */
-function renderRecipeCustomizationPicker(){
-  if(!recipeCustomizationPicker)return;
-  const groups=new Map();
-  DISHES.forEach(dish=>{const category=dish.tags?.[0]||'Autres';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(dish)});
-  const chevron='<svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>';
-  if(!groups.has(recipeCustomizationOpenCategory))recipeCustomizationOpenCategory='';
-  const current=recipeCustomizationOpenCategory;
-  const head=(category,dishes,open)=>'<button type="button" class="recipe-cat-head" data-recipe-category="'+escapeHtml(category)+'" aria-expanded="'+open+'"><span>'+escapeHtml(category)+'</span><small>'+dishes.length+' plat'+(dishes.length>1?'s':'')+'</small>'+chevron.replace('class="chevron"','class="chevron recipe-cat-caret"')+'</button>';
-  /* Une catégorie ouverte masque toutes les autres ; toucher son en-tête ramène au menu des catégories. */
-  const entries=current?[[current,groups.get(current)]]:[...groups.entries()];
-  recipeCustomizationPicker.innerHTML='<div class="recipe-cat-card">'+entries.map(([category,dishes])=>{
-    const open=category===current;
-    return '<div class="recipe-cat'+(open?' is-open':'')+'">'+head(category,dishes,open)+
-      (open?'<div class="recipe-cat-body">'+dishes.map(dish=>
-        '<button type="button" class="recipe-dish-row" data-recipe-dish="'+escapeHtml(dish.name)+'"><span>'+escapeHtml(dish.name)+'</span><small>'+dish.ingredients.length+' ingrédient'+(dish.ingredients.length>1?'s':'')+'</small>'+chevron+'</button>'
-      ).join('')+'</div>':'')+'</div>';
-  }).join('')+'</div>';
-}
-function setRecipeCustomizationStep(dish,keepCategory){
-  if(!recipeCustomizationDialog)return;
-  recipeCustomizationDialog.dataset.step=dish?'edit':'choose';
-  if(!dish&&!keepCategory)recipeCustomizationOpenCategory='';
-  if(!dish)renderRecipeCustomizationPicker();
-  if(recipeCustomizationPicker){recipeCustomizationPicker.hidden=Boolean(dish);if(!dish)recipeCustomizationPicker.scrollTop=0}
-  recipeCustomizationBack?.setAttribute('aria-label',dish||recipeCustomizationOpenCategory?'Retour aux catégories':'Retour aux réglages');
-  const title=recipeCustomizationDialog.querySelector('h3');
-  const label=title?.querySelector('.settings-sheet-title');
-  if(label)label.textContent=dish?.name||'Personnalisation des recettes';
-}
-function loadRecipeCustomizationDish(name,keepCategory){
-  const dish=DISHES.find(item=>item.name===name)||null;
-  recipeCustomizationDish=dish;
-  recipeCustomizationNeeds={};
-  setRecipeCustomizationStep(dish,keepCategory);
-  if(!dish){
-    recipeCustomizationSelection.clear();
-    hideRecipeCustomizationIngredientPicker();
-    renderRecipeCustomizationIngredients();
-    return;
-  }
-  recipeCustomizationSelection=new Set(selectedDefaultsForDish(dish));
-  recipeIngredientsForDish(dish,recipeCustomizationSelection).forEach(ingredient=>{
-    const amount=Number(recipeQuantities()?.getRecipeEditNeed?.(dish.name,ingredient));
-    if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[ingredient]=amount;
-  });
-  hideRecipeCustomizationIngredientPicker();
-  renderRecipeCustomizationIngredients();
-}
-function hideRecipeCustomizationSuggestions(){
-  if(recipeCustomizationSuggestions)recipeCustomizationSuggestions.hidden=true;
-  recipeCustomizationSearch?.setAttribute('aria-expanded','false');
-}
-function selectRecipeCustomizationDish(name){
-  const dish=DISHES.find(item=>item.name===name)||null;
-  if(!dish)return;
-  recipeCustomizationSearch.value=dish.name;
-  loadRecipeCustomizationDish(dish.name);
-  hideRecipeCustomizationSuggestions();
-}
-function renderRecipeCustomizationDishOptions(){
-  if(!recipeCustomizationSuggestions)return;
-  const needle=normalize(recipeCustomizationSearch?.value||'');
-  const matches=DISHES.filter(dish=>!needle||normalize(dish.name).includes(needle));
-  recipeCustomizationSuggestions.innerHTML=matches.length
-    ?matches.map(dish=>'<button type="button" class="recipe-customization-suggestion" role="option" data-recipe-dish="'+escapeHtml(dish.name)+'"><span>'+escapeHtml(dish.name)+'</span><small>'+dish.ingredients.length+' ingrédient'+(dish.ingredients.length>1?'s':'')+'</small></button>').join('')
-    :'<div class="recipe-customization-suggestion-empty">Aucun plat trouvé.</div>';
-  recipeCustomizationSuggestions.hidden=false;
-  recipeCustomizationSearch?.setAttribute('aria-expanded','true');
-}
-function hideRecipeCustomizationIngredientPicker(){
-  if(!recipeCustomizationIngredientPicker)return;
-  recipeCustomizationIngredientPicker.hidden=true;
-  if(recipeCustomizationAddButton)recipeCustomizationAddButton.hidden=false;
-  if(recipeCustomizationIngredientSearch)recipeCustomizationIngredientSearch.value='';
-  if(recipeCustomizationIngredientSuggestions)recipeCustomizationIngredientSuggestions.innerHTML='';
-}
-function openRecipeCustomizationIngredientPicker(){
-  if(!recipeCustomizationDish||!recipeCustomizationIngredientPicker||!recipeCustomizationIngredientSearch)return;
-  hideRecipeCustomizationSuggestions();
-  recipeCustomizationIngredientPicker.hidden=false;
-  recipeCustomizationAddButton.hidden=true;
-  renderRecipeCustomizationIngredientOptions();
-  recipeCustomizationIngredientSearch.focus({preventScroll:true});
-}
-function renderRecipeCustomizationIngredientOptions(){
-  if(!recipeCustomizationDish||!recipeCustomizationIngredientSuggestions)return;
-  const needle=normalize(recipeCustomizationIngredientSearch?.value||'');
-  const visible=new Set(recipeIngredientsForDish(recipeCustomizationDish,recipeCustomizationSelection));
-  const matches=[...RECIPE_NAMES]
-    .filter(name=>!visible.has(name)&&(!needle||normalize(name).includes(needle)))
-    .sort((a,b)=>a.localeCompare(b,'fr'))
-    .slice(0,50);
-  recipeCustomizationIngredientSuggestions.innerHTML=matches.length
-    ?matches.map(name=>'<button type="button" class="recipe-customization-suggestion" role="option" data-recipe-ingredient="'+escapeHtml(name)+'"><span>'+escapeHtml(name)+'</span><small>Catalogue</small></button>').join('')
-    :'<div class="recipe-customization-suggestion-empty">Aucun ingrédient disponible.</div>';
+function recipeCustomizationNeed(dish,name){
+  const amount=Number(recipeQuantities()?.getRecipeEditNeed?.(dish.name,name));
+  return Number.isFinite(amount)&&amount>0?amount:defaultRecipeNeed(name);
 }
 // Quantité de départ d'un ingrédient ajouté sans référence : 1 pièce, sinon 100 g / 100 ml.
 function defaultRecipeNeed(name){
-  return (recipeQuantities()?.getRecipeUnit?.(name)||'g')==='piece'?1:100;
+  return recipeUnit(name)==='piece'?1:100;
+}
+function recipeUnit(name){return recipeQuantities()?.getRecipeUnit?.(name)||'g'}
+function formatRecipeNeed(name,value){
+  const digits=recipeUnit(name)==='piece'||value<10?100:1;
+  return String(Math.round(value*digits)/digits).replace('.',',');
+}
+// Pas de − / + : large pour les grandes quantités, fin pour les petites ; la valeur retombe sur un multiple du pas.
+function nextRecipeNeed(name,value,direction){
+  const below=limit=>direction<0?value<=limit:value<limit;
+  let step;
+  if(name==='Ail')step=.05;
+  else if(name==='Pâte brisée')step=1;
+  else if(recipeUnit(name)==='piece')step=below(.5)?.25:below(2)?.5:1;
+  else step=below(5)?1:below(20)?5:below(100)?10:50;
+  const next=direction>0?(Math.floor(value/step+1e-6)+1)*step:(Math.ceil(value/step-1e-6)-1)*step;
+  return Math.round(Math.max(step,next)*100)/100;
+}
+function recipeIsCustomized(dish){
+  if(!selectionMatchesBase(dish,new Set(selectedDefaultsForDish(dish))))return true;
+  const api=recipeQuantities();
+  if(api?.isLegacyRecipeCustomization?.(dish.name))return true;
+  return dish.ingredients.some(name=>Math.abs((Number(api?.getRecipeEditNeed?.(dish.name,name))||0)-(Number(api?.getRecipeEditBaseNeed?.(dish.name,name))||0))>.01);
+}
+function clearRecipeCustomizationFeedback(){
+  clearTimeout(recipeCustomizationStatus._t);
+  recipeCustomizationStatus.classList.remove('is-visible');
+  const dish=recipeCustomizationDish;
+  recipeCustomizationStatus.textContent=recipeCustomizationStep==='choose'?'Touchez un plat pour le modifier.'
+    :recipeCustomizationStep==='add'?dish.name
+    :'Quantités pour '+recipeEditServings(dish)+' personnes'+(recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name)?' (ancienne base)':'');
+}
+// La confirmation prend un instant la place du sous-titre : rien ne bouge dans l'écran.
+function showRecipeCustomizationFeedback(message){
+  clearTimeout(recipeCustomizationStatus._t);
+  recipeCustomizationStatus.textContent=message;
+  recipeCustomizationStatus.classList.add('is-visible');
+  recipeCustomizationStatus._t=setTimeout(clearRecipeCustomizationFeedback,1600);
+}
+function hideRecipeCustomizationUndo(){
+  clearTimeout(recipeCustomizationUndo._t);
+  recipeCustomizationUndo._undo=null;
+  recipeCustomizationUndo.classList.remove('is-visible');
+}
+function offerRecipeCustomizationUndo(message,undo){
+  hideRecipeCustomizationUndo();
+  recipeCustomizationUndo.querySelector('span').textContent=message;
+  recipeCustomizationUndo._undo=undo;
+  recipeCustomizationUndo.classList.add('is-visible');
+  recipeCustomizationUndo._t=setTimeout(hideRecipeCustomizationUndo,5000);
+}
+/* Trois écrans dans la même feuille : choix du plat (choose), recette (edit), ajout d'un ingrédient (add). */
+function setRecipeCustomizationStep(step){
+  if(recipeCustomizationStep==='choose')recipeCustomizationListTop=recipeCustomizationPicker.scrollTop;
+  recipeCustomizationStep=step;
+  recipeCustomizationDialog.dataset.step=step;
+  recipeCustomizationSearch.value='';
+  recipeCustomizationSearch.placeholder=step==='add'?'Rechercher un ingrédient…':'Rechercher un plat…';
+  recipeCustomizationSearch.setAttribute('aria-label',step==='add'?'Rechercher un ingrédient':'Rechercher un plat');
+  recipeCustomizationBack.setAttribute('aria-label',step==='add'?'Retour à la recette':step==='choose'?'Retour aux réglages':recipeCustomizationFromSheet?'Retour au plat':'Retour aux plats');
+  recipeCustomizationDialog.querySelector('.settings-sheet-title').textContent=step==='choose'?'Personnalisation des recettes':step==='add'?'Ajouter un ingrédient':recipeCustomizationDish.name;
+  hideRecipeCustomizationUndo();
+  clearRecipeCustomizationFeedback();
+  renderRecipeCustomizationStep();
+  recipeCustomizationPicker.scrollTop=step==='choose'?recipeCustomizationListTop:0;
+}
+function goBackInRecipeCustomization(){
+  if(recipeCustomizationStep==='add')setRecipeCustomizationStep('edit');
+  else if(recipeCustomizationStep==='edit'&&!recipeCustomizationFromSheet)setRecipeCustomizationStep('choose');
+  else recipeCustomizationDialog.close();
+}
+function renderRecipeCustomizationStep(){
+  if(recipeCustomizationStep==='choose')renderRecipeCustomizationPicker();
+  else if(recipeCustomizationStep==='add')renderRecipeCustomizationIngredientOptions();
+  else renderRecipeCustomizationIngredients();
+}
+function renderRecipeCustomizationPicker(){
+  const category=dish=>dish.tags?.[0]||'Autres';
+  const customized=new Set(DISHES.filter(recipeIsCustomized));
+  const categories=['Tous',...(customized.size?['Modifiés']:[]),...new Set(DISHES.map(category))];
+  if(!categories.includes(recipeCustomizationCategory))recipeCustomizationCategory='Tous';
+  const current=recipeCustomizationCategory;
+  const needle=normalize(recipeCustomizationSearch.value);
+  const left=recipeCustomizationFilters.scrollLeft;
+  recipeCustomizationFilters.innerHTML=categories.map(name=>{
+    // Recherche en cours : elle couvre tous les plats, comme dans le Catalogue.
+    const active=!needle&&name===current;
+    return '<button type="button" data-recipe-category="'+escapeHtml(name)+'" class="'+(active?'is-active':'')+'" aria-pressed="'+active+'">'+escapeHtml(name)+'</button>';
+  }).join('');
+  recipeCustomizationFilters.scrollLeft=left;
+  const dishes=DISHES.filter(dish=>needle?normalize(dish.name).includes(needle):current==='Tous'||(current==='Modifiés'?customized.has(dish):category(dish)===current));
+  recipeCustomizationPicker.innerHTML=dishes.map(dish=>
+    '<button type="button" class="recipe-dish-row" data-recipe-dish="'+escapeHtml(dish.name)+'"><img src="'+dishCardPhotoUrl(dish.name)+'" alt="" loading="lazy" decoding="async"><span>'+escapeHtml(dish.name)+'</span><small>'+(customized.has(dish)?'Modifié':'')+'</small><svg class="chevron" aria-hidden="true"><use href="#i-chevron"></use></svg></button>'
+  ).join('')||'<p class="recipe-customization-empty">Aucun plat trouvé.</p>';
+  recipeCustomizationPicker.querySelectorAll('.recipe-dish-row').forEach(row=>bindDishImageFallback(row.querySelector('img'),row.dataset.recipeDish));
+}
+function renderRecipeCustomizationIngredientOptions(){
+  const needle=normalize(recipeCustomizationSearch.value);
+  const starts=name=>needle&&normalize(name).startsWith(needle)?0:1;
+  const matches=[...RECIPE_NAMES]
+    .filter(name=>!recipeCustomizationSelection.has(name)&&(!needle||normalize(name).includes(needle)))
+    .sort((a,b)=>starts(a)-starts(b)||a.localeCompare(b,'fr'));
+  recipeCustomizationPicker.innerHTML=matches.map(name=>
+    '<button type="button" class="recipe-dish-row is-ingredient" data-recipe-ingredient="'+escapeHtml(name)+'"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" loading="lazy" decoding="async"><span>'+escapeHtml(name)+'</span><b class="recipe-plus" aria-hidden="true">+</b></button>'
+  ).join('')||'<p class="recipe-customization-empty">Aucun ingrédient trouvé.</p>';
+}
+function renderRecipeCustomizationIngredients(){
+  const dish=recipeCustomizationDish;
+  const names=recipeIngredientsForDish(dish,recipeCustomizationSelection).filter(name=>recipeCustomizationSelection.has(name));
+  recipeCustomizationPicker.innerHTML='<div class="recipe-customization-list">'+names.map(name=>{
+    const label=escapeHtml(name),unit=recipeUnit(name),value=formatRecipeNeed(name,recipeCustomizationNeeds[name]);
+    const note=REFERENCE_NET_PRODUCTS.has(name)?'Poids net':name==='Ail'?'En têtes':'';
+    return '<div class="recipe-customization-item" data-ingredient="'+label+'"><img src="'+escapeHtml(ingredientImageSource(name))+'" alt="" decoding="async">'+
+      '<span class="recipe-customization-name">'+label+(note?'<small>'+note+'</small>':'')+'</span>'+
+      '<div class="recipe-customization-quantity"><button type="button" data-recipe-step="-1" aria-label="Diminuer '+label+'">−</button>'+
+      '<label><input type="text" inputmode="decimal" autocomplete="off" value="'+value+'" style="width:'+(value.length+.4)+'ch" data-recipe-quantity="'+label+'" aria-label="Quantité de '+label+' pour '+recipeEditServings(dish)+' personnes">'+(unit==='piece'?'':'<em>'+escapeHtml(unit)+'</em>')+'</label>'+
+      '<button type="button" data-recipe-step="1" aria-label="Augmenter '+label+'">+</button></div>'+
+      '<button type="button" class="recipe-customization-remove" aria-label="Retirer '+label+'"'+(names.length<2?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>';
+  }).join('')+
+    '<button type="button" class="recipe-customization-add-button"><b class="recipe-plus" aria-hidden="true">+</b><span>Ajouter un ingrédient</span></button></div>'+
+    (recipeIsCustomized(dish)?'<button type="button" class="recipe-customization-reset">Revenir à la recette d’origine</button>':'');
+}
+function loadRecipeCustomizationDish(name){
+  const dish=DISHES.find(item=>item.name===name);
+  if(!dish)return;
+  recipeCustomizationDish=dish;
+  recipeCustomizationSelection=new Set(selectedDefaultsForDish(dish));
+  recipeCustomizationNeeds={};
+  recipeIngredientsForDish(dish,recipeCustomizationSelection).forEach(ingredient=>{recipeCustomizationNeeds[ingredient]=recipeCustomizationNeed(dish,ingredient)});
+  setRecipeCustomizationStep('edit');
+}
+function handleRecipeCustomizationClick(event){
+  const dishRow=event.target.closest('[data-recipe-dish]');
+  if(dishRow){loadRecipeCustomizationDish(dishRow.dataset.recipeDish);return}
+  const option=event.target.closest('[data-recipe-ingredient]');
+  if(option){addRecipeCustomizationIngredient(option.dataset.recipeIngredient);return}
+  if(event.target.closest('.recipe-customization-add-button')){setRecipeCustomizationStep('add');return}
+  if(event.target.closest('.recipe-customization-reset')){resetRecipeCustomizationDraft();return}
+  const name=event.target.closest('.recipe-customization-item')?.dataset.ingredient;
+  if(!name)return;
+  if(event.target.closest('.recipe-customization-remove')){removeRecipeCustomizationIngredient(name);return}
+  const step=event.target.closest('[data-recipe-step]');
+  if(!step)return;
+  recipeCustomizationNeeds[name]=nextRecipeNeed(name,recipeCustomizationNeeds[name],Number(step.dataset.recipeStep));
+  saveRecipeCustomization();
+}
+function commitRecipeCustomizationQuantity(input){
+  const name=input.dataset.recipeQuantity;
+  let value=Math.round(Number(input.value.trim().replace(',','.'))*100)/100;
+  if(name==='Pâte brisée')value=Math.ceil(value);
+  // Saisie vide ou invalide : la quantité précédente revient, rien n'est enregistré.
+  if(!Number.isFinite(value)||value<=0){renderRecipeCustomizationIngredients();return}
+  recipeCustomizationNeeds[name]=value;
+  saveRecipeCustomization();
 }
 function addRecipeCustomizationIngredient(name){
-  const dish=recipeCustomizationDish;
-  if(!dish||!RECIPE_NAMES.has(name))return;
+  if(!recipeCustomizationDish||!RECIPE_NAMES.has(name))return;
   recipeCustomizationSelection.add(name);
-  const amount=Number(recipeQuantities()?.getRecipeEditNeed?.(dish.name,name));
-  if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[name]=amount;
-  else recipeCustomizationNeeds[name]=defaultRecipeNeed(name);
-  hideRecipeCustomizationIngredientPicker();
-  renderRecipeCustomizationIngredients();
-  if(recipeCustomizationList)recipeCustomizationList.scrollTop=recipeCustomizationList.scrollHeight;
+  recipeCustomizationNeeds[name]=recipeCustomizationNeed(recipeCustomizationDish,name);
+  setRecipeCustomizationStep('edit');
+  saveRecipeCustomization();
+  [...recipeCustomizationPicker.querySelectorAll('.recipe-customization-item')].find(row=>row.dataset.ingredient===name)?.scrollIntoView({block:'nearest'});
+}
+function restoreRecipeCustomization(selection,needs){
+  recipeCustomizationSelection=selection;
+  recipeCustomizationNeeds=needs;
+  saveRecipeCustomization();
+}
+function removeRecipeCustomizationIngredient(name){
+  if(recipeCustomizationSelection.size<2)return;
+  const before=new Set(recipeCustomizationSelection),needs={...recipeCustomizationNeeds};
+  recipeCustomizationSelection.delete(name);
+  saveRecipeCustomization();
+  offerRecipeCustomizationUndo('Retiré : '+name,()=>restoreRecipeCustomization(before,needs));
 }
 function resetRecipeCustomizationDraft(){
   const dish=recipeCustomizationDish;
   if(!dish)return;
+  // Une ancienne base (deux personnes) ne se reconstitue pas dans le nouveau rendement : pas d'annulation proposée.
+  const legacy=recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name);
+  const before=new Set(recipeCustomizationSelection),needs={...recipeCustomizationNeeds};
   delete recipeCustomizations[dish.name];
   persistRecipeCustomizations();
   recipeQuantities()?.resetRecipeNeeds?.(dish.name);
-  recipeCustomizationSelection=new Set(dish.ingredients);
-  recipeCustomizationNeeds={};
-  dish.ingredients.forEach(name=>{
-    const amount=Number(recipeQuantities()?.getRecipeEditBaseNeed?.(dish.name,name));
-    if(Number.isFinite(amount)&&amount>0)recipeCustomizationNeeds[name]=amount;
-  });
-  hideRecipeCustomizationIngredientPicker();
-  renderRecipeCustomizationIngredients();
-  showRecipeCustomizationFeedback('Recette '+dish.name+' réinitialisée');
+  recipeCustomizationChanged=true;
+  loadRecipeCustomizationDish(dish.name);
+  showRecipeCustomizationFeedback('Recette d’origine rétablie');
+  if(!legacy)offerRecipeCustomizationUndo('Recette d’origine',()=>restoreRecipeCustomization(before,needs));
 }
-function recipeCustomizationMatchesBase(){
-  const dish=recipeCustomizationDish;
-  if(!dish||!selectionMatchesBase(dish,recipeCustomizationSelection)||recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name))return false;
-  const api=recipeQuantities();
-  return dish.ingredients.every(name=>{
-    const base=Number(api?.getRecipeEditBaseNeed?.(dish.name,name));
-    const current=Number(recipeCustomizationNeeds[name]);
-    if(!(Number.isFinite(base)&&base>0))return !(Number.isFinite(current)&&current>0);
-    return Number.isFinite(current)&&Math.abs(current-base)<0.001;
-  });
-}
-function syncRecipeCustomizationActions(){
-  if(!recipeCustomizationStatus||!recipeCustomizationReset||!recipeCustomizationSave)return;
-  const dish=recipeCustomizationDish;
-  if(!dish){
-    recipeCustomizationStatus.textContent='Aucun plat trouvé.';
-    recipeCustomizationReset.disabled=true;
-    recipeCustomizationSave.disabled=true;
-    if(recipeCustomizationAddButton)recipeCustomizationAddButton.disabled=true;
-    return;
-  }
-  const count=recipeCustomizationSelection.size;
-  recipeCustomizationStatus.textContent='Quantités pour '+recipeEditServings(dish)+' personnes'+(recipeQuantities()?.isLegacyRecipeCustomization?.(dish.name)?' (ancienne base)':'');
-  recipeCustomizationReset.disabled=recipeCustomizationMatchesBase();
-  recipeCustomizationSave.disabled=count===0;
-  if(recipeCustomizationAddButton)recipeCustomizationAddButton.disabled=false;
-}
-function renderRecipeCustomizationIngredients(){
-  const dish=recipeCustomizationDish;
-  if(!recipeCustomizationList)return;
-  if(!dish){
-    recipeCustomizationList.innerHTML='<div class="recipe-customization-empty">Aucun plat ne correspond à votre recherche.</div>';
-    syncRecipeCustomizationActions();
-    return;
-  }
-  const api=recipeQuantities();
-  const ingredients=recipeIngredientsForDish(dish,recipeCustomizationSelection);
-  recipeCustomizationList.innerHTML=ingredients.map(name=>{
-    const selected=recipeCustomizationSelection.has(name);
-    const amount=Number(recipeCustomizationNeeds[name]);
-    const unit=api?.getRecipeUnit?.(name)||'g';
-    const hasAmount=Number.isFinite(amount)&&amount>0;
-    // Chaque ingrédient a sa quantité, y compris un ingrédient ajouté sans quantité de référence.
-    const quantity='<label class="recipe-customization-quantity"><input type="number" inputmode="decimal" min="'+(name==='Ail'||REFERENCE_NET_PRODUCTS.has(name)?'0.01':unit==='piece'?'0.25':'1')+'" step="'+(name==='Ail'||REFERENCE_NET_PRODUCTS.has(name)?'0.01':unit==='piece'?'0.25':'1')+'" value="'+(hasAmount?escapeHtml(amount):'')+'" placeholder="—" data-recipe-quantity="'+escapeHtml(name)+'" aria-label="Quantité de '+escapeHtml(name)+' pour '+recipeEditServings(dish)+' personnes" '+(selected?'':'disabled')+'><span>'+escapeHtml(recipeUnitLabel(unit,name))+'</span></label>';
-    return '<div class="recipe-customization-item '+(selected?'is-selected':'')+'" data-ingredient="'+escapeHtml(name)+'">'+
-      '<button type="button" class="recipe-customization-toggle" aria-pressed="'+(selected?'true':'false')+'"><i aria-hidden="true">✓</i><span class="recipe-customization-name">'+escapeHtml(name)+'</span></button>'+quantity+'</div>';
-  }).join('');
-  recipeCustomizationList.querySelectorAll('.recipe-customization-toggle').forEach(button=>button.addEventListener('click',()=>{
-    const name=button.closest('.recipe-customization-item')?.dataset?.ingredient||'';
-    if(recipeCustomizationSelection.has(name))recipeCustomizationSelection.delete(name);else recipeCustomizationSelection.add(name);
-    renderRecipeCustomizationIngredients();
-  }));
-  recipeCustomizationList.querySelectorAll('[data-recipe-quantity]').forEach(input=>input.addEventListener('input',()=>{
-    const name=input.dataset.recipeQuantity||'';
-    const value=Number(input.value);
-    if(Number.isFinite(value)&&value>0)recipeCustomizationNeeds[name]=value;
-    syncRecipeCustomizationActions();
-  }));
-  recipeCustomizationList.querySelectorAll('[data-recipe-quantity]').forEach(input=>input.addEventListener('change',()=>{
-    const name=input.dataset.recipeQuantity||'';
-    const value=Number(input.value);
-    if(Number.isFinite(value)&&value>0){recipeCustomizationNeeds[name]=value;return}
-    const fallback=Number(recipeQuantities()?.getRecipeEditBaseNeed?.(dish.name,name));
-    if(Number.isFinite(fallback)&&fallback>0){recipeCustomizationNeeds[name]=fallback;input.value=String(fallback)}
-    syncRecipeCustomizationActions();
-  }));
-  syncRecipeCustomizationActions();
-}
-function openRecipeCustomization(){
-  if(!recipeCustomizationDialog)return;
-  clearRecipeCustomizationFeedback();
-  loadRecipeCustomizationDish('');
-  recipeCustomizationSearch.value='';
-  if(typeof recipeCustomizationDialog.showModal==='function')recipeCustomizationDialog.showModal();
-  else recipeCustomizationDialog.setAttribute('open','');
+// « Modifier » de la fiche d'un plat ouvre directement sa recette ; Réglages ouvre la liste des plats.
+function openRecipeCustomization(name=''){
+  if(!recipeCustomizationDialog||recipeCustomizationDialog.open)return;
+  recipeCustomizationFromSheet=Boolean(name);
+  recipeCustomizationChanged=false;
+  recipeCustomizationDialog.showModal();
   recipeCustomizationDialog.focus({preventScroll:true});
-  hideRecipeCustomizationSuggestions();
-  hideRecipeCustomizationIngredientPicker();
+  if(name){loadRecipeCustomizationDish(name);return}
+  recipeCustomizationCategory='Tous';
+  recipeCustomizationFilters.scrollLeft=0;
+  setRecipeCustomizationStep('choose');
+  recipeCustomizationPicker.scrollTop=0;
 }
+// Enregistrement immédiat à chaque changement : pas de bouton à penser à toucher.
 function saveRecipeCustomization(){
   const dish=recipeCustomizationDish;
   if(!dish||!recipeCustomizationSelection.size)return;
@@ -810,11 +728,16 @@ function saveRecipeCustomization(){
   else recipeCustomizations[dish.name]=selected;
   persistRecipeCustomizations();
   recipeQuantities()?.setRecipeNeeds?.(dish.name,recipeCustomizationNeeds);
-  hideRecipeCustomizationSuggestions();
-  hideRecipeCustomizationIngredientPicker();
-  loadRecipeCustomizationDish(dish.name);
-  recipeCustomizationSearch.value=dish.name;
-  showRecipeCustomizationFeedback('Recette '+dish.name+' personnalisée');
+  recipeCustomizationChanged=true;
+  hideRecipeCustomizationUndo();
+  renderRecipeCustomizationIngredients();
+  showRecipeCustomizationFeedback('Enregistré ✓');
+}
+// Retour à la fiche restée ouverte dessous : elle reprend la recette modifiée, avec le même nombre de personnes.
+function refreshDishSheetAfterCustomization(){
+  if(!recipeCustomizationFromSheet||!recipeCustomizationChanged||!currentDish)return;
+  selectedIngredients=new Set(selectedDefaultsForDish(currentDish));
+  renderDishSheetIngredients();
 }
 function validateDishes(){
   const missing=[];
