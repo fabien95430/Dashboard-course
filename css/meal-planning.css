@@ -61,6 +61,7 @@
 .meal-plan-week .meal-plan-day.is-today b{box-shadow:none}
 .meal-plan-week .meal-plan-day b{width:30px;height:30px}
 .meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px}
+.meal-plan-back{-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
 .meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:16px;color:#1d2a22}
 .meal-plan-picker .meal-plan-week-head{justify-content:center;padding-right:0;margin:0 0 8px;min-height:0}
 .meal-plan-picker .meal-plan-week-head span{font-size:14.5px;white-space:nowrap}

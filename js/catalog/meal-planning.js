@@ -151,10 +151,12 @@ function dishImage(name){
 // Bande de 7 jours façon calendrier : lettre du jour, date dans un rond.
 // Repère au-dessus des jours (Fabien) : « Décembre – Semaine 52 », mois et numéro ISO pris au jeudi de la semaine.
 const HEAD_MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
-function weekHead(start){
+function weekHead(start,away=false){
   const thu=new Date(start+3*DAY+12*3600e3),jan4=new Date(thu.getFullYear(),0,4);
   const n=1+Math.round((weekStart(thu.getTime())-weekStart(jan4.getTime()))/(7*DAY));
-  return '<div class="meal-plan-week-head"><span>'+HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n+'</span></div>';
+  return '<div class="meal-plan-week-head"><span>'+HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n+'</span>'+
+    // Planning : retour au jour même dès qu'on a fait défiler la bande (Fabien).
+    (away?'<button type="button" class="meal-plan-back" data-plan-today>Aujourd’hui</button>':'')+'</div>';
 }
 function strip(start,{selected='',attr,count=7}){
   const t0=today();let html='';
@@ -280,6 +282,7 @@ function ensureDialog(){
 function onDialogClick(event){
   if(Date.now()<noClickUntil)return;
   if(event.target===dialog){dialog.close();return}
+  if(event.target.closest?.('[data-plan-today]')){setDayIndex(BACK_DAYS);const top=listTop();if(dialog.scrollTop>top)dialog.scrollTo({top,behavior:reducedMotion()?'auto':'smooth'});return}
   const go=event.target.closest?.('[data-plan-goto]');
   if(go){
     // Jour à moitié visible au bord droit : la bande avance jusqu'à lui, puis la liste descend à ce jour.
@@ -356,7 +359,7 @@ function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
   const start=firstDay+dayIndex*DAY,t0=today(),list=items();
-  week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(start));
+  week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(start),dayIndex!==BACK_DAYS);
   let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
@@ -407,7 +410,7 @@ function buildWeek(){
     const index=Math.max(0,Math.min(TOTAL_DAYS-7,Math.round(scroller.scrollLeft/dayStep())));
     if(index===dayIndex)return;
     dayIndex=index;
-    week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(firstDay+dayIndex*DAY));
+    week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(firstDay+dayIndex*DAY),dayIndex!==BACK_DAYS);
     // La liste suit quand la bande s'arrête (pas à chaque image du défilement).
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{render();const top=listTop();if(dialog.scrollTop>top)dialog.scrollTop=top},120);
