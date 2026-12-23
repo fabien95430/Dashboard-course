@@ -130,11 +130,17 @@ async function connectShared({newConnection=false}={}){
 }
 
 /* ---------- Interface commune ---------- */
+// Demandée dès le démarrage ; Planning et choix du jour ne s'affichent qu'une fois la feuille prête
+// (avant : tous les jours de la bande apparaissaient en vrac un instant à la première ouverture).
+let stylesReady=false,stylesPending=null;
 function ensureStyles(){
-  if(document.querySelector('link[data-meal-planning]'))return;
+  if(stylesPending)return stylesPending;
   const link=document.createElement('link');
   link.rel='stylesheet';link.href='./css/meal-planning.css?v=1037';link.dataset.mealPlanning='style';
+  // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
+  stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
+  return stylesPending;
 }
 function toast(message){
   const el=document.getElementById('toast');
@@ -195,7 +201,7 @@ function installButton(){
 let presetDay='',presetMeal='';
 // Monte le choix dans `container` ; la promesse se résout sur « Sans jour » ou « Valider ».
 function pickDay(container,{dish}={}){
-  ensureStyles();
+  if(!stylesReady)return ensureStyles().then(()=>pickDay(container,{dish}));
   let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal=presetMeal||'soir';
   presetDay='';presetMeal='';
   // Ordre de la carte : titre, Midi / Soir, puis les jours, et les boutons en bas.
@@ -262,7 +268,6 @@ let chosenDay='',dayHeld=false;
 let dialog=null,body=null,week=null,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
 function ensureDialog(){
   if(dialog)return;
-  ensureStyles();
   dialog=document.createElement('dialog');
   dialog.id='mealPlanningDialog';dialog.className='dialog settings-sheet meal-planning-dialog';dialog.tabIndex=-1;
   dialog.innerHTML='<h3><span class="settings-sheet-icon" aria-hidden="true">'+CAL_ICON+'</span><span class="settings-sheet-title">Planning</span></h3>'+
@@ -457,6 +462,7 @@ function goToDay(key){
   dialog.scrollTo({top:Math.max(0,target),behavior:reducedMotion()?'auto':'smooth'});
 }
 function openPlanning(){
+  if(!stylesReady){void ensureStyles().then(openPlanning);return}
   ensureDialog();
   if(!dialog.open)dialog.showModal();
   buildWeek();
@@ -644,6 +650,7 @@ function finishDrag(drop){
 /* ---------- Démarrage ---------- */
 function init(){
   installButton();
+  void ensureStyles();
   document.addEventListener(CHANGED_EVENT,scheduleRender);
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY)scheduleRender()});
   window.COURSES_MEAL_PLANNING=Object.freeze({
