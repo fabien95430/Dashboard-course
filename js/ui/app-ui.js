@@ -432,6 +432,9 @@ const WHATS_NEW=Object.freeze({
   1054:Object.freeze([
     'Réglez une recette pour le nombre de personnes voulu',
     'Les plats personnalisés sont signalés dans le Catalogue'
+  ]),
+  1061:Object.freeze([
+    'Planning : le jour choisi est entouré de vert'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

@@ -50,12 +50,12 @@
 /* Filet fin entre les jours et les plats (choix 1 de Fabien), effacé aux deux bouts. */
 .meal-plan-week::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,rgba(20,45,31,0),rgba(20,45,31,.16) 12%,rgba(20,45,31,.16) 88%,rgba(20,45,31,0))}
 /* Fond de la bande fixée, d'un bord à l'autre de la fenêtre (la feuille impose width:100% à ses enfants directs). */
-.meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:rgba(246,245,240,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:#f6f5f0}
 /* Une fois fixée, le fond remonte jusqu'au haut de la fenêtre : rien ne défile au-dessus de la bande. */
 /* Au repos, pas de fond : le dégradé vert de l'en-tête continue sous le mois et les jours (Fabien). */
 .meal-plan-week::before{opacity:0;transition:opacity .18s ease}
 /* Fixée : le fond descend un peu sous les jours et s'efface en fondu, au lieu de couper les plats d'un trait net. */
-.meal-plan-week.is-stuck::before{top:calc(-1 * var(--plan-pad,0px));bottom:-18px;opacity:1;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.meal-plan-week.is-stuck::before{top:calc(-1 * var(--plan-pad,0px) - 2px);bottom:-18px;opacity:1;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 /* Bande qui défile jour par jour (Fabien) : chaque jour se cale au bord gauche ; 7 jours entiers + le suivant en fondu à droite. */
 .meal-plan-scroll{margin-right:-21px;container-type:inline-size;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent)}
 .meal-plan-scroll::-webkit-scrollbar{display:none}
@@ -65,6 +65,8 @@
 .meal-plan-week .meal-plan-day{padding:0;gap:8px}
 .meal-plan-week .meal-plan-day small{color:#7d8a82;font-size:11.5px}
 .meal-plan-week .meal-plan-day b{width:38px;height:38px;font-size:19px}
+/* Jour choisi : cerclé sur fond vert pâle (choix B de Fabien). */
+.meal-plan-week .meal-plan-day.is-active b{background-color:rgba(16,112,64,.13);color:#107040;box-shadow:inset 0 0 0 1.5px #107040}
 .meal-plan-week .meal-plan-day.is-today b{background-color:#107040;color:#fff;box-shadow:none}
 .meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px}
 .meal-plan-back{-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
