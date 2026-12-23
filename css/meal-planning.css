@@ -60,14 +60,14 @@
 .meal-plan-scroll::-webkit-scrollbar{display:none}
 .meal-plan-week .meal-plan-strip{display:flex;gap:6px;width:max-content;padding-right:30px}
 .meal-plan-week .meal-plan-day{flex:0 0 calc((100cqw - 68px) / 7);scroll-snap-align:start}
-/* Bande du Planning en pastilles (choix 2 de Fabien) : une capsule blanche par jour, aujourd'hui cerclé de vert. */
-.meal-plan-week .meal-plan-day{padding:9px 0 7px;border-radius:19px;background:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px rgba(20,45,31,.07)}
-.meal-plan-week .meal-plan-day.is-today{box-shadow:inset 0 0 0 1.5px rgba(22,123,67,.45)}
-.meal-plan-week .meal-plan-day.is-today b{box-shadow:none}
-.meal-plan-week .meal-plan-day b{width:30px;height:30px}
+/* Bande du Planning façon Calendrier iPhone (choix de Fabien) : jours en simples chiffres, aujourd'hui en rond vert plein. */
+.meal-plan-week .meal-plan-day{padding:0;gap:8px}
+.meal-plan-week .meal-plan-day small{color:#7d8a82;font-size:11.5px}
+.meal-plan-week .meal-plan-day b{width:38px;height:38px;font-size:18px}
+.meal-plan-week .meal-plan-day.is-today b{background-color:#107040;color:#fff;box-shadow:none}
 .meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px}
 .meal-plan-back{-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
-.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:16px;color:#1d2a22}
+.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:19px;font-weight:700;color:#1d2a22}
 .meal-plan-picker .meal-plan-week-head{justify-content:center;padding-right:0;margin:0 0 8px;min-height:0}
 .meal-plan-picker .meal-plan-week-head span{font-size:14.5px;white-space:nowrap}
 .meal-plan-body{position:relative}

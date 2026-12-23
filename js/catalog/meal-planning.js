@@ -255,7 +255,8 @@ function pickDay(container,{dish}={}){
 /* ---------- 3. Fenêtre Planning ---------- */
 // dayIndex : premier jour visible de la bande, compté depuis `firstDay` (lundi d'il y a deux semaines).
 const BACK_DAYS=14,TOTAL_DAYS=BACK_DAYS+7*12;
-let firstDay=0,dayIndex=BACK_DAYS,scroller=null,settleTimer=0;
+// todayIndex : place du jour même ; le Planning s'ouvre dessus (Fabien), les jours passés restent à gauche.
+let firstDay=0,todayIndex=BACK_DAYS,dayIndex=BACK_DAYS,scroller=null,settleTimer=0;
 let dialog=null,body=null,week=null,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
 function ensureDialog(){
   if(dialog)return;
@@ -282,7 +283,7 @@ function ensureDialog(){
 function onDialogClick(event){
   if(Date.now()<noClickUntil)return;
   if(event.target===dialog){dialog.close();return}
-  if(event.target.closest?.('[data-plan-today]')){setDayIndex(BACK_DAYS);const top=listTop();if(dialog.scrollTop>top)dialog.scrollTo({top,behavior:reducedMotion()?'auto':'smooth'});return}
+  if(event.target.closest?.('[data-plan-today]')){setDayIndex(todayIndex);const top=listTop();if(dialog.scrollTop>top)dialog.scrollTo({top,behavior:reducedMotion()?'auto':'smooth'});return}
   const go=event.target.closest?.('[data-plan-goto]');
   if(go){
     // Jour à moitié visible au bord droit : la bande avance jusqu'à lui, puis la liste descend à ce jour.
@@ -359,7 +360,7 @@ function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
   const start=firstDay+dayIndex*DAY,t0=today(),list=items();
-  week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(start),dayIndex!==BACK_DAYS);
+  week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(start),dayIndex!==todayIndex);
   let html='';
   for(let i=0;i<7;i++){
     const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
@@ -400,6 +401,7 @@ function scheduleRender(){
    en haut quand on descend dans les plats. La liste montre les 7 jours à partir du premier jour visible. */
 function buildWeek(){
   firstDay=weekStart(Date.now())-BACK_DAYS*DAY;
+  todayIndex=Math.round((today()-firstDay)/DAY);
   week.innerHTML=weekHead(weekStart(Date.now()))+'<div class="meal-plan-scroll">'+strip(firstDay,{attr:'data-plan-goto',count:TOTAL_DAYS})+'</div>';
   scroller=week.querySelector('.meal-plan-scroll');
   week.style.setProperty('--plan-pad',getComputedStyle(dialog).paddingTop);
@@ -410,7 +412,7 @@ function buildWeek(){
     const index=Math.max(0,Math.min(TOTAL_DAYS-7,Math.round(scroller.scrollLeft/dayStep())));
     if(index===dayIndex)return;
     dayIndex=index;
-    week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(firstDay+dayIndex*DAY),dayIndex!==BACK_DAYS);
+    week.querySelector('.meal-plan-week-head').outerHTML=weekHead(weekStart(firstDay+dayIndex*DAY),dayIndex!==todayIndex);
     // La liste suit quand la bande s'arrête (pas à chaque image du défilement).
     clearTimeout(settleTimer);
     settleTimer=setTimeout(()=>{render();const top=listTop();if(dialog.scrollTop>top)dialog.scrollTop=top},120);
@@ -433,7 +435,7 @@ function openPlanning(){
   ensureDialog();
   if(!dialog.open)dialog.showModal();
   buildWeek();
-  setDayIndex(BACK_DAYS,true);
+  setDayIndex(todayIndex,true);
   render();
   dialog.focus({preventScroll:true});
   dialog.scrollTop=0;
