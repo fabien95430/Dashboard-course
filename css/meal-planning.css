@@ -3,11 +3,12 @@
 
 /* Bande de 7 jours façon calendrier : lettre du jour, puis la date dans un rond. */
 .meal-plan-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.meal-plan-day{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d2a22;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
-.settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Arial,sans-serif}
+.meal-plan-day{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d2a22;font-family:"Baskerville","Iowan Old Style",Georgia,serif}
+/* Jours en Baskerville, comme tout le reste des fenêtres (Fabien : « même police pour tous »). */
+.settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:"Baskerville","Iowan Old Style",Georgia,serif}
 /* Lettres en vert, dates en noir (Fabien). */
 .meal-plan-day small{color:#1f6b40;font-size:12px;font-weight:700}
-.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:650;background-color:transparent;transition:background-color .18s,color .18s}
+.meal-plan-day b{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:700;background-color:transparent;transition:background-color .18s,color .18s}
 .meal-plan-day.is-today b{color:#167b43;box-shadow:inset 0 0 0 1.5px rgba(22,123,67,.35)}
 /* Couleur unie (pas de dégradé) : la sélection s'anime en fondu, sans flash sur iPhone. */
 .meal-plan-day.is-active b{background-color:#107040;color:#fff}
@@ -58,12 +59,12 @@
 /* Bande qui défile jour par jour (Fabien) : chaque jour se cale au bord gauche ; 7 jours entiers + le suivant en fondu à droite. */
 .meal-plan-scroll{margin-right:-21px;container-type:inline-size;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent)}
 .meal-plan-scroll::-webkit-scrollbar{display:none}
-.meal-plan-week .meal-plan-strip{display:flex;gap:6px;width:max-content;padding-right:30px}
+.meal-plan-week .meal-plan-strip{display:flex;gap:6px;width:max-content;padding:2px 30px 3px 0}
 .meal-plan-week .meal-plan-day{flex:0 0 calc((100cqw - 68px) / 7);scroll-snap-align:start}
 /* Bande du Planning façon Calendrier iPhone (choix de Fabien) : jours en simples chiffres, aujourd'hui en rond vert plein. */
 .meal-plan-week .meal-plan-day{padding:0;gap:8px}
 .meal-plan-week .meal-plan-day small{color:#7d8a82;font-size:11.5px}
-.meal-plan-week .meal-plan-day b{width:38px;height:38px;font-size:18px}
+.meal-plan-week .meal-plan-day b{width:38px;height:38px;font-size:19px}
 .meal-plan-week .meal-plan-day.is-today b{background-color:#107040;color:#fff;box-shadow:none}
 .meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px}
 .meal-plan-back{-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
