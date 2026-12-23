@@ -79,10 +79,13 @@ test('ajout d’un plat en deux temps : carte du jour, puis « Sélection valid�
   assert.match(read('css/dish-detail.css'),/#dishDialog\.is-plan-choice \.dish-plan-layer\{animation:dishConfirmFeedback \.48s/,'même entrée');
   const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
   // v1038 : une place « Midi » ou « Soir » du Planning impose son repas ; sinon Soir par défaut.
-  assert.match(picker,/let day=presetDay&&presetDay>=iso\(today\(\)\)\?presetDay:'',meal=presetMeal\|\|'soir';/,'Soir par défaut, aucun jour imposé');
-  assert.match(picker,/<button type="button" data-meal="midi">Midi<\/button><button type="button" data-meal="soir">Soir<\/button>/,'Midi et Soir visibles dès l’ouverture');
+  assert.match(picker,/let day=presetDay&&days\.includes\(presetDay\)\?presetDay:'',meal=presetMeal\|\|'soir';/,'Soir par défaut');
+  assert.match(picker,/if\(!day\)day=days\.find\(key=>!slotTaken\(key,meal\)\)\|\|days\[0\];/,'roulette posée sur le premier jour libre');
+  assert.match(picker,/line\('data-meal','midi','Midi'\)\+line\('data-meal','soir','Soir'\)/,'Midi et Soir visibles dès l’ouverture');
   assert.match(picker,/data-plan-action="none">Sans jour<\/button>/);
-  assert.match(picker,/ok\.disabled=!day;/,'Valider reste grisé sans jour');
+  assert.match(picker,/ok\.disabled=slotTaken\(day,meal\);/,'un repas déjà prévu ne se valide pas');
+  assert.match(css,/\.meal-plan-wheel\{[^}]*scroll-snap-type:y mandatory/,'la roulette s’arrête toujours sur une ligne');
+  assert.match(css,/\.meal-plan-wheel button\[data-meal="midi"\]\.is-active\{color:#a8730f\}/,'Midi en doré');
 });
 
 test('fenêtre Planning : une ligne par plat, badge Midi doré ou Soir vert, aucun rebond au déplacement',()=>{

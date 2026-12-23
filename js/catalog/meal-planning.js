@@ -136,7 +136,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1063';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1064';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
@@ -162,11 +162,11 @@ function weekLabel(start){
   const n=1+Math.round((weekStart(thu.getTime())-weekStart(jan4.getTime()))/(7*DAY));
   return HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n;
 }
-function strip(start,{selected='',attr,count=7}){
+function strip(start,{attr,count}){
   const t0=today();let html='';
   for(let i=0;i<count;i++){
     const t=start+i*DAY,key=iso(t),d=new Date(t);
-    html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(t<t0?' is-past':'')+(key===selected?' is-active':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
+    html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(t<t0?' is-past':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
       ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
   }
   return '<div class="meal-plan-strip">'+html+'</div>';
@@ -197,57 +197,58 @@ function installButton(){
 
 /* ---------- 2. Choix du jour dans « Sélection validée » ---------- */
 let presetDay='',presetMeal='';
+// Roulette façon réveil de l'iPhone (choix D de Fabien) : les jours à gauche, Midi / Soir à droite, la ligne du
+// milieu est le choix. Tourner ou toucher une ligne ; chaque colonne s'arrête toujours sur une ligne.
 // Monte le choix dans `container` ; la promesse se résout sur « Sans jour » ou « Valider ».
 function pickDay(container,{dish}={}){
   if(!stylesReady)return ensureStyles().then(()=>pickDay(container,{dish}));
-  let day=presetDay&&presetDay>=iso(today())?presetDay:'',meal=presetMeal||'soir';
+  const first=today(),meals=['midi','soir'];
+  // D'aujourd'hui au dernier jour de la bande du Planning (midi de chaque jour : sans effet du changement d'heure).
+  const count=TOTAL_DAYS-BACK_DAYS-Math.round((first-weekStart(first))/DAY);
+  const days=Array.from({length:count},(_,i)=>iso(first+i*DAY+DAY/2));
+  let day=presetDay&&days.includes(presetDay)?presetDay:'',meal=presetMeal||'soir';
   presetDay='';presetMeal='';
-  // Ordre de la carte : titre, Midi / Soir, puis les jours, et les boutons en bas.
+  // Sans jour imposé par le Planning : premier jour où ce repas est encore libre.
+  if(!day)day=days.find(key=>!slotTaken(key,meal))||days[0];
+  const line=(attr,value,label)=>'<button type="button" '+attr+'="'+value+'">'+esc(label)+'</button>';
   container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title">Planning des repas</strong>'+
-    '<div class="meal-plan-meals" role="group" aria-label="Repas"><button type="button" data-meal="midi">Midi</button><button type="button" data-meal="soir">Soir</button></div>'+
-    '<div class="meal-plan-picker-days"></div>'+
+    '<div class="meal-plan-wheels"><div class="meal-plan-wheel" role="group" aria-label="Jour">'+
+      days.map(key=>line('data-plan-day',key,capitalize(dayLabel(key))+' '+MONTHS[new Date(fromIso(key)).getMonth()])).join('')+'</div>'+
+    '<div class="meal-plan-wheel" role="group" aria-label="Repas">'+line('data-meal','midi','Midi')+line('data-meal','soir','Soir')+'</div></div>'+
     '<div class="meal-plan-actions"><button type="button" data-plan-action="none">Sans jour</button><button type="button" data-plan-action="ok">Valider</button></div></div>';
   const ok=container.querySelector('[data-plan-action="ok"]');
-  // Bande dessinée une seule fois : un toucher ne fait que déplacer la sélection. La reconstruire à chaque
-  // toucher laissait sur iPhone des restes de l'ombre du rond sous la carte floutée.
-  // Même semaine que le Planning (lundi → dimanche) ; glisser la bande change de semaine, comme dans le Planning.
-  // (Avant : les 7 jours à partir d'aujourd'hui, d'où un 28 possible ici mais absent du Planning.)
-  const days=container.querySelector('.meal-plan-picker-days');
-  let shown=day?Math.max(0,Math.round((weekStart(new Date(day+'T12:00').getTime())-weekStart(Date.now()))/(7*DAY))):0,swipeAt=null,noDayClick=0;
-  const drawWeek=()=>{const start=weekStart(Date.now())+shown*7*DAY;days.innerHTML='<div class="meal-plan-week-head"><span>'+weekLabel(start)+'</span></div>'+strip(start,{selected:day,attr:'data-plan-day'})};
-  drawWeek();
-  days.addEventListener('pointerdown',event=>{swipeAt={x:event.clientX,y:event.clientY}});
-  days.addEventListener('pointerup',event=>{
-    if(!swipeAt)return;
-    const dx=event.clientX-swipeAt.x,dy=event.clientY-swipeAt.y;swipeAt=null;
-    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){shown=Math.max(0,shown+(dx<0?1:-1));noDayClick=Date.now()+300;drawWeek();paint()}
-  });
-  // Un seul plat le midi et un seul le soir par jour (Fabien) : un jour dont ce repas est déjà prévu est grisé.
+  const [dayWheel,mealWheel]=container.querySelectorAll('.meal-plan-wheel');
+  const rowHeight=wheel=>wheel.firstElementChild.offsetHeight||1;
+  const turnTo=(wheel,index,smooth)=>wheel.scrollTo({top:index*rowHeight(wheel),behavior:smooth&&!reducedMotion()?'smooth':'auto'});
+  // Un seul plat le midi et un seul le soir par jour (Fabien) : un jour dont ce repas est déjà prévu est grisé
+  // et ne se valide pas.
   const paint=()=>{
-    const taken=new Set(items().filter(item=>item.meal===meal).map(item=>item.day));
-    if(taken.has(day))day='';
-    container.querySelectorAll('[data-plan-day]').forEach(button=>{
-      button.classList.toggle('is-active',button.dataset.planDay===day);
-      if(button.dataset.planDay>=iso(today()))button.disabled=taken.has(button.dataset.planDay);
+    dayWheel.querySelectorAll('button').forEach(button=>{
+      const active=button.dataset.planDay===day;
+      button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+      button.classList.toggle('is-taken',slotTaken(button.dataset.planDay,meal));
     });
-    container.querySelector('.meal-plan-meals').dataset.active=meal;
-    container.querySelectorAll('[data-meal]').forEach(button=>{
+    mealWheel.querySelectorAll('button').forEach(button=>{
       const active=button.dataset.meal===meal;
       button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
     });
-    ok.disabled=!day;
+    ok.disabled=slotTaken(day,meal);
+    ok.textContent=ok.disabled?'Déjà prévu':'Valider';
   };
+  const follow=(wheel,values,choose)=>wheel.addEventListener('scroll',()=>{
+    choose(values[Math.max(0,Math.min(values.length-1,Math.round(wheel.scrollTop/rowHeight(wheel))))]);
+  },{passive:true});
   paint();
+  turnTo(dayWheel,days.indexOf(day));turnTo(mealWheel,meals.indexOf(meal));
+  follow(dayWheel,days,value=>{if(value!==day){day=value;paint()}});
+  follow(mealWheel,meals,value=>{if(value!==meal){meal=value;paint()}});
   return new Promise(resolve=>{
     container.addEventListener('click',event=>{
-      const dayButton=event.target.closest?.('[data-plan-day]');
-      if(dayButton&&Date.now()<noDayClick)return;
-      if(dayButton){day=day===dayButton.dataset.planDay?'':dayButton.dataset.planDay;window.CoursesHaptics?.vibrate?.(6);paint();return}
-      const mealButton=event.target.closest?.('[data-meal]');
-      if(mealButton){meal=mealButton.dataset.meal;paint();return}
+      const row=event.target.closest?.('.meal-plan-wheel button');
+      if(row){window.CoursesHaptics?.vibrate?.(6);turnTo(row.parentElement,[...row.parentElement.children].indexOf(row),true);return}
       const action=event.target.closest?.('[data-plan-action]');
       if(!action||action.disabled)return;
-      if(action.dataset.planAction==='ok'&&day&&dish&&!slotTaken(day,meal)){
+      if(action.dataset.planAction==='ok'&&dish&&!slotTaken(day,meal)){
         addItem(dish,day,meal);
         // Texte repris sous « Sélection validée » (js/catalog/dishes-ui.js).
         resolve({day,meal,label:'Prévu '+dayLabel(day)+mealLabel(meal)});

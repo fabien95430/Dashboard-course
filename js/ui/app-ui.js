@@ -108,8 +108,8 @@ function syncPageVersions(){
         letter-spacing:-.01em;
       }
       html #dishDialog .dish-confirm-feedback-layer{
-        width:min(calc(100vw - 58px),286px)!important;
-        padding:26px 24px 23px!important;
+        width:var(--dish-card-width,min(calc(100vw - 58px),286px))!important;
+        padding:var(--dish-card-padding,26px 24px 23px)!important;
         gap:9px!important;
         border:1px solid rgba(255,255,255,.88)!important;
         border-radius:30px!important;
@@ -435,6 +435,9 @@ const WHATS_NEW=Object.freeze({
   ]),
   1061:Object.freeze([
     'Planning : le jour choisi est entouré de vert'
+  ]),
+  1064:Object.freeze([
+    'Jour d’un plat : une roulette, comme le réveil de l’iPhone'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';
