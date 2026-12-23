@@ -165,6 +165,16 @@ test('Planning : le jour choisi est cerclé, distinct du rond plein d’aujourd�
   assert.match(css,/\.meal-plan-week \.meal-plan-day\.is-active b\{[^}]*box-shadow:inset 0 0 0 1\.5px #107040\}/);
   assert.ok(css.indexOf('.meal-plan-week .meal-plan-day.is-today b{')>css.indexOf('.meal-plan-week .meal-plan-day.is-active b{'),'aujourd’hui garde le rond plein');
   assert.match(source,/dayHeld=true;chooseDay\(key\);/);
-  assert.match(source,/listTop\(\)-1\);followDay\(\)\}/);
+  assert.match(source,/dialog\.scrollTop>1\);followDay\(\)\}/);
   assert.match(source,/const target=dialog\.scrollTop\+block\.getBoundingClientRect\(\)\.top-stuckBottom-6;/);
+});
+
+test('Planning : mois et semaine en sous-titre d’un en-tête fixe, avec « Aujourd’hui » à droite',()=>{
+  const start=source.indexOf('dialog.innerHTML='),shell=source.slice(start,source.indexOf('document.body.appendChild(dialog)',start));
+  const week=shell.slice(shell.indexOf('class="meal-plan-week"'),shell.indexOf('class="meal-plan-body"'));
+  for(const part of ['settings-sheet-title">Planning<','class="meal-plan-when"','data-plan-today hidden','class="meal-plan-scroll"'])assert.ok(week.includes(part),part+' dans l’en-tête fixe');
+  assert.doesNotMatch(source,/Vos plats de la semaine/);
+  assert.match(source,/'\.meal-plan-when'\)\.textContent=weekLabel\(/);
+  assert.match(source,/'\[data-plan-today\]'\)\.hidden=dayIndex===todayIndex/);
+  assert.match(css,/\.meal-plan-week\{position:sticky;top:0;/);
 });
