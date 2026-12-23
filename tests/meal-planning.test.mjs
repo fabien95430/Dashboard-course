@@ -20,14 +20,15 @@ function memoryStorage(initial={}){
   return {values,getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
 }
 function loadModule({storage=memoryStorage(),client=null}={}){
-  const events=[];
+  const events=[],created=[],head=[];
   class CustomEvent{constructor(type,init){this.type=type;this.detail=init?.detail}}
-  const document={readyState:'complete',getElementById:()=>null,querySelector:()=>null,addEventListener(){},dispatchEvent:event=>events.push(event),head:{appendChild(){}}};
+  const document={readyState:'complete',getElementById:()=>null,querySelector:()=>null,addEventListener(){},dispatchEvent:event=>events.push(event),
+    createElement:tag=>{const element={tag,dataset:{}};created.push(element);return element},head:{appendChild:element=>head.push(element)}};
   const window={COURSES_HA_CLIENT:client,addEventListener(){}};
   const context={window,document,localStorage:storage,CustomEvent,setTimeout,clearTimeout,console};
   vm.createContext(context);
   vm.runInContext(source,context);
-  return {api:window.COURSES_MEAL_PLANNING,storage,events};
+  return {api:window.COURSES_MEAL_PLANNING,storage,events,created,head};
 }
 function haClient(rows){
   const calls=[];
@@ -54,6 +55,17 @@ test('Catalogue : un bouton « ••• » qui s’ouvre en tuile autour de Pla
   assert.match(read('js/catalog/purchase-intelligence.js'),/document\.getElementById\('catalogActions'\)\|\|document\.querySelector\('#catalogView \.page-header-actions'\)/);
   assert.match(source,/planningButton\.className='icon-btn catalog-actions-item catalog-actions-planning';/);
   assert.match(read('css/styles.css'),/\.catalog-actions\.is-open \.catalog-actions-tile\{top:-5px;right:-5px;width:118px;height:56px;/);
+});
+
+test('feuille de style demandée au démarrage : ni Planning ni choix du jour affichés avant qu’elle soit prête',()=>{
+  const {api,created,head}=loadModule();
+  assert.equal(head.length,1);
+  assert.match(head[0].href,/^\.\/css\/meal-planning\.css\?v=\d+$/);
+  const container={innerHTML:''};
+  api.open();void api.pickDay(container,{dish:'Raclette'});
+  assert.deepEqual(created.map(element=>element.tag),['link'],'aucune fenêtre créée, une seule feuille demandée');
+  assert.equal(container.innerHTML,'');
+  assert.match(source,/link\.onload=link\.onerror=\(\)=>\{stylesReady=true;resolve\(\)\}/,'un échec de chargement ne bloque pas l’ouverture');
 });
 
 test('ajout d’un plat en deux temps : carte du jour, puis « Sélection validée », sans bloquer l’ajout à Ma liste',()=>{
