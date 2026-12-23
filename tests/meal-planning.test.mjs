@@ -148,3 +148,11 @@ test('familles : le planning voyage dans les préférences du foyer et se repren
   assert.equal(run('C','A','B').value,'C','une modification locale pas encore envoyée l’emporte');
   assert.equal(run(null,undefined,'B').value,'B','premier planning reçu sur ce téléphone');
 });
+
+test('Planning : le jour choisi est cerclé, distinct du rond plein d’aujourd’hui, et suit la liste',()=>{
+  assert.match(css,/\.meal-plan-week \.meal-plan-day\.is-active b\{[^}]*box-shadow:inset 0 0 0 1\.5px #107040\}/);
+  assert.ok(css.indexOf('.meal-plan-week .meal-plan-day.is-today b{')>css.indexOf('.meal-plan-week .meal-plan-day.is-active b{'),'aujourd’hui garde le rond plein');
+  assert.match(source,/dayHeld=true;chooseDay\(key\);/);
+  assert.match(source,/listTop\(\)-1\);followDay\(\)\}/);
+  assert.match(source,/const target=dialog\.scrollTop\+block\.getBoundingClientRect\(\)\.top-stuckBottom-6;/);
+});

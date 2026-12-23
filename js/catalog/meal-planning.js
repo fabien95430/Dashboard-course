@@ -257,6 +257,8 @@ function pickDay(container,{dish}={}){
 const BACK_DAYS=14,TOTAL_DAYS=BACK_DAYS+7*12;
 // todayIndex : place du jour même ; le Planning s'ouvre dessus (Fabien), les jours passés restent à gauche.
 let firstDay=0,todayIndex=BACK_DAYS,dayIndex=BACK_DAYS,scroller=null,settleTimer=0;
+// chosenDay : jour cerclé dans la bande. dayHeld : jour touché, gardé jusqu'au prochain geste (les derniers jours ne montent pas jusqu'en haut).
+let chosenDay='',dayHeld=false;
 let dialog=null,body=null,week=null,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
 function ensureDialog(){
   if(dialog)return;
@@ -268,7 +270,9 @@ function ensureDialog(){
   document.body.appendChild(dialog);
   body=dialog.querySelector('.meal-plan-body');week=dialog.querySelector('.meal-plan-week');
   dialog.addEventListener('click',onDialogClick);
-  dialog.addEventListener('scroll',()=>week.classList.toggle('is-stuck',dialog.scrollTop>=listTop()-1),{passive:true});
+  dialog.addEventListener('scroll',()=>{week.classList.toggle('is-stuck',dialog.scrollTop>=listTop()-1);followDay()},{passive:true});
+  dialog.addEventListener('pointerdown',()=>{dayHeld=false});
+  dialog.addEventListener('wheel',()=>{dayHeld=false},{passive:true});
   dialog.addEventListener('pointerdown',press);
   dialog.addEventListener('pointermove',pointerMove);
   dialog.addEventListener('pointerup',pointerEnd);
@@ -392,6 +396,7 @@ function render(){
   body.innerHTML=html;
   body.querySelectorAll('img').forEach(img=>{const old=kept.get(img.getAttribute('src'))?.shift();if(old)img.replaceWith(old)});
   fitNames();
+  followDay();
 }
 function scheduleRender(){
   if(renderFrame||!dialog?.open)return;
@@ -403,6 +408,7 @@ function buildWeek(){
   firstDay=weekStart(Date.now())-BACK_DAYS*DAY;
   todayIndex=Math.round((today()-firstDay)/DAY);
   week.innerHTML=weekHead(weekStart(Date.now()))+'<div class="meal-plan-scroll">'+strip(firstDay,{attr:'data-plan-goto',count:TOTAL_DAYS})+'</div>';
+  chosenDay='';dayHeld=false;
   scroller=week.querySelector('.meal-plan-scroll');
   week.style.setProperty('--plan-pad',getComputedStyle(dialog).paddingTop);
   // La feuille de style du Planning peut arriver après l'ouverture (ou l'écran tourner) : la largeur des jours change,
@@ -426,9 +432,28 @@ function setDayIndex(index,instant){
 }
 // Hauteur de défilement à laquelle la bande se fixe en haut : la liste commence juste dessous.
 function listTop(){const intro=dialog.querySelector('.dialog-intro');return intro.offsetTop+intro.offsetHeight+parseFloat(getComputedStyle(week).marginTop)}
+// Jour choisi cerclé dans la bande (choix B de Fabien) ; aujourd'hui garde son rond plein.
+function chooseDay(key){
+  if(key===chosenDay)return;
+  chosenDay=key;
+  week.querySelectorAll('[data-plan-goto]').forEach(button=>{
+    const active=button.dataset.planGoto===key;
+    button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+  });
+}
+// Au défilement, le cercle suit le jour affiché en haut de la liste.
+function followDay(){
+  if(dayHeld)return;
+  const line=week.getBoundingClientRect().bottom+24,blocks=[...body.querySelectorAll('.meal-plan-block')];
+  const block=blocks.filter(item=>item.getBoundingClientRect().top<=line).pop()||blocks[0];
+  if(block)chooseDay(block.dataset.day);
+}
 function goToDay(key){
   const block=dialog.querySelector('.meal-plan-block[data-day="'+key+'"]');if(!block)return;
-  const target=dialog.scrollTop+block.getBoundingClientRect().top-week.getBoundingClientRect().bottom-6;
+  dayHeld=true;chooseDay(key);
+  // Bas de la bande une fois fixée, même si l'en-tête est encore visible au moment du toucher.
+  const stuckBottom=dialog.getBoundingClientRect().top+dialog.clientTop+parseFloat(getComputedStyle(dialog).paddingTop)+week.offsetHeight;
+  const target=dialog.scrollTop+block.getBoundingClientRect().top-stuckBottom-6;
   dialog.scrollTo({top:Math.max(0,target),behavior:reducedMotion()?'auto':'smooth'});
 }
 function openPlanning(){
