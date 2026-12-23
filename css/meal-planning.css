@@ -46,7 +46,12 @@
 .meal-planning-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .meal-planning-dialog:focus{outline:none}
 .meal-planning-dialog .settings-sheet-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.meal-plan-week{position:sticky;top:0;z-index:6;margin-top:12px;margin-bottom:14px;padding:8px 0 14px}
+.meal-plan-week{position:sticky;top:0;z-index:6;margin-bottom:14px;padding:0 0 14px}
+/* Poignée de la feuille : dans l'en-tête fixe, elle reste visible quand les plats défilent. */
+.meal-planning-dialog::before{display:none}
+.meal-plan-week h3::before{content:"";position:absolute;top:-32px;left:50%;transform:translateX(-50%);width:38px;height:5px;border-radius:4px;background:rgba(126,135,129,.51)}
+/* Mois et semaine en sous-titre de « Planning » (Fabien). */
+.meal-plan-when{margin:0 0 22px;padding-left:58px;color:#4a6053;font-size:14.5px;font-weight:700;line-height:20px;white-space:nowrap}
 /* Filet fin entre les jours et les plats (choix 1 de Fabien), effacé aux deux bouts. */
 .meal-plan-week::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,rgba(20,45,31,0),rgba(20,45,31,.16) 12%,rgba(20,45,31,.16) 88%,rgba(20,45,31,0))}
 /* Fond de la bande fixée, d'un bord à l'autre de la fenêtre (la feuille impose width:100% à ses enfants directs). */
@@ -68,11 +73,11 @@
 /* Jour choisi : cerclé sur fond vert pâle (choix B de Fabien). */
 .meal-plan-week .meal-plan-day.is-active b{background-color:rgba(16,112,64,.13);color:#107040;box-shadow:inset 0 0 0 1.5px #107040}
 .meal-plan-week .meal-plan-day.is-today b{background-color:#107040;color:#fff;box-shadow:none}
-.meal-plan-week-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;margin:0 0 8px}
-.meal-plan-back{-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
-.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:19px;font-weight:700;color:#1d2a22}
-.meal-plan-picker .meal-plan-week-head{justify-content:center;padding-right:0;margin:0 0 8px;min-height:0}
-.meal-plan-picker .meal-plan-week-head span{font-size:14.5px;white-space:nowrap}
+.meal-plan-back{position:absolute;top:7px;right:0;-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
+/* Très petit écran (320 px) : « Aujourd'hui » monte à hauteur du titre, sans toucher le mois. */
+@media(max-width:350px){.meal-plan-back{top:-5px}}
+.meal-plan-week-head{display:flex;align-items:center;justify-content:center;margin:0 0 8px}
+.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:14.5px;font-weight:700;color:#1d2a22;white-space:nowrap}
 .meal-plan-body{position:relative}
 .meal-plan-block{position:relative}
 .meal-plan-block h4{margin:18px 2px 8px;color:#1d2a22;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase;transition:color .2s ease}
