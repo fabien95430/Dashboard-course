@@ -16,10 +16,10 @@
 
 /* Premier temps de l'ajout d'un plat : carte du jour, même entrée que « Sélection validée » (js/catalog/dishes-ui.js). */
 .meal-plan-picker{width:100%;display:flex;flex-direction:column}
-/* Titre fixe « Planning des repas », sans ligne du jour dessous (Fabien) ; croix dorée sur la même ligne, à droite. */
+/* Titre fixe « Planning des repas », sans ligne du jour dessous (Fabien) ; croix dorée à mi-chemin entre le titre et le filet du cadre, à la hauteur des minuscules. */
 .meal-plan-picker-title{display:block;text-align:center;font-family:var(--serif)}
 .meal-plan-picker .whats-new-rule{margin:10px auto 6px}
-.meal-plan-picker-close{-webkit-tap-highlight-color:transparent;position:absolute;top:22px;right:5px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--gold)}
+.meal-plan-picker-close{-webkit-tap-highlight-color:transparent;position:absolute;top:25px;right:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--gold)}
 .meal-plan-picker-close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 /* Roulette du jour et du repas, façon réveil de l'iPhone (choix D de Fabien) : 3 lignes de 38 px, celle du milieu,
    entre deux filets dorés, est choisie. Midi en doré, Soir en vert. Une ligne pâle = repas déjà prévu ce jour-là. */
