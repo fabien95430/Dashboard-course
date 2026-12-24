@@ -429,10 +429,9 @@
 /* Seulement la ligne « Prévu … » de « Sélection validée », pas les lettres des jours du popup. */
 #dishDialog .dish-confirm-feedback-layer>small{color:#718078;font-size:12px;line-height:1.2;font-weight:650}
 #dishDialog .dish-confirm-feedback-layer>small[hidden]{display:none}
-/* Choix du jour puis « Sélection validée » : deux cartes sur un fond flouté. */
-#dishDialog .dish-confirm-feedback-layer{width:min(82vw,300px);height:288px;justify-content:center}
-/* Carte de la roulette : plus large et à sa propre hauteur (largeur et marges lues par js/ui/app-ui.js). */
-#dishDialog .dish-plan-layer{--dish-card-width:min(calc(100vw - 40px),362px);--dish-card-padding:24px 16px 18px;height:auto}
+/* Choix du jour puis « Sélection validée » : deux cartes de même taille, habillées comme « Nouveautés » (js/ui/app-ui.js), sur un fond flouté. */
+#dishDialog .dish-confirm-feedback-layer{width:min(calc(100vw - 40px),300px);height:274px;justify-content:center}
+#dishDialog .dish-confirm-feedback-layer>.whats-new-rule{margin:10px auto}
 #dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{content:'';position:fixed;inset:0;z-index:29;background:rgba(244,247,242,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;animation:dishConfirmBlur .24s ease both}
 @keyframes dishConfirmBlur{from{opacity:0}to{opacity:1}}
 /* Premier temps : choix du jour (js/catalog/meal-planning.js), même entrée que « Sélection validée ». */
@@ -440,7 +439,7 @@
 #dishDialog .dish-plan-layer{gap:0;pointer-events:auto;will-change:transform;-webkit-transform-style:flat}
 #dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{will-change:opacity;transform:translateZ(0)}
 #dishDialog.is-plan-choice .dish-plan-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
-#dishDialog.is-plan-choice .dish-plan-layer.is-leaving{animation:dishPlanLeave .16s ease both}
+#dishDialog.is-plan-choice .dish-plan-layer.is-leaving{pointer-events:none;animation:dishPlanLeave .16s ease both}
 @keyframes dishPlanLeave{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
 #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer{animation:dishConfirmFeedback .48s cubic-bezier(.18,.82,.2,1) both}
 #dishDialog:is(.is-confirm-feedback,.is-plan-choice) .dish-sheet-list,
@@ -464,4 +463,5 @@ html.is-dish-background-sync #dishes .dish-card{pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){
   #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer,#dishDialog.is-plan-choice .dish-plan-layer{animation:none;opacity:1;transform:translate(-50%,-50%)}
+  #dishDialog .dish-confirm-feedback-layer .whats-new-rule>*{animation:none}
 }

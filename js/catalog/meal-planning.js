@@ -136,7 +136,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1064';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1065';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
@@ -199,7 +199,8 @@ function installButton(){
 let presetDay='',presetMeal='';
 // Roulette façon réveil de l'iPhone (choix D de Fabien) : les jours à gauche, Midi / Soir à droite, la ligne du
 // milieu est le choix. Tourner ou toucher une ligne ; chaque colonne s'arrête toujours sur une ligne.
-// Monte le choix dans `container` ; la promesse se résout sur « Sans jour » ou « Valider ».
+// Monte le choix dans `container` ; la promesse se résout sur « Sans jour » (null), « Valider » (jour prévu)
+// ou la croix ({cancelled:true} : rien n'est ajouté).
 function pickDay(container,{dish}={}){
   if(!stylesReady)return ensureStyles().then(()=>pickDay(container,{dish}));
   const first=today(),meals=['midi','soir'];
@@ -207,11 +208,12 @@ function pickDay(container,{dish}={}){
   const count=TOTAL_DAYS-BACK_DAYS-Math.round((first-weekStart(first))/DAY);
   const days=Array.from({length:count},(_,i)=>iso(first+i*DAY+DAY/2));
   let day=presetDay&&days.includes(presetDay)?presetDay:'',meal=presetMeal||'soir';
-  presetDay='';presetMeal='';
   // Sans jour imposé par le Planning : premier jour où ce repas est encore libre.
   if(!day)day=days.find(key=>!slotTaken(key,meal))||days[0];
   const line=(attr,value,label)=>'<button type="button" '+attr+'="'+value+'">'+esc(label)+'</button>';
   container.innerHTML='<div class="meal-plan-picker"><strong class="meal-plan-picker-title">Planning des repas</strong>'+
+    '<button type="button" class="meal-plan-picker-close" data-plan-action="close" aria-label="Fermer"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 1.5l11 11M12.5 1.5l-11 11"/></svg></button>'+
+    '<div class="whats-new-rule" aria-hidden="true"><span></span><b></b><span></span></div>'+
     '<div class="meal-plan-wheels"><div class="meal-plan-wheel" role="group" aria-label="Jour">'+
       days.map(key=>line('data-plan-day',key,capitalize(dayLabel(key))+' '+MONTHS[new Date(fromIso(key)).getMonth()])).join('')+'</div>'+
     '<div class="meal-plan-wheel" role="group" aria-label="Repas">'+line('data-meal','midi','Midi')+line('data-meal','soir','Soir')+'</div></div>'+
@@ -248,6 +250,9 @@ function pickDay(container,{dish}={}){
       if(row){window.CoursesHaptics?.vibrate?.(6);turnTo(row.parentElement,[...row.parentElement.children].indexOf(row),true);return}
       const action=event.target.closest?.('[data-plan-action]');
       if(!action||action.disabled)return;
+      // Croix : le jour imposé par le Planning est gardé pour un nouvel essai depuis la même fiche.
+      if(action.dataset.planAction==='close'){resolve({cancelled:true});return}
+      presetDay='';presetMeal='';
       if(action.dataset.planAction==='ok'&&dish&&!slotTaken(day,meal)){
         addItem(dish,day,meal);
         // Texte repris sous « Sélection validée » (js/catalog/dishes-ui.js).

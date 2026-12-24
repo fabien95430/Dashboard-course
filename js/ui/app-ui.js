@@ -108,12 +108,12 @@ function syncPageVersions(){
         letter-spacing:-.01em;
       }
       html #dishDialog .dish-confirm-feedback-layer{
-        width:var(--dish-card-width,min(calc(100vw - 58px),286px))!important;
-        padding:var(--dish-card-padding,26px 24px 23px)!important;
-        gap:9px!important;
-        border:1px solid rgba(255,255,255,.88)!important;
-        border-radius:30px!important;
-        background:linear-gradient(158deg,rgba(255,255,255,.985) 0%,rgba(244,249,246,.965) 58%,rgba(238,247,241,.95) 100%)!important;
+        width:min(calc(100vw - 40px),300px)!important;
+        padding:26px 22px 22px!important;
+        gap:0!important;
+        border:0!important;
+        border-radius:32px!important;
+        background:linear-gradient(180deg,#fffffd,#f8f6ef)!important;
         box-shadow:0 30px 80px rgba(18,48,31,.22),0 9px 24px rgba(33,82,54,.12),inset 0 1px 0 rgba(255,255,255,.95),0 0 0 200vmax rgba(17,42,29,.095)!important;
         -webkit-backdrop-filter:blur(30px) saturate(145%)!important;
         backdrop-filter:blur(30px) saturate(145%)!important;
@@ -122,46 +122,45 @@ function syncPageVersions(){
       html #dishDialog .dish-confirm-feedback-layer::before{
         content:'';
         position:absolute;
-        inset:1px;
-        border-radius:29px;
-        background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 42%);
+        inset:7px;
+        border-radius:26px;
+        border:1px solid var(--gold-hairline);
         pointer-events:none;
       }
       html #dishDialog .dish-confirm-feedback-mark{
         position:relative!important;
         width:64px!important;
         height:64px!important;
-        margin-bottom:3px!important;
-        background:linear-gradient(145deg,#28aa68 0%,#117c4b 72%,#0b6f42 100%)!important;
-        box-shadow:0 13px 30px rgba(17,124,75,.28),inset 0 1px 0 rgba(255,255,255,.32),0 0 0 7px rgba(31,151,89,.075)!important;
-        font-size:31px!important;
-        font-weight:850!important;
+        margin-bottom:20px!important;
+        background:var(--deep-green-button)!important;
+        box-shadow:0 0 0 6px #fdfcf8,0 0 0 7px var(--gold-rule),0 12px 24px rgba(25,60,40,.2)!important;
       }
+      html #dishDialog .dish-confirm-feedback-mark svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
       html #dishDialog .dish-confirm-feedback-mark::before{
         content:'';
         position:absolute;
         inset:-11px;
-        border:1px solid rgba(27,139,82,.16);
+        border:1px solid var(--gold-rule);
         border-radius:50%;
         opacity:0;
       }
       html #dishDialog .dish-confirm-feedback-layer strong{
         position:relative;
-        color:#112c20!important;
-        font-size:20px!important;
-        line-height:1.08!important;
-        font-weight:850!important;
-        letter-spacing:-.035em!important;
+        color:#12301f!important;
+        font-family:var(--serif);
+        font-size:23px!important;
+        line-height:1.05!important;
+        font-weight:500!important;
+        letter-spacing:normal!important;
       }
       /* Ligne « Prévu … » seulement (enfant direct) : les lettres des jours du popup gardent leur couleur. */
       html #dishDialog .dish-confirm-feedback-layer>small{
         position:relative;
-        max-width:220px;
-        color:#74837a!important;
-        font-size:12.5px!important;
-        line-height:1.35!important;
-        font-weight:620!important;
-        letter-spacing:-.01em!important;
+        color:#2f4236!important;
+        font-size:16px!important;
+        line-height:1.4!important;
+        font-weight:400!important;
+        letter-spacing:normal!important;
         text-align:center!important;
       }
       html #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer{animation:dishConfirmPremium .56s cubic-bezier(.16,.88,.24,1) both!important}
@@ -438,6 +437,10 @@ const WHATS_NEW=Object.freeze({
   ]),
   1064:Object.freeze([
     'Jour d’un plat : une roulette, comme le réveil de l’iPhone'
+  ]),
+  1065:Object.freeze([
+    'Planning des repas : fenêtre plus petite et plus élégante',
+    'Croix ou toucher à côté : retour au plat, rien n’est ajouté'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

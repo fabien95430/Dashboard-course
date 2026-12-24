@@ -68,13 +68,13 @@ test('feuille de style demandée au démarrage : ni Planning ni choix du jour af
   assert.match(source,/link\.onload=link\.onerror=\(\)=>\{stylesReady=true;resolve\(\)\}/,'un échec de chargement ne bloque pas l’ouverture');
 });
 
-test('ajout d’un plat en deux temps : carte du jour, puis « Sélection validée », sans bloquer l’ajout à Ma liste',()=>{
+test('ajout d’un plat en deux temps : carte du jour, puis ajout et « Sélection validée »',()=>{
   assert.doesNotMatch(dishes,/Ajout à Ma liste en cours/);
   const confirm=dishes.slice(dishes.indexOf('async function confirmDishAdd(){'),dishes.indexOf('// Accès public à la fiche'));
-  // L'ajout part avant la carte du jour : le choix ne l'attend jamais.
+  // v1065 : l'ajout part après la carte du jour, pour que son annulation ne laisse rien dans Ma liste.
   const add=confirm.indexOf('operation=Promise.resolve(addSelected())'),plan=confirm.indexOf('const plan=await planningChoice(dish);');
   const validated=confirm.indexOf("startConfirmationFeedback(plan?.label||'');"),wait=confirm.indexOf('await waitMs(DISH_CONFIRM_FEEDBACK_MS);');
-  assert.ok(add>0&&add<plan&&plan<validated&&validated<wait,'ajout, puis jour, puis « Sélection validée » habituelle');
+  assert.ok(plan>0&&plan<add&&add<validated&&validated<wait,'jour, puis ajout, puis « Sélection validée » habituelle');
   assert.match(dishes,/layer\.className='dish-confirm-feedback-layer dish-plan-layer';/,'même carte que « Sélection validée »');
   assert.match(read('css/dish-detail.css'),/#dishDialog\.is-plan-choice \.dish-plan-layer\{animation:dishConfirmFeedback \.48s/,'même entrée');
   const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
@@ -86,6 +86,33 @@ test('ajout d’un plat en deux temps : carte du jour, puis « Sélection valid�
   assert.match(picker,/ok\.disabled=slotTaken\(day,meal\);/,'un repas déjà prévu ne se valide pas');
   assert.match(css,/\.meal-plan-wheel\{[^}]*scroll-snap-type:y mandatory/,'la roulette s’arrête toujours sur une ligne');
   assert.match(css,/\.meal-plan-wheel button\[data-meal="midi"\]\.is-active\{color:#a8730f\}/,'Midi en doré');
+});
+
+test('carte du jour : croix et toucher en dehors reviennent au plat sans rien ajouter (v1065)',async()=>{
+  const picker=source.slice(source.indexOf('function pickDay('),source.indexOf('/* ---------- 3.'));
+  assert.match(picker,/data-plan-action="close" aria-label="Fermer"/);
+  assert.match(picker,/dataset\.planAction==='close'\)\{resolve\(\{cancelled:true\}\);return\}/,'la croix ne passe pas par addItem');
+  assert.match(dishes,/if\(cancelPlanChoice\)\{if\(!event\.target\.closest\('\.dish-plan-layer'\)\)cancelPlanChoice\(\);return\}/,'toucher en dehors');
+  assert.match(dishes,/if\(cancelPlanChoice\)cancelPlanChoice\(\);else closeDishSheet\(\)/,'touche Échap');
+  // confirmDishAdd exécuté avec chaque issue de la carte.
+  const start=dishes.indexOf('async function confirmDishAdd(){'),end=dishes.indexOf('// Accès public à la fiche');
+  const run=async plan=>{
+    const calls=[],classes={add:name=>calls.push('+'+name),remove(){}};
+    const context={calls,DISH_CONFIRM_FEEDBACK_MS:0,dishConfirmButton:{disabled:false},dishDialog:{classList:classes},
+      document:{dispatchEvent(){},documentElement:{classList:classes}},CustomEvent:class{},requestAnimationFrame(){},
+      window:{COURSES_QUANTITIES:{addSelected:async()=>{calls.push('ajout');return {added:1}}}},
+      planningChoice:async()=>plan,selectedDishIngredients:()=>['Lait'],publishDishAddResult:(name,items,result)=>calls.push(result?'réussi':'sans ajout'),
+      syncDishSheetSummary:()=>calls.push('fiche'),startConfirmationFeedback:()=>calls.push('validée'),endConfirmationFeedback(){},
+      hideDishSheet:()=>calls.push('fermée'),waitMs:async()=>{},showToast(){},dishAddResultMessage:()=>''};
+    vm.createContext(context);
+    vm.runInContext("let busyDish='',currentDish={name:'Raclette'};"+dishes.slice(start,end)+';globalThis.run=confirmDishAdd;globalThis.busy=()=>busyDish;',context);
+    await context.run();
+    assert.equal(context.busy(),'','la fiche redevient utilisable');
+    return calls;
+  };
+  assert.deepEqual(await run({cancelled:true}),['sans ajout','fiche']);
+  for(const plan of [null,{day:'2026-12-24',meal:'soir',label:'Prévu'}])
+    assert.deepEqual(await run(plan),['ajout','+is-dish-background-sync','validée','fermée','réussi']);
 });
 
 test('fenêtre Planning : une ligne par plat, badge Midi doré ou Soir vert, aucun rebond au déplacement',()=>{

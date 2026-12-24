@@ -16,22 +16,25 @@
 
 /* Premier temps de l'ajout d'un plat : carte du jour, même entrée que « Sélection validée » (js/catalog/dishes-ui.js). */
 .meal-plan-picker{width:100%;display:flex;flex-direction:column}
-/* Titre fixe « Planning des repas », sans ligne du jour dessous (Fabien) ; popup aéré. */
-.meal-plan-picker-title{display:block;margin:0 0 20px;text-align:center;color:#173126;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:21px;line-height:1.1;font-weight:700}
-/* Roulette du jour et du repas, façon réveil de l'iPhone (choix D de Fabien) : 5 lignes de 42 px, celle du milieu
-   est choisie. Midi en doré, Soir en vert. Une ligne pâle = repas déjà prévu ce jour-là. */
-.meal-plan-wheels{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 84px;height:210px;-webkit-mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
-.meal-plan-wheels::before{content:"";position:absolute;left:0;right:0;top:83px;height:44px;border-radius:14px;background:rgba(22,123,67,.1)}
-.meal-plan-wheel{position:relative;height:210px;padding:84px 0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;touch-action:pan-y}
+/* Titre fixe « Planning des repas », sans ligne du jour dessous (Fabien) ; croix dorée sur la même ligne, à droite. */
+.meal-plan-picker-title{display:block;text-align:center;font-family:var(--serif)}
+.meal-plan-picker .whats-new-rule{margin:10px auto 6px}
+.meal-plan-picker-close{-webkit-tap-highlight-color:transparent;position:absolute;top:22px;right:5px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--gold)}
+.meal-plan-picker-close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+/* Roulette du jour et du repas, façon réveil de l'iPhone (choix D de Fabien) : 3 lignes de 38 px, celle du milieu,
+   entre deux filets dorés, est choisie. Midi en doré, Soir en vert. Une ligne pâle = repas déjà prévu ce jour-là. */
+.meal-plan-wheels{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 60px;height:114px;-webkit-mask-image:linear-gradient(transparent,#000 33%,#000 67%,transparent);mask-image:linear-gradient(transparent,#000 33%,#000 67%,transparent)}
+.meal-plan-wheels::before{--wheel-rule:linear-gradient(90deg,transparent,var(--gold-rule) 18%,var(--gold-rule) 82%,transparent);content:"";position:absolute;left:0;right:0;top:38px;height:38px;background:var(--wheel-rule) top/100% 1px no-repeat,var(--wheel-rule) bottom/100% 1px no-repeat}
+.meal-plan-wheel{position:relative;height:114px;padding:38px 0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;touch-action:pan-y}
 .meal-plan-wheel::-webkit-scrollbar{display:none}
-.meal-plan-wheel button{-webkit-tap-highlight-color:transparent;display:block;width:100%;height:42px;padding:0;border:0;background:none;color:#8b958f;font-family:"Baskerville","Iowan Old Style",Georgia,serif;font-size:min(18px,4.6vw);font-weight:500;white-space:nowrap;scroll-snap-align:center;transition:color .18s ease}
-.meal-plan-wheel button.is-active{color:#173126;font-size:min(19.5px,4.9vw);font-weight:700}
+.meal-plan-wheel button{-webkit-tap-highlight-color:transparent;display:block;width:100%;height:38px;padding:0;border:0;background:none;color:#7d8a82;font-size:16px;font-weight:400;white-space:nowrap;scroll-snap-align:center;transition:color .18s ease}
+.meal-plan-wheel button.is-active{color:#12301f;font-weight:600}
 .meal-plan-wheel button[data-meal="midi"].is-active{color:#a8730f}
 .meal-plan-wheel button[data-meal="soir"].is-active{color:#1f6b40}
 .meal-plan-wheel button.is-taken{color:#b9c1bc}
-.meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-.meal-plan-actions button{height:44px;border:0;border-radius:12px;background:rgba(32,46,37,.05);color:#4d5a52;font-size:14.5px;font-weight:700}
-.meal-plan-actions button[data-plan-action="ok"]{background:#167b43;color:#fff}
+.meal-plan-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.meal-plan-actions button{height:44px;padding:0;border:0;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px var(--gold-rule);color:#2f4236;font-size:16px;font-weight:600}
+.meal-plan-actions button[data-plan-action="ok"]{background:var(--deep-green-button);box-shadow:0 10px 22px rgba(25,60,40,.28),inset 0 1px 0 rgba(255,255,255,.16);color:#f7f3e6}
 .meal-plan-actions button:disabled{opacity:.45}
 
 /* Fenêtre Planning (même gabarit que l'Historique : .settings-sheet). */

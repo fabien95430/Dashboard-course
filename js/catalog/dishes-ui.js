@@ -132,6 +132,8 @@ let favorites=readFavorites();
 let recipeCustomizations={};
 let drivingCatalog=false;
 let busyDish='';
+// Carte du jour ouverte : toucher en dehors l'annule et revient à la fiche du plat.
+let cancelPlanChoice=null;
 let controls;
 let modeSwitch;
 let dishFilters;
@@ -410,8 +412,11 @@ function buildDishDialog(){
   dishSheetFavorite.addEventListener('click',()=>{if(currentDish)toggleFavorite(currentDish.name,true)});
   dishConfirmButton.addEventListener('click',confirmDishAdd);
   dishDialog.querySelector('.dish-sheet-edit').addEventListener('click',()=>{if(currentDish&&!busyDish)openRecipeCustomization(currentDish.name)});
-  dishDialog.addEventListener('click',event=>{if(event.target===dishDialog)closeDishSheet()});
-  dishDialog.addEventListener('cancel',event=>{event.preventDefault();closeDishSheet()});
+  dishDialog.addEventListener('click',event=>{
+    if(cancelPlanChoice){if(!event.target.closest('.dish-plan-layer'))cancelPlanChoice();return}
+    if(event.target===dishDialog)closeDishSheet();
+  });
+  dishDialog.addEventListener('cancel',event=>{event.preventDefault();if(cancelPlanChoice)cancelPlanChoice();else closeDishSheet()});
   window.COURSES_QUANTITIES.bind();
 }
 function buildRecipeCustomizationDialog(){
@@ -1155,7 +1160,7 @@ function confirmationLayer(){
   layer=document.createElement('div');
   layer.className='dish-confirm-feedback-layer';
   layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<span class="dish-confirm-feedback-mark">✓</span><strong>Sélection validée</strong><small hidden></small>';
+  layer.innerHTML='<span class="dish-confirm-feedback-mark"><svg><use href="#i-check"></use></svg></span><strong>Sélection validée</strong><div class="whats-new-rule" aria-hidden="true"><span></span><b></b><span></span></div><small hidden></small>';
   dishDialog.appendChild(layer);
   return layer;
 }
@@ -1171,7 +1176,9 @@ function startConfirmationFeedback(note=''){
   window.CoursesHaptics?.vibrate([8,24,8]);
 }
 // Premier temps : carte du jour (Planning des plats, js/catalog/meal-planning.js), même gabarit que
-// « Sélection validée ». L'ajout à Ma liste est déjà lancé : la carte attend « Sans jour » ou « Valider ».
+// « Sélection validée ». Rien n'est encore ajouté : la carte attend « Sans jour », « Valider » ou son annulation
+// (croix, toucher en dehors), rendue par {cancelled:true}.
+const PLAN_CANCEL_ARM_MS=350;
 async function planningChoice(dish){
   const pickDay=window.COURSES_MEAL_PLANNING?.pickDay;
   if(typeof pickDay!=='function')return null;
@@ -1180,7 +1187,12 @@ async function planningChoice(dish){
   layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Prévoir ce plat');
   dishDialog.appendChild(layer);
   dishDialog.classList.add('is-plan-choice');
-  const choice=await Promise.resolve(pickDay(layer,{dish:dish.name})).catch(()=>null);
+  const outside=new Promise(resolve=>{
+    // Armé après l'entrée de la carte : le toucher (ou le double toucher) d'« Ajouter » ne la referme pas.
+    setTimeout(()=>{if(layer.isConnected&&!layer.classList.contains('is-leaving'))cancelPlanChoice=()=>resolve({cancelled:true})},PLAN_CANCEL_ARM_MS);
+  });
+  const choice=await Promise.race([Promise.resolve(pickDay(layer,{dish:dish.name})).catch(()=>null),outside]);
+  cancelPlanChoice=null;
   layer.classList.add('is-leaving');
   await waitMs(160);
   layer.remove();
@@ -1207,19 +1219,30 @@ async function confirmDishAdd(){
   if(dishConfirmButton.disabled)return;
   const addSelected=window.COURSES_QUANTITIES?.addSelected;
   if(typeof addSelected!=='function')return;
-  const ingredients=selectedDishIngredients();
   window.CoursesHaptics?.vibrate([10,28,10]);
+  busyDish=dish.name;
+  const plan=await planningChoice(dish);
+  // Annulé (croix ou toucher en dehors) : retour à la fiche, ni Ma liste ni Planning modifiés.
+  if(plan?.cancelled){
+    busyDish='';
+    dishDialog.classList.remove('is-plan-choice');
+    publishDishAddResult(dish.name,[],null);
+    syncDishSheetSummary();
+    document.dispatchEvent(new CustomEvent('courses:dish-selection-changed',{detail:{dish:dish.name}}));
+    return;
+  }
+  const ingredients=selectedDishIngredients();
   let operation;
   try{
     operation=Promise.resolve(addSelected()).then(result=>({result}),error=>({error}));
   }catch(error){
+    busyDish='';
+    dishDialog.classList.remove('is-plan-choice');
     publishDishAddResult(dish.name,ingredients,null);
     showToast('Ajout impossible');
     return;
   }
-  busyDish=dish.name;
   document.documentElement.classList.add('is-dish-background-sync');
-  const plan=await planningChoice(dish);
   // Second temps : la carte « Sélection validée » habituelle, avec le jour prévu s'il y en a un.
   startConfirmationFeedback(plan?.label||'');
   dishDialog.classList.remove('is-plan-choice');
