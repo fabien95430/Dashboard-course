@@ -465,7 +465,7 @@ function openPlanning(){
 }
 
 /* Appui long puis glisser : la tuile se soulève, le jour survolé s'éclaire en fondu (« Lâcher ici »),
-   puis elle se pose exactement à sa nouvelle place. Glisser un peu vers la gauche : la corbeille reste affichée ; au-delà de la moitié, lâcher retire le repas. */
+   puis elle se pose exactement à sa nouvelle place. Glisser un peu vers la gauche : la corbeille reste affichée ; au tiers ou d'un geste vif, lâcher retire le repas. */
 function press(event){
   if(drag||event.button>0||event.isPrimary===false)return;
   const row=event.target.closest?.('.meal-plan-row');
@@ -576,7 +576,12 @@ function pointerMove(event){
     swipe.row.classList.remove('is-swiped','is-options');
     swipe.active=true;swipe.tile=window.COURSES_SWIPE_DELETE.begin(swipe.row);
   }
-  if(!swipe.active){if(Math.hypot(dx,dy)>SLOP){cancelDrag();swipe=null}return}
+  if(!swipe.active){
+    // Le doigt bouge : plus d'appui long. Le glissement n'est abandonné que si le geste est surtout vertical.
+    if(Math.hypot(dx,dy)>SLOP)cancelDrag();
+    if(Math.abs(dy)>SLOP&&Math.abs(dy)>=Math.abs(dx))swipe=null;
+    return;
+  }
   swipe.tile.move(dx+SLOP);
 }
 function pointerEnd(event){
@@ -585,7 +590,7 @@ function pointerEnd(event){
   cancelDrag();
   endSwipe(event.type==='pointerup');
 }
-// Fin du glissement : au-delà de la moitié, le repas est retiré ; un peu, la corbeille reste ; sinon la tuile revient.
+// Fin du glissement : au tiers ou d'un geste vif, le repas est retiré ; un peu, la corbeille reste ; sinon la tuile revient.
 function endSwipe(released){
   const current=swipe;swipe=null;
   if(!current?.active)return;

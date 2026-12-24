@@ -19,25 +19,38 @@ function element(width=0){
   return node;
 }
 function swipe(width=360){
+  const clock={now:1000};
   const row=element(width);
-  const context={window:{matchMedia:()=>({matches:false})},document:{createElement:()=>element()},setTimeout,Promise,Math,String};
+  const context={window:{matchMedia:()=>({matches:false})},document:{createElement:()=>element()},setTimeout,Promise,Math,String,Date:{now:()=>clock.now}};
   vm.runInNewContext(app.slice(app.indexOf('const SWIPE_DELETE_PART='),app.indexOf('let listRowMenu=null;')),context);
-  return {row,tile:context.window.COURSES_SWIPE_DELETE.begin(row)};
+  const tile=context.window.COURSES_SWIPE_DELETE.begin(row);
+  // Doigt posé un moment avant chaque position : seule la distance compte.
+  const slow=value=>{clock.now+=500;tile.move(value);clock.now+=500};
+  return {row,tile,clock,slow};
 }
 
-test('la suppression s’arme à la moitié de la tuile, et se désarme si le doigt revient',()=>{
-  const {row,tile}=swipe(360),zone=row.children[0];
-  tile.move(-90);
+test('la suppression s’arme au tiers de la tuile, et se désarme si le doigt revient',()=>{
+  const {row,tile,slow}=swipe(360),zone=row.children[0];
+  slow(-50);
   assert.equal(tile.armed(),false);
   assert.equal(zone.vars.get('--swipe-red'),'0','rose avant le fondu');
-  tile.move(-140);
+  slow(-90);
   const middle=Number(zone.vars.get('--swipe-red'));
   assert.ok(middle>0&&middle<1,'fondu du rose au rouge');
-  tile.move(-179);assert.equal(tile.armed(),false);
-  tile.move(-180);assert.equal(tile.armed(),true);
+  slow(-119);assert.equal(tile.armed(),false);
+  slow(-120);assert.equal(tile.armed(),true);
   assert.equal(zone.vars.get('--swipe-red'),'1','rouge plein quand lâcher supprime');
-  tile.move(-60);assert.equal(tile.armed(),false);
-  tile.move(40);assert.equal(tile.shift(),0,'jamais vers la droite');
+  slow(-60);assert.equal(tile.armed(),false);
+  slow(40);assert.equal(tile.shift(),0,'jamais vers la droite');
+});
+
+test('un geste vif supprime même court ; un frôlement, une pause ou un retour non',()=>{
+  const play=(points,pause=0)=>{const {tile,clock}=swipe(360);for(const [ms,x] of points){clock.now+=ms;tile.move(x)}clock.now+=pause;return tile.armed()};
+  assert.equal(play([[16,-15],[16,-32],[16,-50]]),true,'geste vif');
+  assert.equal(play([[8,-8],[8,-18]]),false,'frôlement rapide mais minuscule');
+  assert.equal(play([[100,-15],[100,-30],[100,-50]]),false,'petit geste lent');
+  assert.equal(play([[16,-15],[16,-32],[16,-50]],200),false,'doigt arrêté avant de lâcher');
+  assert.equal(play([[16,-50],[16,-100],[120,-80],[16,-40]]),false,'doigt qui revient');
 });
 
 test('geste annulé : la tuile revient et la zone rouge est retirée',async()=>{
@@ -55,5 +68,6 @@ test('Ma liste et Planning utilisent le même geste, sans supprimer sur un geste
   assert.match(planning,/endSwipe\(event\.type==='pointerup'\)/);
   assert.match(app,/const released=endEvent\.type==='pointerup'&&row\.isConnected;\s*if\(released&&current\.armed\(\)\)/);
   assert.match(app,/removeGroup\(row\.dataset\.name\|\|'',row,'delete',\(\)=>\{leaving=true;return current\.leave\(\)\}\)/);
+  assert.match(planning,/if\(Math\.abs\(dy\)>SLOP&&Math\.abs\(dy\)>=Math\.abs\(dx\)\)swipe=null;/,'un glissement à peine incliné n’est pas abandonné');
   assert.match(css,/\.swipe-delete-zone\{[^}]*pointer-events:none/);
 });

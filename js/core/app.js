@@ -1759,8 +1759,9 @@ async function persistListReorder(root,movedKey){
 }
 /* Glisser vers la gauche pour supprimer (Fabien) : même geste pour les produits de Ma liste et les repas du
    Planning (js/catalog/meal-planning.js, par COURSES_SWIPE_DELETE). La tuile suit le doigt ; la zone découverte
-   passe en fondu du rose au rouge, plein à la moitié de la tuile : lâcher à ce moment supprime. */
-const SWIPE_DELETE_PART=.5,SWIPE_DELETE_GAP=8,SWIPE_DELETE_BACK_MS=240,SWIPE_DELETE_OUT_MS=200,SWIPE_DELETE_CLOSE_MS=300;
+   passe en fondu du rose au rouge, plein au tiers de la tuile : lâcher à ce moment supprime. Un geste vif vers la
+   gauche supprime aussi, même court (vitesse en px/ms sur les 100 dernières ms du mouvement). */
+const SWIPE_DELETE_PART=1/3,SWIPE_FLICK_SPEED=.3,SWIPE_FLICK_MIN=24,SWIPE_FLICK_MS=100,SWIPE_DELETE_GAP=8,SWIPE_DELETE_BACK_MS=240,SWIPE_DELETE_OUT_MS=200,SWIPE_DELETE_CLOSE_MS=300;
 function beginSwipeDelete(row){
   // Geste repris pendant le retour de la tuile : une seule zone rouge à la fois.
   row.querySelector(':scope>.swipe-delete-zone')?.remove();
@@ -1768,10 +1769,16 @@ function beginSwipeDelete(row){
   zone.className='swipe-delete-zone';zone.setAttribute('aria-hidden','true');
   zone.innerHTML='<svg><use href="#i-trash"></use></svg>';
   row.appendChild(zone);row.classList.add('is-swiping');row.style.transition='none';
-  let shift=0;
+  let shift=0,trail=[{at:Date.now(),shift:0}];
+  const flicked=()=>{
+    const last=trail[trail.length-1],first=trail[0];
+    // Doigt arrêté avant de lâcher : ce n'est plus un geste vif.
+    if(-shift<SWIPE_FLICK_MIN||Date.now()-last.at>SWIPE_FLICK_MS)return false;
+    return (first.shift-last.shift)/Math.max(1,last.at-first.at)>=SWIPE_FLICK_SPEED;
+  };
   const place=value=>{
     shift=Math.min(0,value);
-    const open=Math.max(0,-shift-SWIPE_DELETE_GAP),fade=Math.max(0,Math.min(1,(-shift/width-.26)/(SWIPE_DELETE_PART-.26)));
+    const open=Math.max(0,-shift-SWIPE_DELETE_GAP),fade=Math.max(0,Math.min(1,(-shift/width-.15)/(SWIPE_DELETE_PART-.15)));
     row.style.transform='translate3d('+shift+'px,0,0)';
     zone.style.width=open+'px';
     zone.style.setProperty('--swipe-show',String(Math.min(1,open/70)));
@@ -1781,13 +1788,17 @@ function beginSwipeDelete(row){
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const ease=(ms,properties)=>{
     row.style.transition=properties.map(name=>name+' '+ms+'ms cubic-bezier(.4,0,.2,1)').join(',');
-    zone.style.transition='width '+ms+'ms cubic-bezier(.4,0,.2,1),opacity '+ms+'ms ease';
+    zone.style.transition='width '+ms+'ms cubic-bezier(.4,0,.2,1),opacity '+ms+'ms ease,background-color '+ms+'ms ease,color '+ms+'ms ease';
     row.getBoundingClientRect();
   };
   return {
-    move:place,
+    move(value){
+      place(value);
+      const at=Date.now();
+      trail=trail.filter(point=>at-point.at<=SWIPE_FLICK_MS);trail.push({at,shift});
+    },
     shift:()=>shift,
-    armed:()=>-shift>=width*SWIPE_DELETE_PART,
+    armed:()=>-shift>=width*SWIPE_DELETE_PART||flicked(),
     // Retour à sa place : geste trop court, annulé ou suppression impossible.
     cancel(){
       const clear=()=>{
@@ -1886,7 +1897,8 @@ function bindListReorder(root){
           if(dx<0)beginSwipe(wasOpen);
           return;
         }
-        if(Math.abs(dx)>12)clearTimeout(timer);
+        // Départ lent vers le côté : la ligne glisse, elle ne se soulève pas.
+        if(Math.abs(dx)>5&&Math.abs(dx)>Math.abs(dy))clearTimeout(timer);
         if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){clearTimeout(timer);cleanupPre()}
       };
       const preEnd=endEvent=>{if(endEvent.pointerId!==pointerId)return;clearTimeout(timer);cleanupPre()};
@@ -1894,7 +1906,7 @@ function bindListReorder(root){
       document.addEventListener('pointermove',preMove,{passive:true,capture:true});
       document.addEventListener('pointerup',preEnd,{capture:true});
       document.addEventListener('pointercancel',preEnd,{capture:true});
-      // Le doigt emmène la ligne : court, la corbeille reste ; au-delà de la moitié, lâcher supprime.
+      // Le doigt emmène la ligne : petit geste lent, la corbeille reste ; au tiers ou d'un geste vif, lâcher supprime.
       function beginSwipe(wasOpen){
         const current=beginSwipeDelete(row);swipe=current;
         const move=moveEvent=>{if(moveEvent.pointerId===pointerId)current.move(moveEvent.clientX-startX+SWIPE_START)};
