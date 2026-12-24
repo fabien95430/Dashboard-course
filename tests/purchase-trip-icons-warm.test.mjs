@@ -32,7 +32,7 @@ test('historique désactivé : aucune icône chargée',async()=>{
 });
 
 test('le module charge les icônes au démarrage, à chaque historique complété et les expose',()=>{
-  assert.match(source,/void warmTripIcons\(\);\n\s*if\(sharedConnected\(\)\)/);
+  assert.match(source,/void warmTripIcons\(\);\n\s*if\(SHARED_TODO\.connected\(\)\)/);
   assert.match(source,/addEventListener\('courses:purchase-history-changed',\(\)=>\{void warmTripIcons\(\)\}\)/);
   assert.match(source,/warmTripIcons,\n/);
 });

@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 import {COURSES_TEXT} from './courses-text.mjs';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
@@ -21,6 +22,7 @@ function loadStore(initial={}){
   const window={COURSES_TEXT,COURSES_CATALOG:{groups:catalog},dispatchEvent:event=>{events.push(event);return true}};
   const context={window,localStorage,crypto,CustomEvent,Uint8Array,globalThis:null,Date,Math};
   context.globalThis=context;
+  installSharedTodo(window);
   vm.runInNewContext(source,context,{filename:'js/core/missing-requests-store.js'});
   return {store:window.COURSES_MISSING_REQUESTS,values,events};
 }

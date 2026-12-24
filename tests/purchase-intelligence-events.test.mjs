@@ -127,12 +127,14 @@ test('la fusion Home Assistant conserve les événements locaux et distants sans
 });
 
 test('la synchronisation réutilise le WebSocket authentifié et la liste de demandes sans toucher à Ma liste',()=>{
-  assert.match(source,/const SHARED_ENTITY='todo\.courses_demandes'/);
+  const shared=readFileSync(new URL('../js/core/shared-todo.js',import.meta.url),'utf8');
+  assert.match(shared,/const ENTITY='todo\.courses_demandes'/);
   assert.match(source,/const SHARED_PREFIX='courses-history-v1:'/);
-  assert.match(source,/const sharedConnected=\(\)=>sharedClient\(\)\?\.isConnected\?\.\(\)===true;/);
-  assert.match(source,/subscribeMissingTodo\(SHARED_ENTITY/);
+  assert.match(shared,/const connected=\(\)=>client\(\)\?\.isConnected\?\.\(\)===true;/);
+  assert.match(shared,/subscribeMissingTodo\(ENTITY/);
+  assert.match(source,/SHARED_TODO\.createChannel\(\{label:'historique',sync:performSharedSync\}\)/);
   const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
-  assert.match(app,/COURSES_PURCHASE_INTELLIGENCE\?\.connectShared\?\.\(\{newConnection:true\}\)/);
+  assert.match(app,/COURSES_PURCHASE_INTELLIGENCE\?\.connectShared\?\.\(\)/);
 });
 
 
@@ -152,7 +154,7 @@ test('un plat partagé conserve les consommations associées aux cycles fusionn�
 test('la rétention distante ne supprime que les entrées historiques expirées',()=>{
   assert.match(source,/function expiredSharedHistory\(row\)/);
   assert.match(source,/SHARED_TYPES\.includes\(payload\.type\)&&META\.has\(payload\.key\)/);
-  assert.match(source,/callService\('todo','remove_item'/);
+  assert.match(source,/if\(expiredSharedHistory\(row\)\)\{\s*await SHARED_TODO\.write\('remove_item'/);
 });
 
 test('un ingrédient acheté récemment recoché reste coché tant que la fiche est ouverte',()=>{

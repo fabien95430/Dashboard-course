@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 import {COURSES_TEXT} from './courses-text.mjs';
 
 /* Planning des plats (v1030) : tuile du Catalogue, choix du jour à l'ajout d'un plat, fenêtre Planning,
@@ -26,6 +27,7 @@ function loadModule({storage=memoryStorage(),client=null}={}){
   const document={readyState:'complete',getElementById:()=>null,querySelector:()=>null,addEventListener(){},dispatchEvent:event=>events.push(event),
     createElement:tag=>{const element={tag,dataset:{}};created.push(element);return element},head:{appendChild:element=>head.push(element)}};
   const window={COURSES_TEXT,COURSES_HA_CLIENT:client,addEventListener(){}};
+  installSharedTodo(window);
   const context={window,document,localStorage:storage,CustomEvent,setTimeout,clearTimeout,console};
   vm.createContext(context);
   vm.runInContext(source,context);
