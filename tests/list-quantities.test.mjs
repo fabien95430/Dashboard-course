@@ -118,7 +118,7 @@ test('les rafales multi-produits diffèrent les refresh intermédiaires et garde
   const scheduleEnd=source.indexOf('function connectWs(token){',scheduleStart);
   const schedule=source.slice(scheduleStart,scheduleEnd);
   const opsStart=source.indexOf('async function incrementProduct(name');
-  const opsEnd=source.indexOf("async function removeGroup(name,row=null,intent='purchase',exit=null)",opsStart);
+  const opsEnd=source.indexOf("async function removeGroup(name,row=null,intent='purchase',tile=null)",opsStart);
   const ops=source.slice(opsStart,opsEnd);
   assert.match(queue,/incrementProduct\(task\.name,\{deferRefresh:true\}\)/);
   assert.match(queue,/decrementProduct\(task\.name,\{deferRefresh:true\}\)/);

@@ -6,7 +6,7 @@ const styles=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
 test('achat et suppression utilisent des intentions distinctes',()=>{
   assert.match(app,/removeGroup\(button\.dataset\.name\|\|'',row,'purchase'\)/);
   assert.match(app,/removeGroup\(row\.dataset\.name\|\|'',row,'delete'\)/);
-  assert.match(app,/async function removeGroup\(name,row=null,intent='purchase',exit=null\)/);
+  assert.match(app,/async function removeGroup\(name,row=null,intent='purchase',tile=null\)/);
   // Une seule implémentation : la couche hors ligne ne réécrit plus removeGroup par-dessus.
   assert.doesNotMatch(app,/removeGroup=async function|onlineRemoveGroup/);
   assert.equal((app.match(/async function removeGroup\(/g)||[]).length,1);
@@ -14,17 +14,17 @@ test('achat et suppression utilisent des intentions distinctes',()=>{
   assert.match(app,/successMessage=isPurchase\?item\+' acheté':item\+' supprimé de Ma liste'/);
 });
 test('la suppression a son propre effet visuel sans état acheté',()=>{
-  assert.match(app,/row\.classList\.add\('is-deleting','is-busy'\)/);
-  assert.match(styles,/\.list-row\.is-deleting\{/);
-  assert.match(styles,/\.list-row\.is-deleting \.purchase-check::before\{/);
+  const remove=app.slice(app.indexOf('async function removeGroup('));
+  const exit=remove.slice(remove.indexOf('}else if(row){'),remove.indexOf('state.pendingRemoval.add(key)'));
+  assert.match(exit,/beginSwipeDelete\(row\)\)\.leave\(\)/);
+  assert.doesNotMatch(exit,/is-purchased/);
+  // Un seul effet : l'ancienne ligne rougie n'existe plus.
+  assert.doesNotMatch(app,/classList\.add\('is-deleting'/);
+  assert.doesNotMatch(styles,/\.list-row\.is-deleting[^,){]*\{/);
 });
-test('la corbeille disparaît au toucher : une seule corbeille, puis la ligne rouge part seule',()=>{
-  // Plus de deuxième corbeille dessinée à la place des 3 points.
-  assert.doesNotMatch(styles,/\.list-row\.is-deleting \.list-row-more\{/);
-  assert.match(styles,/\.list-row\.is-deleting \.list-row-delete\{opacity:0;visibility:hidden;[^}]*transition:none\}/);
-  const start=app.indexOf("row.classList.add('is-deleting','is-busy')");
-  const exit=app.slice(start,app.indexOf("row.classList.add('is-removing')",start));
-  assert.match(exit,/row\.classList\.add\('is-actions-open'\)/,'les 3 points et le sélecteur ne reviennent pas');
+test('la corbeille disparaît au toucher : une seule corbeille, celle du fond rouge',()=>{
+  assert.match(styles,/\.is-swiping :is\(\.list-row-delete,\.meal-plan-remove\)\{opacity:0!important;visibility:hidden!important;[^}]*transition:none!important\}/);
+  assert.match(app,/closeListRowMenu\(\);[^;]*?row\.classList\.add\('is-actions-open'\);\s*void removeGroup\(row\.dataset\.name\|\|'',row,'delete'\);/,'les 3 points et le sélecteur ne reviennent pas');
 });
 
 

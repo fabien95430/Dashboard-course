@@ -117,8 +117,6 @@
 /* Discrets (Fabien) : l'autre repas prend la place du badge, une petite corbeille celle de la flèche. */
 .meal-plan-row.is-options .meal-plan-remove{right:6px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(244,205,210,.32);box-shadow:none}
 .meal-plan-row.is-options .meal-plan-remove svg{width:25px;height:25px}
-/* Retrait : la tuile sort vers la gauche en fondu puis l'espace se referme (comme Ma liste). */
-.meal-plan-row.is-removing{max-height:0;margin:0;opacity:0;transform:translate3d(-40%,0,0)}
 
 /* Déplacement (transition douce) : la tuile se soulève, la cible s'éclaire en fondu, la tuile se pose sans rebond. */
 .meal-plan-row.is-drag-source{opacity:.3;transition:opacity .2s ease}
