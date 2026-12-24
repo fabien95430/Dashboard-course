@@ -482,7 +482,15 @@ function requestCancelDish(event){
   if(dialog.dataset.bound!=='1'){
     dialog.dataset.bound='1';
     dialog.querySelector('[data-dish-cancel="confirm"]')?.addEventListener('click',confirmCancelDish);
-    dialog.querySelector('[data-dish-cancel="keep"]')?.addEventListener('click',()=>{cancelDish='';dialog.close()});
+    // « Garder », la croix et un toucher en dehors de la carte ferment sans rien retirer.
+    const keep=()=>{cancelDish='';dialog.close()};
+    dialog.querySelector('[data-dish-cancel="keep"]')?.addEventListener('click',keep);
+    dialog.querySelector('[data-dish-cancel="close"]')?.addEventListener('click',keep);
+    dialog.addEventListener('click',event=>{
+      if(event.target!==dialog)return;
+      const card=dialog.getBoundingClientRect();
+      if(event.clientX<card.left||event.clientX>card.right||event.clientY<card.top||event.clientY>card.bottom)keep();
+    });
     dialog.addEventListener('cancel',()=>{cancelDish=''});
   }
   window.CoursesHaptics?.vibrate(6);

@@ -432,8 +432,6 @@
 /* Choix du jour puis « Sélection validée » : deux cartes de même taille, habillées comme « Nouveautés » (js/ui/app-ui.js), sur un fond flouté. */
 #dishDialog .dish-confirm-feedback-layer{width:min(calc(100vw - 40px),300px);height:274px;justify-content:center}
 #dishDialog .dish-confirm-feedback-layer>.whats-new-rule{margin:10px auto}
-/* Filet affiché avec la carte, sans l'entrée différée de « Nouveautés » (roulette et « Sélection validée »). */
-#dishDialog .dish-confirm-feedback-layer .whats-new-rule>*{animation:none}
 #dishDialog:is(.is-confirm-feedback,.is-plan-choice)::after{content:'';position:fixed;inset:0;z-index:29;background:rgba(244,247,242,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;animation:dishConfirmBlur .24s ease both}
 @keyframes dishConfirmBlur{from{opacity:0}to{opacity:1}}
 /* Premier temps : choix du jour (js/catalog/meal-planning.js), même entrée que « Sélection validée ». */
