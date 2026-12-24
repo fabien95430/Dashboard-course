@@ -467,7 +467,10 @@ async function confirmCancelDish(){
   syncCards();
   let result;
   try{result=await window.COURSES_LIST.cancelDish(dish)}catch(_){result={removed:0,kept:0,failed:1}}
-  if(!result.failed)window.COURSES_QUANTITIES?.forgetDish?.(dish);
+  if(!result.failed){
+    window.COURSES_QUANTITIES?.forgetDish?.(dish);
+    window.COURSES_MEAL_PLANNING?.removeDish?.(dish);
+  }
   scheduleReconcileList();
   showCancelToast(cancelResultMessage(dish,result));
 }

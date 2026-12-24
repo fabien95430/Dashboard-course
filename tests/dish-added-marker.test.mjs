@@ -142,3 +142,22 @@ test('retrait d’un plat : Garder, la croix et un toucher en dehors ferment san
   dialog.handlers.click({target:{},clientX:10,clientY:100});assert.ok(dialog.open,'contenu de la carte');
   assert.equal(context.cancelDish,'Burger maison');
 });
+
+test('retrait d’un plat confirmé : il quitte aussi le Planning, sauf si le retrait a échoué (v1074)',async()=>{
+  const start=source.indexOf('async function confirmCancelDish(){');
+  const end=source.indexOf('function requestCancelDish(event){',start);
+  assert.ok(start>=0&&end>start,'confirmCancelDish introuvable');
+  const run=async cancel=>{
+    const removed=[];
+    const context={cancelDish:'Raclette',localEntries:{},entries:{},saveLocalEntries(){},syncCards(){},scheduleReconcileList(){},
+      showCancelToast(){},cancelResultMessage:()=>'',document:{getElementById:()=>null},
+      window:{COURSES_LIST:{cancelDish:cancel},COURSES_MEAL_PLANNING:{removeDish:dish=>removed.push(dish)}}};
+    vm.createContext(context);
+    vm.runInContext(source.slice(start,end),context);
+    await context.confirmCancelDish();
+    return removed;
+  };
+  assert.deepEqual(await run(async()=>({removed:3,kept:0,failed:0})),['Raclette']);
+  assert.deepEqual(await run(async()=>({removed:0,kept:0,failed:1})),[],'hors ligne : Ma liste et Planning restent d’accord');
+  assert.deepEqual(await run(async()=>{throw new Error('réseau')}),[]);
+});
