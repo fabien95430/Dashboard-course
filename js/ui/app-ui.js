@@ -451,6 +451,9 @@ const WHATS_NEW=Object.freeze({
   ]),
   1074:Object.freeze([
     'Retirer un plat ajouté l’enlève aussi du Planning'
+  ]),
+  1077:Object.freeze([
+    'Glissez un produit ou un repas vers la gauche pour le supprimer'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

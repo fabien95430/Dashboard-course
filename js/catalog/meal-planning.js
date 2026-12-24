@@ -6,7 +6,8 @@
    - Choix du jour dans la carte « Sélection validée » de la fiche plat : js/catalog/dishes-ui.js
      appelle pickDay() ; l'ajout à Ma liste n'attend jamais ce choix.
    - Fenêtre Planning : bande de 7 jours, un plat par ligne (badge Midi doré ou Soir vert),
-     appui long puis glisser pour changer de jour, glisser à gauche pour retirer.
+     appui long puis glisser pour changer de jour, glisser à gauche pour retirer (geste commun
+     avec Ma liste : COURSES_SWIPE_DELETE, js/core/app.js).
    Partage : compte administrateur par un article « Planning des plats » de `todo.courses_demandes`
    (le plus récent l'emporte, comme les Préférences) ; familles par les préférences Supabase
    (js/family/family-service.js). Le mode test reste sur l'appareil. */
@@ -109,7 +110,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1075';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1077';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
@@ -242,7 +243,7 @@ const BACK_DAYS=14,TOTAL_DAYS=BACK_DAYS+7*12;
 let firstDay=0,todayIndex=BACK_DAYS,dayIndex=BACK_DAYS,scroller=null,settleTimer=0;
 // chosenDay : jour cerclé dans la bande. dayHeld : jour touché, gardé jusqu'au prochain geste (les derniers jours ne montent pas jusqu'en haut).
 let chosenDay='',dayHeld=false;
-let dialog=null,body=null,week=null,drag=null,swipe=null,noClickUntil=0,renderFrame=0;
+let dialog=null,body=null,week=null,drag=null,swipe=null,leaving=false,noClickUntil=0,renderFrame=0;
 function ensureDialog(){
   if(dialog)return;
   dialog=document.createElement('dialog');
@@ -265,7 +266,7 @@ function ensureDialog(){
   dialog.addEventListener('touchend',touchEnd);
   dialog.addEventListener('touchcancel',touchEnd);
   dialog.addEventListener('contextmenu',event=>{if(event.target.closest?.('.meal-plan-row'))event.preventDefault()});
-  dialog.addEventListener('close',()=>{cancelDrag();swipe=null});
+  dialog.addEventListener('close',()=>{cancelDrag();endSwipe(false)});
 }
 function onDialogClick(event){
   if(Date.now()<noClickUntil)return;
@@ -346,6 +347,9 @@ function removeRow(row){
 function render(){
   if(!dialog?.open)return;
   if(drag?.active){drag.deferred=true;return}
+  // Tuile sous le doigt ou en train de sortir : l'affichage se met à jour juste après.
+  if(swipe?.active){swipe.deferred=true;return}
+  if(leaving)return;
   const start=firstDay+dayIndex*DAY,t0=today(),list=items();
   drawHead();
   let html='';
@@ -461,15 +465,18 @@ function openPlanning(){
 }
 
 /* Appui long puis glisser : la tuile se soulève, le jour survolé s'éclaire en fondu (« Lâcher ici »),
-   puis elle se pose exactement à sa nouvelle place. Glisser vers la gauche : la corbeille apparaît. */
+   puis elle se pose exactement à sa nouvelle place. Glisser un peu vers la gauche : la corbeille reste affichée ; au-delà de la moitié, lâcher retire le repas. */
 function press(event){
   if(drag||event.button>0||event.isPrimary===false)return;
   const row=event.target.closest?.('.meal-plan-row');
-  if(!row||event.target.closest('[data-plan-remove],[data-plan-more],[data-plan-meal]'))return;
+  if(!row||leaving||event.target.closest('[data-plan-remove]'))return;
+  endSwipe(false);
   dialog.querySelectorAll('.meal-plan-row.is-swiped').forEach(other=>{if(other!==row)other.classList.remove('is-swiped')});
   const point={x:event.clientX,y:event.clientY};
+  swipe={row,start:point,pointerId:event.pointerId,active:false};
+  // Sur le badge ou la flèche : on peut glisser pour retirer, mais pas soulever la tuile.
+  if(event.target.closest('[data-plan-more],[data-plan-meal]'))return;
   drag={row,start:point,y:point.y,touch:event.pointerType==='touch',pointerId:event.pointerId,active:false,target:null,timer:setTimeout(lift,HOLD)};
-  swipe={row,start:point,active:false};
 }
 function lift(){
   const current=drag;if(!current||current.active||swipe?.active)return;
@@ -560,17 +567,49 @@ function moveDrag(y){
 }
 function pointerMove(event){
   if(drag?.active){if(!drag.touch&&event.pointerId===drag.pointerId){event.preventDefault();moveDrag(event.clientY)}return}
-  if(!swipe)return;
+  if(!swipe||event.pointerId!==swipe.pointerId)return;
   const dx=event.clientX-swipe.start.x,dy=event.clientY-swipe.start.y;
-  if(!swipe.active&&Math.abs(dx)>SLOP&&Math.abs(dx)>Math.abs(dy)){swipe.active=true;cancelDrag()}
+  if(!swipe.active&&Math.abs(dx)>SLOP&&Math.abs(dx)>Math.abs(dy)){
+    cancelDrag();
+    if(!body.contains(swipe.row)){swipe=null;return}
+    swipe.wasOpen=swipe.row.classList.contains('is-swiped')||swipe.row.classList.contains('is-options');
+    swipe.row.classList.remove('is-swiped','is-options');
+    swipe.active=true;swipe.tile=window.COURSES_SWIPE_DELETE.begin(swipe.row);
+  }
   if(!swipe.active){if(Math.hypot(dx,dy)>SLOP){cancelDrag();swipe=null}return}
-  swipe.row.classList.toggle('is-swiped',dx<-SWIPE_OPEN);
+  swipe.tile.move(dx+SLOP);
 }
 function pointerEnd(event){
   if(drag?.active){if(!drag.touch)finishDrag(event.type==='pointerup');return}
+  if(swipe&&event.pointerId!==swipe.pointerId)return;
   cancelDrag();
-  if(swipe?.active)noClickUntil=Date.now()+300;
-  swipe=null;
+  endSwipe(event.type==='pointerup');
+}
+// Fin du glissement : au-delà de la moitié, le repas est retiré ; un peu, la corbeille reste ; sinon la tuile revient.
+function endSwipe(released){
+  const current=swipe;swipe=null;
+  if(!current?.active)return;
+  noClickUntil=Date.now()+300;
+  if(released&&current.tile.armed()){void leaveRow(current);return}
+  const reveal=released&&!current.wasOpen&&current.tile.shift()<-SWIPE_OPEN;
+  current.tile.cancel();
+  if(reveal)current.row.classList.add('is-swiped');
+  if(current.deferred)scheduleRender();
+}
+// Une place libre de même hauteur remplace la tuile : l'espace ne se referme que s'il ne reste rien à y afficher.
+async function leaveRow({row,tile}){
+  const id=row.dataset.plan,list=items(),item=list.find(entry=>entry.id===id);
+  if(!item){tile.cancel();scheduleRender();return}
+  const past=fromIso(item.day)<today(),shared=list.some(entry=>entry.id!==id&&entry.day===item.day&&(past||entry.meal===item.meal));
+  leaving=true;
+  window.CoursesHaptics?.play?.('remove');
+  try{await tile.leave({collapse:shared})}finally{leaving=false}
+  const scroll=dialog.scrollTop;
+  writeItems(items().filter(entry=>entry.id!==id));
+  render();
+  dialog.scrollTop=scroll;
+  if(!reducedMotion())body.querySelector('.meal-plan-empty[data-plan-add="'+item.day+'"]:is([data-slot="'+item.meal+'"],[data-slot=""])')?.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease'});
+  toast('Retiré du planning');
 }
 function touchMove(event){
   if(!drag?.active&&!swipe?.active)return;

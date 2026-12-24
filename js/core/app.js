@@ -1757,6 +1757,63 @@ async function persistListReorder(root,movedKey){
     }
   }
 }
+/* Glisser vers la gauche pour supprimer (Fabien) : même geste pour les produits de Ma liste et les repas du
+   Planning (js/catalog/meal-planning.js, par COURSES_SWIPE_DELETE). La tuile suit le doigt ; la zone découverte
+   passe en fondu du rose au rouge, plein à la moitié de la tuile : lâcher à ce moment supprime. */
+const SWIPE_DELETE_PART=.5,SWIPE_DELETE_GAP=8,SWIPE_DELETE_BACK_MS=240,SWIPE_DELETE_OUT_MS=200,SWIPE_DELETE_CLOSE_MS=300;
+function beginSwipeDelete(row){
+  // Geste repris pendant le retour de la tuile : une seule zone rouge à la fois.
+  row.querySelector(':scope>.swipe-delete-zone')?.remove();
+  const width=row.offsetWidth,zone=document.createElement('span');
+  zone.className='swipe-delete-zone';zone.setAttribute('aria-hidden','true');
+  zone.innerHTML='<svg><use href="#i-trash"></use></svg>';
+  row.appendChild(zone);row.classList.add('is-swiping');row.style.transition='none';
+  let shift=0;
+  const place=value=>{
+    shift=Math.min(0,value);
+    const open=Math.max(0,-shift-SWIPE_DELETE_GAP),fade=Math.max(0,Math.min(1,(-shift/width-.26)/(SWIPE_DELETE_PART-.26)));
+    row.style.transform='translate3d('+shift+'px,0,0)';
+    zone.style.width=open+'px';
+    zone.style.setProperty('--swipe-show',String(Math.min(1,open/70)));
+    zone.style.setProperty('--swipe-red',String(fade*fade*(3-2*fade)));
+  };
+  const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const ease=(ms,properties)=>{
+    row.style.transition=properties.map(name=>name+' '+ms+'ms cubic-bezier(.4,0,.2,1)').join(',');
+    zone.style.transition='width '+ms+'ms cubic-bezier(.4,0,.2,1),opacity '+ms+'ms ease';
+    row.getBoundingClientRect();
+  };
+  return {
+    move:place,
+    shift:()=>shift,
+    armed:()=>-shift>=width*SWIPE_DELETE_PART,
+    // Retour à sa place : geste trop court, annulé ou suppression impossible.
+    cancel(){
+      const clear=()=>{
+        if(!zone.isConnected)return;
+        zone.remove();row.classList.remove('is-swiping');row.style.transform='';row.style.transition='';
+      };
+      if(reduced()){clear();return}
+      ease(SWIPE_DELETE_BACK_MS,['transform']);place(0);
+      setTimeout(clear,SWIPE_DELETE_BACK_MS);
+    },
+    // La tuile sort, puis le rouge s'efface en fondu ; collapse referme l'espace en même temps.
+    async leave({collapse=true}={}){
+      if(reduced())return;
+      row.style.pointerEvents='none';
+      ease(SWIPE_DELETE_OUT_MS,['transform']);place(-width-SWIPE_DELETE_GAP);
+      await wait(SWIPE_DELETE_OUT_MS);
+      const set=(name,value)=>row.style.setProperty(name,value,'important');
+      if(collapse){set('min-height','0');set('height',row.offsetHeight+'px')}
+      ease(SWIPE_DELETE_CLOSE_MS,['height','margin','padding','opacity']);
+      if(collapse)['height','margin-top','margin-bottom','padding-top','padding-bottom'].forEach(name=>set(name,'0'));
+      set('opacity','0');
+      await wait(SWIPE_DELETE_CLOSE_MS);
+    }
+  };
+}
+window.COURSES_SWIPE_DELETE=Object.freeze({begin:beginSwipeDelete});
 let listRowMenu=null;
 function closeListRowMenu(){
   if(!listRowMenu)return;
@@ -1784,6 +1841,7 @@ function openListRowMenu(row,anchor){
   remove.removeAttribute('aria-hidden');
   listRowMenu={row,anchor};
 }
+const SWIPE_START=12,SWIPE_REVEAL=18;
 function bindListReorder(root){
   root.querySelectorAll('.list-row').forEach(row=>{
     const action=row.querySelector('.row-grip');
@@ -1806,20 +1864,26 @@ function bindListReorder(root){
       closeListRowMenu();
       void removeGroup(row.dataset.name||'',row,'delete');
     };
+    let swipe=null,swipeEndedAt=0;
+    // Pendant le glissement, la page ne défile pas (iOS annulerait le geste) et le bouton de départ ne s'active pas.
+    row.addEventListener('touchmove',event=>{if(swipe&&event.cancelable)event.preventDefault()},{passive:false});
+    row.addEventListener('click',event=>{if(swipe||Date.now()-swipeEndedAt<300){event.preventDefault();event.stopPropagation()}},true);
     row.addEventListener('pointerdown',event=>{
       if(event.button!==undefined&&event.button!==0)return;
-      if(event.target.closest('button'))return;
+      if(event.isPrimary===false||swipe||event.target.closest('.list-row-delete'))return;
       if(state.productBusy.has(row.dataset.key||''))return;
-      const unavailable=listReorderUnavailableMessage(root,row);
+      // Sur un bouton (rond, •••, − 2 +) : on peut glisser, mais pas déplacer la ligne.
+      const unavailable=event.target.closest('button')||listReorderUnavailableMessage(root,row);
       const pointerId=event.pointerId,startX=event.clientX,startY=event.clientY;
       let timer=unavailable?null:setTimeout(()=>beginDrag(event),150);
       const preMove=moveEvent=>{
         if(moveEvent.pointerId!==pointerId)return;
         const dx=moveEvent.clientX-startX,dy=moveEvent.clientY-startY;
-        if(Math.abs(dx)>26&&Math.abs(dx)>Math.abs(dy)*1.4){
+        if(Math.abs(dx)>SWIPE_START&&Math.abs(dx)>Math.abs(dy)*1.4){
           clearTimeout(timer);cleanupPre();
-          if(dx<0)openListRowMenu(row,row.querySelector('.list-row-more'));
-          else if(listRowMenu?.row===row)closeListRowMenu();
+          const wasOpen=listRowMenu?.row===row;
+          closeListRowMenu();
+          if(dx<0)beginSwipe(wasOpen);
           return;
         }
         if(Math.abs(dx)>12)clearTimeout(timer);
@@ -1830,6 +1894,27 @@ function bindListReorder(root){
       document.addEventListener('pointermove',preMove,{passive:true,capture:true});
       document.addEventListener('pointerup',preEnd,{capture:true});
       document.addEventListener('pointercancel',preEnd,{capture:true});
+      // Le doigt emmène la ligne : court, la corbeille reste ; au-delà de la moitié, lâcher supprime.
+      function beginSwipe(wasOpen){
+        const current=beginSwipeDelete(row);swipe=current;
+        const move=moveEvent=>{if(moveEvent.pointerId===pointerId)current.move(moveEvent.clientX-startX+SWIPE_START)};
+        const end=endEvent=>{
+          if(endEvent.pointerId!==pointerId)return;
+          document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',end,true);document.removeEventListener('pointercancel',end,true);
+          swipe=null;swipeEndedAt=Date.now();
+          const released=endEvent.type==='pointerup'&&row.isConnected;
+          if(released&&current.armed()){
+            let leaving=false;
+            void removeGroup(row.dataset.name||'',row,'delete',()=>{leaving=true;return current.leave()});
+            if(!leaving)current.cancel();
+            return;
+          }
+          const reveal=released&&!wasOpen&&current.shift()<-SWIPE_REVEAL;
+          current.cancel();
+          if(reveal)openListRowMenu(row,row.querySelector('.list-row-more'));
+        };
+        document.addEventListener('pointermove',move,{passive:true,capture:true});document.addEventListener('pointerup',end,{capture:true});document.addEventListener('pointercancel',end,{capture:true});
+      }
       function beginDrag(startEvent){
         cleanupPre();closeListRowMenu();
         const originalOrder=visibleListOrder(root).join('\u0000'),startRect=row.getBoundingClientRect(),startClientY=startY;
@@ -3609,7 +3694,8 @@ async function removeOneItem(name,groupHint=null,{deferRefresh=false}={}){
 
 // Une seule implémentation de l'achat / suppression d'un article (mode test, Home Assistant
 // connecté ou hors ligne) : l'ancienne version « en ligne » n'est plus surchargée par la couche hors ligne.
-async function removeGroup(name,row=null,intent='purchase'){
+// exit : sortie propre au glissement (la ligne est déjà partie sous le doigt), à la place de la ligne rougie.
+async function removeGroup(name,row=null,intent='purchase',exit=null){
   const item=String(name||'').trim();
   if(!item)return;
   const key=norm(item);
@@ -3633,6 +3719,9 @@ async function removeGroup(name,row=null,intent='purchase'){
     await new Promise(resolve=>setTimeout(resolve,PURCHASE_EXIT_MS));
     if(undoToken.cancelled)return;
     state.purchaseUndo.delete(key);
+  }else if(row&&exit){
+    window.CoursesHaptics?.play('tick');
+    await exit();
   }else if(row){
     // La corbeille disparaît au toucher (sans retour des 3 points) : la ligne rougit et part seule.
     row.classList.add('is-deleting','is-busy');
