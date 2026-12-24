@@ -463,5 +463,4 @@ html.is-dish-background-sync #dishes .dish-card{pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){
   #dishDialog.is-confirm-feedback .dish-confirm-feedback-layer,#dishDialog.is-plan-choice .dish-plan-layer{animation:none;opacity:1;transform:translate(-50%,-50%)}
-  #dishDialog .dish-confirm-feedback-layer .whats-new-rule>*{animation:none}
 }
