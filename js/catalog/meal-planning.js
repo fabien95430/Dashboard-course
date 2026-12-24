@@ -13,7 +13,6 @@
 
 const STORAGE_KEY='courses-meal-planning-v1';
 const CHANGED_EVENT='courses:meal-planning-changed';
-const SHARED_ENTITY='todo.courses_demandes';
 const SHARED_PREFIX='courses-meal-planning-v1:';
 const SHARED_LABEL='Planning des plats';
 const DAY=86400000,KEEP_PAST_DAYS=14,MAX_ITEMS=120;
@@ -71,69 +70,36 @@ function removeDish(dish){
 }
 
 /* ---------- Partage administrateur (Home Assistant) ---------- */
-const haClient=()=>window.COURSES_HA_CLIENT;
-const haConnected=()=>haClient()?.isConnected?.()===true;
-const shared={ready:false,subscribed:false,connecting:null,syncing:null,dirty:false,timer:0};
+// Connexion, abonnement et file d'attente : js/core/shared-todo.js.
+const SHARED_TODO=window.COURSES_SHARED_TODO;
 function decodeRow(row){
-  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return null;
-  let payload;
-  try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return null}
-  if(payload?.v!==1)return null;
+  const payload=SHARED_TODO.payload(row,SHARED_PREFIX);
+  if(!payload)return null;
   const state=cleanState(payload);
   return state.at?{...state,item:String(row.uid||row.summary||'')}:null;
 }
 async function syncShared(){
-  const client=haClient();
-  const result=await client.request({type:'todo/item/list',entity_id:SHARED_ENTITY});
-  if(!Array.isArray(result?.items))throw new Error('Planning Home Assistant illisible');
-  const [latest,...duplicates]=result.items.map(decodeRow).filter(Boolean).sort((a,b)=>b.at-a.at);
+  const [latest,...duplicates]=(await SHARED_TODO.read()).map(decodeRow).filter(Boolean).sort((a,b)=>b.at-a.at);
   const local=readState();
   if(latest&&latest.at>local.at)writeItems(latest.items,{at:latest.at,share:false});
   for(const row of duplicates){
-    if(!haConnected())return;
-    if(row.item)await client.callService('todo','remove_item',{entity_id:SHARED_ENTITY,item:row.item});
+    if(!SHARED_TODO.connected())return;
+    if(row.item)await SHARED_TODO.write('remove_item',{item:row.item});
   }
-  if(!haConnected()||!local.at||(latest&&latest.at>=local.at))return;
+  if(!SHARED_TODO.connected()||!local.at||(latest&&latest.at>=local.at))return;
   const description=SHARED_PREFIX+JSON.stringify({v:1,at:local.at,items:local.items});
-  if(!latest)await client.callService('todo','add_item',{entity_id:SHARED_ENTITY,item:SHARED_LABEL,description});
+  if(!latest)await SHARED_TODO.write('add_item',{item:SHARED_LABEL,description});
   else{
     if(!latest.item)throw new Error('Identifiant du planning indisponible');
-    await client.callService('todo','update_item',{entity_id:SHARED_ENTITY,item:latest.item,description});
+    await SHARED_TODO.write('update_item',{item:latest.item,description});
   }
 }
-function requestShared(){
-  shared.dirty=true;
-  if(!shared.ready||!haConnected()||shared.syncing)return shared.syncing;
-  const job=(async()=>{while(shared.dirty&&haConnected()){shared.dirty=false;await syncShared()}})();
-  shared.syncing=job;
-  job.catch(error=>console.warn('courses-app: planning Home Assistant',error)).finally(()=>{if(shared.syncing===job)shared.syncing=null});
-  return job;
-}
+const sharedPlanning=SHARED_TODO.createChannel({label:'planning',sync:syncShared});
+const connectShared=()=>sharedPlanning.connectQuietly();
+let shareTimer=0;
 function scheduleShared(){
-  clearTimeout(shared.timer);
-  shared.timer=setTimeout(()=>{void requestShared()},400);
-}
-// Appelé par js/core/app.js à chaque nouvelle connexion WebSocket ; les mises à jour arrivent ensuite par abonnement, sans polling.
-async function connectShared({newConnection=false}={}){
-  if(!haConnected())return false;
-  if(newConnection){shared.ready=false;shared.subscribed=false}
-  if(shared.connecting)return shared.connecting;
-  const job=(async()=>{
-    if(!shared.subscribed){
-      const states=await haClient().getStates();
-      if(!haConnected())return false;
-      if(!states.some(row=>row.entity_id===SHARED_ENTITY&&row.state!=='unavailable'))return false;
-      await haClient().subscribeMissingTodo(SHARED_ENTITY,()=>{if(haConnected())void requestShared()?.catch(()=>{})});
-      shared.subscribed=true;
-    }
-    shared.ready=true;
-    await requestShared();
-    return true;
-  })();
-  shared.connecting=job;
-  try{return await job}
-  catch(error){console.warn('courses-app: connexion planning Home Assistant',error);return false}
-  finally{if(shared.connecting===job)shared.connecting=null}
+  clearTimeout(shareTimer);
+  shareTimer=setTimeout(()=>{void sharedPlanning.request()?.catch(()=>{})},400);
 }
 
 /* ---------- Interface commune ---------- */
@@ -683,7 +649,7 @@ function init(){
     open:openPlanning,
     connectShared
   });
-  if(haConnected())void connectShared().catch(()=>{});
+  if(SHARED_TODO.connected())void connectShared();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

@@ -12,14 +12,14 @@ const PRODUCT_CATEGORIES=Object.freeze(['','Boissons','Enfant','Épicerie','Frai
 const LEGACY_PRODUCT_CATEGORIES=Object.freeze({'Apéritif & snacks':'Petit-déj & snacks','Petit-déjeuner':'Petit-déj & snacks','Boulangerie':'Épicerie','Cuisine':'Épicerie','Hygiène & enfant':'Hygiène & soins'});
 const EVENT_NAME='courses-missing-requests-change';
 const PRODUCT_IMAGE_HINT_MAX=140;
-// Liste Home Assistant distincte de la liste de courses utilisée par Ma liste.
-const SHARED_ENTITY='todo.courses_demandes';
+// Liste Home Assistant distincte de la liste de courses utilisée par Ma liste ; connexion, abonnement et
+// file d'attente : js/core/shared-todo.js.
+const SHARED_TODO=window.COURSES_SHARED_TODO;
 const SHARED_PREFIX='courses-missing-v1:';
 const SHARED_MIGRATED='courses-missing-ha-migrated-v1';
 const SHARED_QUEUE='courses-missing-ha-actions-v1';
 const SHARED_RECOVERED='courses-missing-ha-recovered-v466';
 const SHARED_STATUS_EVENT='courses:missing-ha-status';
-let sharedConnecting=null,sharedSubscribed=false;
 let sharedStatus={state:'waiting',message:'En attente de Home Assistant'};
 function setSharedStatus(state,message){
   if(sharedStatus.state===state&&sharedStatus.message===message)return;
@@ -27,7 +27,7 @@ function setSharedStatus(state,message){
   try{window.dispatchEvent(new CustomEvent(SHARED_STATUS_EVENT,{detail:{...sharedStatus}}))}catch(_){}
 }
 const getSharedStatus=()=>({...sharedStatus});
-let sharedEnabled=false,sharedSyncing=null,sharedDirty=false,applyingShared=false;
+let applyingShared=false;
 const normalize=window.COURSES_TEXT.key;
 const cleanText=(value,max=80)=>String(value||'').trim().replace(/\s+/g,' ').slice(0,max);
 const createId=()=>{
@@ -159,8 +159,7 @@ function pruneProductImageHints(products=readProducts()){
 // Home Assistant devient la source partagée après une fusion initiale non destructive.
 // Les modifications hors ligne sont conservées dans une file locale durable.
 const sharedKey=(type,name)=>type+':'+normalize(name);
-const sharedClient=()=>window.COURSES_HA_CLIENT;
-const sharedConnected=()=>sharedEnabled&&sharedClient()?.isConnected?.();
+const sharedConnected=()=>sharedRequests.isReady();
 function sharedActions(){
   const actions=readJson(SHARED_QUEUE,[]);
   return Array.isArray(actions)?actions.slice(-500).filter(entry=>entry&&['product','dish'].includes(entry.type)&&['put','remove'].includes(entry.action)):[];
@@ -173,7 +172,7 @@ function recordSharedAction({action,type,name}){
   actions.push({id:createId(),action,type,name:cleanText(name)});
   if(writeJson(SHARED_QUEUE,actions)){
     setSharedStatus('waiting','Modifications en attente de synchronisation');
-    void requestSharedSync()?.catch(()=>{});
+    void sharedRequests.request()?.catch(()=>{});
   }
 }
 function recordSharedDiff(type,before,after){
@@ -185,18 +184,14 @@ function recordSharedDiff(type,before,after){
   }
 }
 function decodeShared(row){
-  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return null;
-  let saved;
-  try{saved=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return null}
-  if(saved?.v!==1||!['product','dish'].includes(saved?.type))return null;
+  const saved=SHARED_TODO.payload(row,SHARED_PREFIX);
+  if(!saved||!['product','dish'].includes(saved.type))return null;
   const item=saved.type==='product'?sanitizeProduct(saved):sanitizeDish(saved);
   if(!item)return null;
   return {type:saved.type,item,uid:String(row.uid||''),summary:String(row.summary||''),hint:sanitizeProductImageHint(saved.hint)};
 }
-async function getSharedRows(){
-  const result=await sharedClient().request({type:'todo/item/list',entity_id:SHARED_ENTITY});
-  if(!Array.isArray(result?.items))throw new Error('Liste de demandes Home Assistant illisible');
-  return result.items.map(decodeShared).filter(Boolean);
+async function getSharedRows(options){
+  return (await SHARED_TODO.read(options)).map(decodeShared).filter(Boolean);
 }
 function sharedDescription(type,item){
   return SHARED_PREFIX+JSON.stringify({v:1,type,id:item.id,name:item.name,category:item.category||'',
@@ -209,14 +204,14 @@ async function putShared(type,item,rows,{migration=false}={}){
   if(existing){
     if((!migration||!existing.item.category)&&existing.item.category!==item.category
       ||(type==='product'&&(!migration||!existing.hint)&&existing.hint!==productImageHint(item.name))){
-      await sharedClient().callService('todo','update_item',{
-        entity_id:SHARED_ENTITY,item:existing.uid||existing.summary,description
+      await SHARED_TODO.write('update_item',{
+        item:existing.uid||existing.summary,description
       });
     }
     return;
   }
   const label=(type==='product'?'Produit : ':'Plat : ')+item.name;
-  await sharedClient().callService('todo','add_item',{entity_id:SHARED_ENTITY,item:label,description});
+  await SHARED_TODO.write('add_item',{item:label,description});
   rows.push({type,item,uid:'',summary:label,hint:type==='product'?productImageHint(item.name):''});
 }
 function applySharedRows(rows){
@@ -247,7 +242,7 @@ async function recoverLocalRequests(){
     await putShared(type,item,rows,{migration:true});
   }
   // Valider par une nouvelle lecture distante avant la fusion locale.
-  const confirmed=await getSharedRows();
+  const confirmed=await getSharedRows({fresh:true});
   const keys=new Set(confirmed.map(row=>sharedKey(row.type,row.item.name)));
   if(local.some(({type,item})=>!keys.has(sharedKey(type,item.name)))){
     throw new Error('Transfert non confirmé : demandes locales conservées');
@@ -268,7 +263,7 @@ async function performSharedSync(){
     const existing=rows.filter(row=>sharedKey(row.type,row.item.name)===sharedKey(operation.type,operation.name));
     if(operation.action==='remove'){
       for(const row of existing){
-        await sharedClient().callService('todo','remove_item',{entity_id:SHARED_ENTITY,item:row.uid||row.summary});
+        await SHARED_TODO.write('remove_item',{item:row.uid||row.summary});
       }
     }else{
       const item=(operation.type==='product'?readProducts():readDishes()).find(value=>normalize(value.name)===normalize(operation.name));
@@ -284,62 +279,29 @@ async function performSharedSync(){
     setSharedStatus('synced','Synchronisé');
   }
 }
-function requestSharedSync(){
-  sharedDirty=true;
-  if(!sharedConnected()||sharedSyncing)return sharedSyncing;
-  const task=(async()=>{
-    while(sharedDirty&&sharedConnected()){
-      sharedDirty=false;
-      await performSharedSync();
+const syncFailure=error=>'Échec de synchronisation : '+String(error?.message||'Erreur Home Assistant').slice(0,150);
+const sharedRequests=SHARED_TODO.createChannel({label:'demandes',sync:performSharedSync,onSyncError(error){
+  setSharedStatus('error',syncFailure(error));
+  try{window.dispatchEvent(new CustomEvent('courses:missing-sync-error',{detail:{message:error.message}}))}catch(_){}
+}});
+async function connectShared(){
+  if(!SHARED_TODO.connected()){
+    setSharedStatus('waiting','En attente de connexion Home Assistant');
+    return false;
+  }
+  if(!sharedRequests.isReady())setSharedStatus('syncing','Recherche de la liste Home Assistant…');
+  try{
+    const ready=await sharedRequests.connect();
+    if(!ready){
+      if(SHARED_TODO.connected())setSharedStatus('missing','Liste Home Assistant introuvable : '+SHARED_TODO.entity);
+      else setSharedStatus('waiting','En attente de connexion Home Assistant');
     }
-  })();
-  sharedSyncing=task;
-  task.catch(error=>{
-    console.warn('courses-app: demandes Home Assistant',error);
-    setSharedStatus('error','Échec de synchronisation : '+String(error?.message||'Erreur Home Assistant').slice(0,150));
-    try{window.dispatchEvent(new CustomEvent('courses:missing-sync-error',{detail:{message:error.message}}))}catch(_){}
-  }).finally(()=>{
-    if(sharedSyncing===task)sharedSyncing=null;
-  });
-  return task;
-}
-async function connectShared({newConnection=false}={}){
-  if(sharedConnecting)return sharedConnecting;
-  const job=(async()=>{
-    const client=sharedClient();
-    if(newConnection){sharedEnabled=false;sharedSubscribed=false;}
-    if(!client?.isConnected?.()){
-      setSharedStatus('waiting','En attente de connexion Home Assistant');
-      return false;
-    }
-    if(!sharedEnabled){
-      setSharedStatus('syncing','Recherche de la liste Home Assistant…');
-      const states=await client.getStates();
-      if(!states.some(row=>row.entity_id===SHARED_ENTITY&&row.state!=='unavailable')){
-        setSharedStatus('missing','Liste Home Assistant introuvable : '+SHARED_ENTITY);
-        return false;
-      }
-      if(!sharedSubscribed){
-        if(typeof client.subscribeMissingTodo==='function'){
-          await client.subscribeMissingTodo(SHARED_ENTITY,()=>{if(sharedConnected())void requestSharedSync().catch(()=>{})});
-        }else{
-          await client.request({type:'subscribe_trigger',trigger:{platform:'state',entity_id:SHARED_ENTITY}});
-        }
-        sharedSubscribed=true;
-      }
-      sharedEnabled=true;
-    }
-    await requestSharedSync();
-    return true;
-  })();
-  sharedConnecting=job;
-  try{return await job}
-  catch(error){
-    setSharedStatus('error','Échec de synchronisation : '+String(error?.message||'Erreur Home Assistant').slice(0,150));
+    return ready;
+  }catch(error){
+    setSharedStatus('error',syncFailure(error));
     throw error;
-  }finally{if(sharedConnecting===job)sharedConnecting=null}
+  }
 }
-window.addEventListener?.('courses:missing-ha-updated',()=>{if(sharedConnected())void requestSharedSync().catch(()=>{})});
 
 const api=Object.freeze({
   eventName:EVENT_NAME,

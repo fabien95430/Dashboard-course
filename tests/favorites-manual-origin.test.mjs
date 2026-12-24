@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 
 test('les ajouts des plats ne comptent pas dans les favoris, y compris en mode local',async()=>{
@@ -28,6 +29,7 @@ test('la fréquence ancienne, sans origine, ne devient pas un favori manuel',()=
   const context={state,norm:String,usageSave(){},loadJson:()=>({}),unique:a=>[...new Set(a)],FAVORITES:['Pain'],
     BY_NAME:new Map([['Carottes',carrots],['Riz',rice],['Pain',bread]]),
     window:{COURSES_REPURCHASE_SOON:{suggestions:()=>[{name:'Carottes'},{name:'Riz'}]}}};
+  installSharedTodo(context.window);
   vm.runInNewContext(app.slice(a,b)+';this.favorites=favorites;this.record=recordUsage;',context);
   assert.deepEqual(Array.from(context.favorites(),p=>p.name),['Pain']);
   context.record('Riz');

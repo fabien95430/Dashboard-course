@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 
 /* Préférences d'affichage liées au compte : Home Assistant pour l'administrateur, Supabase pour les foyers. */
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -72,6 +73,7 @@ function haHarness({items=[],stored={},connected=true}={}){
     loadJson:(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch(_){return fallback}},
     saveJson:(key,value)=>localStorage.setItem(key,JSON.stringify(value)),
     secureRandomToken:length=>'ab'.repeat(length),renderProducts(){},console});
+  installSharedTodo(context.window);
   vm.runInContext('const PREFERENCES=window.COURSES_PREFERENCES;'+app.slice(a,b)+';this.api={connectFavoritesShared,requestFavoritesSync};',context);
   return {api:context.api,prefs:context.window.COURSES_PREFERENCES,rows,calls,events,client,localStorage};
 }

@@ -151,6 +151,7 @@ Propriétaires principaux :
 | `js/family/family-service.js` | service famille Supabase (`COURSES_FAMILY`), seule porte vers Supabase |
 | `js/admin/family-admin.js` | écran Familles (administrateur) |
 | `js/admin/bureau-ui.js` | écran Bureau des agents (`docs/BUREAU_AGENTS.md`) |
+| `js/core/shared-todo.js` | synchronisation commune de la liste auxiliaire `todo.courses_demandes` (`COURSES_SHARED_TODO`) |
 | `js/catalog/missing-products-*.js`, `js/core/missing-requests-store.js` | demandes de produits et plats manquants |
 | `js/ui/error-center.js` | centre d'erreurs |
 | `sw.js` | cache hors ligne, version du cache, empreintes des visuels |

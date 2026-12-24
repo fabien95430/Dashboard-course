@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 const app=readFileSync(new URL('../js/core/app.js',import.meta.url),'utf8');
 const PREFIX='courses-favorites-v1:';
 
@@ -38,6 +39,7 @@ function harness({usage={},items=[],remote={},family=false,demo=false,connected=
     PREFERENCES:{updatedAt:()=>0,read:()=>({}),normalize:value=>value,adopt(){}},
     console,JSON,Object,Math,Number,String,Array,Date,Set,Map,Error,
     window:{COURSES_HA_CLIENT:client,COURSES_REPURCHASE_SOON:{suggestions:()=>[]}}};
+  installSharedTodo(context.window);
   vm.runInNewContext(app.slice(a,b)+';this.api={recordUsage,favorites,connectFavoritesShared,favoritesDeviceId};',context);
   return {api:context.api,state,rows,calls,storage,client,renders:()=>renders};
 }
@@ -100,7 +102,7 @@ test('mode famille, mode test et hors ligne : rien n’est lu ni écrit dans Hom
 });
 
 test('la synchro est branchée sur la connexion WebSocket et le cache est oublié avec le compte',()=>{
-  assert.match(app,/void connectFavoritesShared\(\{newConnection:true\}\);/);
+  assert.match(app,/SHARED_TODO\.newConnection\(\);[\s\S]*?void connectFavoritesShared\(\);/);
   assert.match(app,/deleteKey\(FAVORITES_REMOTE_KEY\)/);
   assert.equal(/setInterval\([^)]*Favorites/i.test(app),false);
 });

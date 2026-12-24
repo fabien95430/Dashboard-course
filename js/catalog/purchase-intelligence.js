@@ -15,10 +15,8 @@ const TRIP_GAP=2*60*60*1000;
 const TRIP_MIN_PRODUCTS=2;
 const DISH_WATCH_TTL=90000;
 const LABEL='Acheté récemment';
-const SHARED_ENTITY='todo.courses_demandes';
 const SHARED_PREFIX='courses-history-v1:';
 const SHARED_TYPES=['purchases','feedback','consumptions'];
-let sharedReady=false,sharedSubscribed=false,sharedConnecting=null,sharedSyncing=null,sharedDirty=false;
 
 // Fenêtres de disponibilité probables. Elles évitent les doublons mais ne remplacent jamais une DLC.
 // Les plafonds `shelf` restent absolus, même lorsque l'historique apprend une durée plus longue.
@@ -330,7 +328,7 @@ function rebuild(household=readHousehold()){
 function writeState(){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch(_){}
 }
-function persist(){prune();rebuild();writeState();void requestSharedSync()?.catch(()=>{})}
+function persist(){prune();rebuild();writeState();void sharedHistory.request()?.catch(()=>{})}
 function ensureModel(){
   const household=readHousehold();
   if(state.household!==household){rebuild(household);writeState()}
@@ -546,8 +544,8 @@ function bindHousehold(){
 }
 
 // Le journal Home Assistant partage l'historique sans modifier Ma liste ni les demandes manquantes.
-const sharedClient=()=>window.COURSES_HA_CLIENT;
-const sharedConnected=()=>sharedClient()?.isConnected?.()===true;
+// Connexion, abonnement et file d'attente : js/core/shared-todo.js.
+const SHARED_TODO=window.COURSES_SHARED_TODO;
 function sharedCanonicalEvent(type,key,raw){
   if(!SHARED_TYPES.includes(type)||!META.has(key)||!raw||typeof raw!=='object')return null;
   const at=Number(raw.at),cutoff=Date.now()-HISTORY_DAYS*DAY;
@@ -579,10 +577,8 @@ function sharedSnapshot(){
   return map;
 }
 function decodeSharedHistory(row){
-  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return null;
-  let payload;
-  try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return null}
-  if(payload?.v!==1||typeof payload.key!=='string'||!META.has(payload.key))return null;
+  const payload=SHARED_TODO.payload(row,SHARED_PREFIX);
+  if(!payload||typeof payload.key!=='string'||!META.has(payload.key))return null;
   const event=sharedCanonicalEvent(payload.type,payload.key,payload.event);
   if(!event)return null;
   return {type:payload.type,key:payload.key,event,uid:String(row.uid||''),summary:String(row.summary||'')};
@@ -621,91 +617,50 @@ function sharedDescription(entry){
   return SHARED_PREFIX+JSON.stringify({v:1,type:entry.type,key:entry.key,event:entry.event});
 }
 function expiredSharedHistory(row){
-  if(typeof row?.description!=='string'||!row.description.startsWith(SHARED_PREFIX))return false;
-  let payload;
-  try{payload=JSON.parse(row.description.slice(SHARED_PREFIX.length))}catch(_){return false}
-  return payload?.v===1&&SHARED_TYPES.includes(payload.type)&&META.has(payload.key)
+  const payload=SHARED_TODO.payload(row,SHARED_PREFIX,{completed:true});
+  return Boolean(payload)&&SHARED_TYPES.includes(payload.type)&&META.has(payload.key)
     &&Number.isFinite(Number(payload.event?.at))
     &&Number(payload.event.at)<Date.now()-HISTORY_DAYS*DAY
     &&Boolean(row.uid||row.summary);
 }
 async function getSharedHistory(){
-  const result=await sharedClient().request({type:'todo/item/list',entity_id:SHARED_ENTITY});
-  if(!Array.isArray(result?.items))throw new Error('Historique Home Assistant illisible');
-  for(const row of result.items){
-    if(!sharedConnected())return [];
+  const items=await SHARED_TODO.read();
+  for(const row of items){
+    if(!SHARED_TODO.connected())return [];
     if(expiredSharedHistory(row)){
-      await sharedClient().callService('todo','remove_item',{
-        entity_id:SHARED_ENTITY,item:row.uid||row.summary
-      });
+      await SHARED_TODO.write('remove_item',{item:row.uid||row.summary});
     }
   }
-  return result.items.map(decodeSharedHistory).filter(Boolean);
+  return items.map(decodeSharedHistory).filter(Boolean);
 }
 async function performSharedSync(){
-  if(!sharedConnected())return;
+  if(!SHARED_TODO.connected())return;
   const remote=await getSharedHistory();
-  if(!sharedConnected())return;
+  if(!SHARED_TODO.connected())return;
   mergeSharedRows(remote);
   const entries=sharedSnapshot();
   const known=new Map(remote.map(row=>[row.type+'|'+row.key+'|'+row.event.id,row]));
   for(const [id,entry] of entries){
-    if(!sharedConnected())return;
+    if(!SHARED_TODO.connected())return;
     const previous=known.get(id);
     if(!previous){
-      await sharedClient().callService('todo','add_item',{
-        entity_id:SHARED_ENTITY,item:'Historique : '+entry.event.id,description:sharedDescription(entry)
+      await SHARED_TODO.write('add_item',{
+        item:'Historique : '+entry.event.id,description:sharedDescription(entry)
       });
     }else{
       const preferred=preferredSharedEvent(entry.type,entry.event,previous.event);
       if(JSON.stringify(preferred)!==JSON.stringify(previous.event)){
         if(!previous.uid&&!previous.summary)throw new Error('Identifiant historique indisponible');
-        await sharedClient().callService('todo','update_item',{
-          entity_id:SHARED_ENTITY,item:previous.uid||previous.summary,description:sharedDescription({...entry,event:preferred})
+        await SHARED_TODO.write('update_item',{
+          item:previous.uid||previous.summary,description:sharedDescription({...entry,event:preferred})
         });
       }
     }
   }
   // Les notifications WebSocket relancent une fusion, sans polling.
 }
-function requestSharedSync(){
-  sharedDirty=true;
-  if(!sharedReady||!sharedConnected()||sharedSyncing)return sharedSyncing;
-  const job=(async()=>{
-    while(sharedDirty&&sharedConnected()){
-      sharedDirty=false;
-      await performSharedSync();
-    }
-  })();
-  sharedSyncing=job;
-  job.catch(error=>console.warn('courses-app: historique Home Assistant',error)).finally(()=>{
-    if(sharedSyncing===job)sharedSyncing=null;
-  });
-  return job;
-}
-async function connectShared({newConnection=false}={}){
-  if(!sharedConnected())return false;
-  if(newConnection){sharedReady=false;sharedSubscribed=false}
-  if(sharedConnecting)return sharedConnecting;
-  const job=(async()=>{
-    if(!sharedSubscribed){
-      const states=await sharedClient().getStates();
-      if(!sharedConnected())return false;
-      if(!states.some(row=>row.entity_id===SHARED_ENTITY&&row.state!=='unavailable'))return false;
-      await sharedClient().subscribeMissingTodo(SHARED_ENTITY,()=>{
-        if(sharedConnected())void requestSharedSync()?.catch(()=>{});
-      });
-      sharedSubscribed=true;
-    }
-    sharedReady=true;
-    await requestSharedSync();
-    return true;
-  })();
-  sharedConnecting=job;
-  try{return await job}
-  catch(error){console.warn('courses-app: connexion historique Home Assistant',error);return false}
-  finally{if(sharedConnecting===job)sharedConnecting=null}
-}
+const sharedHistory=SHARED_TODO.createChannel({label:'historique',sync:performSharedSync});
+const connectShared=()=>sharedHistory.connectQuietly();
 
 // Historique des courses (Catalogue, bouton ticket) : les achats du journal partagé, regroupés par passage.
 // Une course = au moins deux produits cochés, chacun à moins de TRIP_GAP du précédent.
@@ -1208,7 +1163,7 @@ function init(){
     isEnabled,setEnabled
   });
   void warmTripIcons();
-  if(sharedConnected())void connectShared().catch(()=>{});
+  if(SHARED_TODO.connected())void connectShared();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

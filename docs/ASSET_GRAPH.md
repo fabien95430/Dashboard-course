@@ -6,7 +6,7 @@ Ce document décrit le chargement actif de l’application statique. Il ne rempl
 
 Les chemins JS ci-dessous sont relatifs à `index.html`, y compris quand un script les affecte dynamiquement à `script.src` ou `link.href`. Les URLs d'une feuille CSS sont relatives à cette feuille : `css/catalog-liquid.css` importe `./dish-detail.css`, et les fonds de `css/styles.css` utilisent `../` pour retrouver leur adresse historique.
 
-`index.html` charge directement le shell principal : `css/styles.css`, `css/product-item-first-paint.css`, `js/catalog/catalog.js`, `js/catalog/catalog-quantities.js` (poids et besoins des plats affichés dès le premier rendu de Ma liste ; la branche Plats l'utilise ensuite sans le recharger), `js/core/preferences-service.js`, `js/core/missing-requests-store.js`, `js/core/app.js`, `js/ui/settings-tab-badge.js`, `js/ui/settings-ui.js` et `js/ui/error-center.js`.
+`index.html` charge directement le shell principal : `css/styles.css`, `css/product-item-first-paint.css`, `js/catalog/catalog.js`, `js/catalog/catalog-quantities.js` (poids et besoins des plats affichés dès le premier rendu de Ma liste ; la branche Plats l'utilise ensuite sans le recharger), `js/core/preferences-service.js`, `js/core/shared-todo.js`, `js/core/missing-requests-store.js`, `js/core/app.js`, `js/ui/settings-tab-badge.js`, `js/ui/settings-ui.js` et `js/ui/error-center.js`.
 
 `js/catalog/catalog.js` charge d’abord `js/ui/app-ui.js` puis `js/core/runtime-features.js`. Après la synchronisation de **Ma liste**, le Catalogue Produits est déclaré prêt sans charger les dépendances des plats. À la première entrée dans Catalogue, `js/catalog/repurchase-soon.js` (moteur des suggestions « À racheter » affichées en tête de Favoris) peut être chargé en parallèle, puis la branche Plats prépare `js/catalog/catalog-quantities.js`, `css/dishes.css`, `css/catalog-liquid.css`, `js/catalog/dishes-ui.js`, `js/catalog/catalog-liquid.js`, `js/catalog/dish-local-images.js` et enfin `js/catalog/dish-added-marker.js`. `css/catalog-liquid.css` importe `css/dish-detail.css`.
 
@@ -42,6 +42,10 @@ L’étape 7 a supprimé les anciennes implémentations qui étaient déjà hors
 
 Le comportement correspondant reste porté uniquement par les modules actifs décrits ci-dessus ; aucun chemin de compatibilité historique n’est conservé.
 
+
+## Liste auxiliaire Home Assistant
+
+`js/core/shared-todo.js` (`COURSES_SHARED_TODO`) est le seul module qui s'abonne à `todo.courses_demandes`, la lit et y écrit. Demandes, Historique, Planning et Favoris (avec les Préférences) y ouvrent chacun un canal et gardent leurs données et leurs règles de fusion. Un événement donne une seule lecture, partagée par les quatre canaux ; toute écriture ou modification locale impose une nouvelle lecture. `js/core/app.js` appelle `newConnection()` à chaque nouveau WebSocket.
 
 ## Demandes manquantes
 

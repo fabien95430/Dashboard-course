@@ -28,7 +28,7 @@ function installProductItemImages(){
 function installPurchaseIntelligence(){
   if(document.querySelector('script[data-purchase-intelligence]'))return;
   const script=document.createElement('script');
-  script.src='./js/catalog/purchase-intelligence.js?v=1075';
+  script.src='./js/catalog/purchase-intelligence.js?v=1076';
   script.defer=true;
   script.dataset.purchaseIntelligence='1';
   document.head.appendChild(script);
@@ -37,7 +37,7 @@ function installPurchaseIntelligence(){
 function installMealPlanning(){
   if(document.querySelector('script[data-meal-planning]'))return;
   const script=document.createElement('script');
-  script.src='./js/catalog/meal-planning.js?v=1075';
+  script.src='./js/catalog/meal-planning.js?v=1076';
   script.defer=true;
   script.dataset.mealPlanning='1';
   document.head.appendChild(script);

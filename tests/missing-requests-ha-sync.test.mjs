@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {installSharedTodo} from './shared-todo-harness.mjs';
 import test from 'node:test';
 import {COURSES_TEXT} from './courses-text.mjs';
 
@@ -46,6 +47,7 @@ function phone(initial={}){
   const localStorage={getItem(key){return map.get(key)??null},setItem(key,value){map.set(key,value)}};
   class CustomEvent{constructor(type,{detail}={}){this.type=type;this.detail=detail}}
   const context={window,localStorage,crypto,CustomEvent,console,Uint8Array,Date,Math,globalThis:null};context.globalThis=context;
+  installSharedTodo(window);
   vm.runInNewContext(src,context,{filename:'js/core/missing-requests-store.js'});
   const obj={window,store:window.COURSES_MISSING_REQUESTS,client,map,events};actors.push(obj);return obj;
 }

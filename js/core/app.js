@@ -593,14 +593,13 @@ function hasManualUsage(name){return manualUsage(name).count>0}
    les compteurs se cumulent. Les compteurs locaux existants (manualCount) sont repris tels quels à
    la première synchronisation. Mise à jour par l'abonnement WebSocket, sans polling. Le mode famille
    garde son partage Supabase ; le mode test ne publie rien. */
-const FAVORITES_SHARED_ENTITY='todo.courses_demandes';
+const SHARED_TODO=window.COURSES_SHARED_TODO;
 const FAVORITES_SHARED_PREFIX='courses-favorites-v1:';
 const FAVORITES_DEVICE_KEY='courses-favorites-device-v1';
 const FAVORITES_REMOTE_KEY='courses-favorites-remote-v1';
 const FAVORITES_MAX_PRODUCTS=250;
 const FAVORITES_DEVICE_RE=/^[0-9a-f]{24}$/;
 let favoritesRemoteCache=null;
-const favoritesShared={ready:false,subscribed:false,connecting:null,syncing:null,dirty:false};
 function favoritesDeviceId(){
   let id=String(localStorage.getItem(FAVORITES_DEVICE_KEY)||'');
   if(!FAVORITES_DEVICE_RE.test(id)){id=secureRandomToken(12);localStorage.setItem(FAVORITES_DEVICE_KEY,id)}
@@ -633,10 +632,8 @@ function ownFavoritesCounts(){
   return Object.fromEntries(entries);
 }
 function decodeFavoritesRow(row){
-  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(FAVORITES_SHARED_PREFIX))return null;
-  let payload;
-  try{payload=JSON.parse(row.description.slice(FAVORITES_SHARED_PREFIX.length))}catch(_){return null}
-  if(payload?.v!==1||!FAVORITES_DEVICE_RE.test(String(payload.device||'')))return null;
+  const payload=SHARED_TODO.payload(row,FAVORITES_SHARED_PREFIX);
+  if(!payload||!FAVORITES_DEVICE_RE.test(String(payload.device||'')))return null;
   return {device:payload.device,counts:favoritesCounts(payload.counts),item:String(row.uid||row.summary||'')};
 }
 function favoritesDescription(device,counts){
@@ -646,15 +643,13 @@ function favoritesChanged(){
   if(state.category==='Favoris')renderProducts();
 }
 async function performFavoritesSync(){
-  const client=window.COURSES_HA_CLIENT;
-  if(!client.isConnected())return;
-  const result=await client.request({type:'todo/item/list',entity_id:FAVORITES_SHARED_ENTITY});
-  if(!Array.isArray(result?.items))throw new Error('Favoris Home Assistant illisibles');
-  if(!client.isConnected())return;
-  await syncSharedPreferences(client,result.items).catch(error=>console.warn('courses-app: préférences Home Assistant',error));
-  if(!client.isConnected())return;
+  if(!SHARED_TODO.connected())return;
+  const items=await SHARED_TODO.read();
+  if(!SHARED_TODO.connected())return;
+  await syncSharedPreferences(items).catch(error=>console.warn('courses-app: préférences Home Assistant',error));
+  if(!SHARED_TODO.connected())return;
   const device=favoritesDeviceId();
-  const rows=result.items.map(decodeFavoritesRow).filter(Boolean);
+  const rows=items.map(decodeFavoritesRow).filter(Boolean);
   const own=rows.filter(row=>row.device===device);
   // Reprise : un compteur de cet appareil déjà publié ne recule jamais.
   let localChanged=false;
@@ -682,56 +677,21 @@ async function performFavoritesSync(){
   const description=favoritesDescription(device,counts);
   const [primary,...duplicates]=own;
   for(const row of duplicates){
-    if(!client.isConnected())return;
-    if(row.item)await client.callService('todo','remove_item',{entity_id:FAVORITES_SHARED_ENTITY,item:row.item});
+    if(!SHARED_TODO.connected())return;
+    if(row.item)await SHARED_TODO.write('remove_item',{item:row.item});
   }
-  if(!client.isConnected())return;
+  if(!SHARED_TODO.connected())return;
   if(!primary){
-    await client.callService('todo','add_item',{entity_id:FAVORITES_SHARED_ENTITY,item:'Favoris : '+device.slice(0,8),description});
+    await SHARED_TODO.write('add_item',{item:'Favoris : '+device.slice(0,8),description});
   }else if(favoritesDescription(device,primary.counts)!==description){
     if(!primary.item)throw new Error('Identifiant favoris indisponible');
-    await client.callService('todo','update_item',{entity_id:FAVORITES_SHARED_ENTITY,item:primary.item,description});
+    await SHARED_TODO.write('update_item',{item:primary.item,description});
   }
 }
-function requestFavoritesSync(){
-  favoritesShared.dirty=true;
-  if(!favoritesShared.ready||!window.COURSES_HA_CLIENT?.isConnected()||favoritesShared.syncing)return favoritesShared.syncing;
-  const job=(async()=>{
-    while(favoritesShared.dirty&&window.COURSES_HA_CLIENT.isConnected()){
-      favoritesShared.dirty=false;
-      await performFavoritesSync();
-    }
-  })();
-  favoritesShared.syncing=job;
-  job.catch(error=>console.warn('courses-app: favoris Home Assistant',error)).finally(()=>{
-    if(favoritesShared.syncing===job)favoritesShared.syncing=null;
-  });
-  return job;
-}
-async function connectFavoritesShared({newConnection=false}={}){
-  const client=window.COURSES_HA_CLIENT;
-  if(!client?.isConnected())return false;
-  if(newConnection){favoritesShared.ready=false;favoritesShared.subscribed=false}
-  if(favoritesShared.connecting)return favoritesShared.connecting;
-  const job=(async()=>{
-    if(!favoritesShared.subscribed){
-      const states=await client.getStates();
-      if(!client.isConnected())return false;
-      if(!states.some(row=>row.entity_id===FAVORITES_SHARED_ENTITY&&row.state!=='unavailable'))return false;
-      await client.subscribeMissingTodo(FAVORITES_SHARED_ENTITY,()=>{
-        if(client.isConnected())void requestFavoritesSync()?.catch(()=>{});
-      });
-      favoritesShared.subscribed=true;
-    }
-    favoritesShared.ready=true;
-    await requestFavoritesSync();
-    return true;
-  })();
-  favoritesShared.connecting=job;
-  try{return await job}
-  catch(error){console.warn('courses-app: connexion favoris Home Assistant',error);return false}
-  finally{if(favoritesShared.connecting===job)favoritesShared.connecting=null}
-}
+// Connexion, abonnement et file d'attente communs aux modules de la liste auxiliaire : js/core/shared-todo.js.
+const sharedFavorites=SHARED_TODO.createChannel({label:'favoris',sync:performFavoritesSync});
+const requestFavoritesSync=()=>sharedFavorites.request();
+const connectFavoritesShared=()=>sharedFavorites.connectQuietly();
 /* Préférences du compte administrateur partagées entre ses appareils (Réglages › Préférences).
    Un seul article « Préférences » de `todo.courses_demandes` porte la dernière version enregistrée,
    horodatée : la plus récente l'emporte, sur cet appareil comme dans Home Assistant. Même passage que
@@ -740,31 +700,29 @@ async function connectFavoritesShared({newConnection=false}={}){
 const PREFERENCES_SHARED_PREFIX='courses-account-preferences-v1:';
 const PREFERENCES_SHARED_LABEL='Préférences';
 function decodePreferencesRow(row){
-  if(row?.status==='completed'||typeof row?.description!=='string'||!row.description.startsWith(PREFERENCES_SHARED_PREFIX))return null;
-  let payload;
-  try{payload=JSON.parse(row.description.slice(PREFERENCES_SHARED_PREFIX.length))}catch(_){return null}
+  const payload=SHARED_TODO.payload(row,PREFERENCES_SHARED_PREFIX);
   const at=Math.floor(Number(payload?.at));
-  if(payload?.v!==1||!Number.isFinite(at)||at<=0||!payload.prefs||typeof payload.prefs!=='object'||Array.isArray(payload.prefs))return null;
+  if(!payload||!Number.isFinite(at)||at<=0||!payload.prefs||typeof payload.prefs!=='object'||Array.isArray(payload.prefs))return null;
   return {at:Math.min(at,Date.now()+86400000),prefs:PREFERENCES.normalize(payload.prefs),item:String(row.uid||row.summary||'')};
 }
 function preferencesDescription(prefs,at){
   return PREFERENCES_SHARED_PREFIX+JSON.stringify({v:1,at,prefs:PREFERENCES.normalize(prefs)});
 }
-async function syncSharedPreferences(client,items){
+async function syncSharedPreferences(items){
   const [latest,...duplicates]=items.map(decodePreferencesRow).filter(Boolean).sort((a,b)=>b.at-a.at);
   const localAt=PREFERENCES.updatedAt();
   if(latest&&latest.at>localAt)PREFERENCES.adopt(latest.prefs,latest.at);
   for(const row of duplicates){
-    if(!client.isConnected())return;
-    if(row.item)await client.callService('todo','remove_item',{entity_id:FAVORITES_SHARED_ENTITY,item:row.item});
+    if(!SHARED_TODO.connected())return;
+    if(row.item)await SHARED_TODO.write('remove_item',{item:row.item});
   }
-  if(!client.isConnected()||!localAt||(latest&&latest.at>=localAt))return;
+  if(!SHARED_TODO.connected()||!localAt||(latest&&latest.at>=localAt))return;
   const description=preferencesDescription(PREFERENCES.read(),localAt);
   if(!latest){
-    await client.callService('todo','add_item',{entity_id:FAVORITES_SHARED_ENTITY,item:PREFERENCES_SHARED_LABEL,description});
+    await SHARED_TODO.write('add_item',{item:PREFERENCES_SHARED_LABEL,description});
   }else{
     if(!latest.item)throw new Error('Identifiant préférences indisponible');
-    await client.callService('todo','update_item',{entity_id:FAVORITES_SHARED_ENTITY,item:latest.item,description});
+    await SHARED_TODO.write('update_item',{item:latest.item,description});
   }
 }
 /* « À racheter » (js/catalog/repurchase-soon.js) : produits dont le rythme d'achat réel est atteint à la
@@ -2311,10 +2269,11 @@ async function connectAuthorized(token,reuseKnownEntity=false){
   await subscribe();
   await refreshItems();
   // Réutilise le socket authentifié; la liste partagée est indépendante de Ma liste.
-  void MISSING_REQUESTS.connectShared({newConnection:true}).catch(error=>console.warn('courses-app: synchronisation demandes',error));
-  void window.COURSES_PURCHASE_INTELLIGENCE?.connectShared?.({newConnection:true});
-  void window.COURSES_MEAL_PLANNING?.connectShared?.({newConnection:true});
-  void connectFavoritesShared({newConnection:true});
+  SHARED_TODO.newConnection();
+  void MISSING_REQUESTS.connectShared().catch(error=>console.warn('courses-app: synchronisation demandes',error));
+  void window.COURSES_PURCHASE_INTELLIGENCE?.connectShared?.();
+  void window.COURSES_MEAL_PLANNING?.connectShared?.();
+  void connectFavoritesShared();
   // L'inscription Push n'est automatique que si iOS l'a déjà autorisée.
   void window.COURSES_NOTIFICATIONS?.register().catch(()=>{});
   armIdleLock();
@@ -2992,9 +2951,6 @@ function connectWs(token){
         try{haTodoSubscriptions.get(msg.id)(msg.event)}catch(error){console.warn('courses-app: événement demandes',error)}
       }
       if(msg.type==='event'&&msg.event?.variables?.trigger?.entity_id===state.entity)scheduleListRefresh();
-      if(msg.type==='event'&&msg.event?.variables?.trigger?.entity_id==='todo.courses_demandes'){
-        window.dispatchEvent(new Event('courses:missing-ha-updated'));
-      }
     };
     ws.onerror=()=>{if(!authed){clearTimeout(timeout);reject(new Error('WebSocket Home Assistant indisponible'))}};
     ws.onclose=()=>{
