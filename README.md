@@ -8,7 +8,7 @@ Application de liste de courses pensée pour l’iPhone, avec catalogue illustr�
 
 | Espace | Fonctionnalités |
 | --- | --- |
-| **Ma liste** | Consulter les courses, rechercher un article, gérer les quantités, réorganiser la liste et valider un achat (bouton ou glissement), avec possibilité d’annuler. |
+| **Ma liste** | Consulter les courses, rechercher un article, gérer les quantités, réorganiser la liste, valider un achat (avec possibilité d’annuler) et supprimer un produit en le glissant vers la gauche. |
 | **Catalogue** | Parcourir les produits par catégories, rechercher, consulter les visuels et ajouter des articles à la liste. |
 | **Plats** | Depuis le Catalogue, parcourir les recettes, consulter leurs ingrédients, ajuster les portions et ajouter les quantités nécessaires à la liste. |
 | **Réglages** | Gérer l’affichage, le tri, les préférences, les notifications, les recettes personnalisées et les fonctions propres à chaque compte. |

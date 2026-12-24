@@ -118,7 +118,7 @@ test('les rafales multi-produits diffèrent les refresh intermédiaires et garde
   const scheduleEnd=source.indexOf('function connectWs(token){',scheduleStart);
   const schedule=source.slice(scheduleStart,scheduleEnd);
   const opsStart=source.indexOf('async function incrementProduct(name');
-  const opsEnd=source.indexOf("async function removeGroup(name,row=null,intent='purchase')",opsStart);
+  const opsEnd=source.indexOf("async function removeGroup(name,row=null,intent='purchase',exit=null)",opsStart);
   const ops=source.slice(opsStart,opsEnd);
   assert.match(queue,/incrementProduct\(task\.name,\{deferRefresh:true\}\)/);
   assert.match(queue,/decrementProduct\(task\.name,\{deferRefresh:true\}\)/);
@@ -144,7 +144,7 @@ test('les trois points et un glissement révèlent uniquement la corbeille dans 
   assert.ok(menu.includes("remove.setAttribute('aria-hidden','true')"));
   assert.ok(!menu.includes('changeListRowMenuQuantity'));
   assert.ok(!menu.includes('document.body.appendChild'));
-  assert.ok(bind.includes('Math.abs(dx)>26&&Math.abs(dx)>Math.abs(dy)*1.4'));
+  assert.ok(bind.includes('Math.abs(dx)>SWIPE_START&&Math.abs(dx)>Math.abs(dy)*1.4'));
   assert.ok(bind.includes("void removeGroup(row.dataset.name||'',row,'delete')"));
   assert.ok(!/\.list-row\.is-actions-open\{[^}]*padding/.test(styles),'la corbeille ne doit pas resserrer la ligne');
   assert.ok(styles.includes('.list-view .list-row.is-actions-open .list-row-more{opacity:0!important;visibility:hidden;pointer-events:none}'));
