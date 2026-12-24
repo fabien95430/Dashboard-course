@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {COURSES_TEXT} from './courses-text.mjs';
 
 /* Planning des plats (v1030) : tuile du Catalogue, choix du jour à l'ajout d'un plat, fenêtre Planning,
    partage Home Assistant (administrateur) et Supabase (familles). */
@@ -24,7 +25,7 @@ function loadModule({storage=memoryStorage(),client=null}={}){
   class CustomEvent{constructor(type,init){this.type=type;this.detail=init?.detail}}
   const document={readyState:'complete',getElementById:()=>null,querySelector:()=>null,addEventListener(){},dispatchEvent:event=>events.push(event),
     createElement:tag=>{const element={tag,dataset:{}};created.push(element);return element},head:{appendChild:element=>head.push(element)}};
-  const window={COURSES_HA_CLIENT:client,addEventListener(){}};
+  const window={COURSES_TEXT,COURSES_HA_CLIENT:client,addEventListener(){}};
   const context={window,document,localStorage:storage,CustomEvent,setTimeout,clearTimeout,console};
   vm.createContext(context);
   vm.runInContext(source,context);

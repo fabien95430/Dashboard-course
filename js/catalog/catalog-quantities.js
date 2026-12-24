@@ -755,10 +755,6 @@ function cumulativeQuantityFor(name,dish=currentDish(),count=servings()){
   const aggregate=aggregateContribution(name,dish,need===null?0:need);
   return aggregate.manual+(aggregate.measuredItems||0)+aggregate.unknown+quantityForNeed(name,aggregate.total,aggregate.present);
 }
-function storedCumulativeQuantity(name){
-  const aggregate=aggregateContribution(name);
-  return quantityForNeed(name,aggregate.total,aggregate.present);
-}
 // Plat annulé : ses quantités ne comptent plus dans le calcul des autres plats.
 function forgetDish(dish){
   dishContributions=readDishContributions();
@@ -947,11 +943,6 @@ function formatNeed(name,need){
   // Kilogrammes arrondis à 10 g : un poids saisi (1 250 g) s'affiche « 1,25 kg ».
   if(need>=1000)return String(Math.round(need/10)/100).replace('.',',')+' kg';
   return formatNumber(need)+' g';
-}
-function measuredQuantity(name,count){
-  const step=variablePurchaseStepFor(name);
-  const value=Math.max(0,Number(count)||0);
-  return step&&value>0?formatNeed(name,value*step.amount):'';
 }
 function ensureStyles(){
   if(document.getElementById('courses-product-quantities-style'))return;

@@ -8,7 +8,7 @@ const PRODUCT_QUEUE_NOTIFICATION_DELAY_MS=10000;
 const PRODUCT_RUNNING_STORAGE='courses-missing-products-running-v1';
 const CHATGPT_URL='https://chatgpt.com/';
 const normalize=REQUESTS.normalize;
-const escapeHtml=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const escapeHtml=window.COURSES_TEXT.escape;
 const pendingProductNotifications=new Map();
 
 function catalogDishCategories(){

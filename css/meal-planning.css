@@ -71,8 +71,6 @@
 .meal-plan-back{position:absolute;top:7px;right:0;-webkit-tap-highlight-color:transparent;border:0;border-radius:12px;padding:6px 12px;background:rgba(16,112,64,.1);color:#107040;font:700 14px var(--sheet-font,Baskerville,"Libre Baskerville",serif);white-space:nowrap}
 /* Très petit écran (320 px) : « Aujourd'hui » monte à hauteur du titre, sans toucher le mois. */
 @media(max-width:350px){.meal-plan-back{top:-5px}}
-.meal-plan-week-head{display:flex;align-items:center;justify-content:center;margin:0 0 8px}
-.meal-plan-week-head span{font-family:var(--sheet-font,Baskerville,"Libre Baskerville",serif);font-size:14.5px;font-weight:700;color:#1d2a22;white-space:nowrap}
 .meal-plan-body{position:relative}
 .meal-plan-block{position:relative}
 .meal-plan-block h4{margin:18px 2px 8px;color:#1d2a22;font-size:var(--fs-label);font-weight:700;letter-spacing:1.4px;text-transform:uppercase;transition:color .2s ease}

@@ -24,7 +24,7 @@ const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août'
 const CAL_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.8" y="5.2" width="16.4" height="15" rx="3"/><path d="M3.8 9.8h16.4M8.2 3.3v3.6M15.8 3.3v3.6"/><path d="M7.8 13.4h1.6M11.2 13.4h1.6M14.6 13.4h1.6M7.8 16.6h1.6M11.2 16.6h1.6"/></svg>';
 const DAY_RE=/^\d{4}-\d{2}-\d{2}$/,ID_RE=/^[a-z0-9-]{4,40}$/i;
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=window.COURSES_TEXT.escape;
 const startOfDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const today=()=>startOfDay(Date.now());
 const weekStart=t=>{const d=new Date(startOfDay(t));return d.getTime()-((d.getDay()+6)%7)*DAY};
@@ -143,7 +143,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1071';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1075';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
@@ -548,7 +548,6 @@ function slotAt(y){
   const first=dialog.querySelector('.meal-plan-block:not(.is-past) :is(.meal-plan-row,.meal-plan-empty[data-slot])');
   return first&&first.getBoundingClientRect().top>=view.top?first:null;
 }
-function slotMeal(el){return el.classList.contains('meal-plan-empty')?el.dataset.slot:(el.classList.contains('is-midi')?'midi':'soir')}
 // La copie soulevée prend la couleur et le badge du repas de la place survolée.
 function paintGhost(meal){
   const ghost=drag.ghost;if(!ghost)return;

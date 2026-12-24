@@ -780,7 +780,7 @@ const TRIP_DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samed
 const TRIP_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 // Icône de l'Historique (bouton du Catalogue et en-tête de la fenêtre) : un sac de courses et une horloge.
 const TRIP_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.6 20.6H7.6a2 2 0 0 1-2-1.8L4.8 10.6a1 1 0 0 1 1-1.1h12.4a1 1 0 0 1 1 1.1l-.15 1.4"/><path d="M8.8 9.5V7.6a3.2 3.2 0 0 1 6.4 0v1.9"/><circle cx="17.2" cy="17.2" r="4"/><path d="M17.2 15.5v1.7l1.2.8"/></svg>';
-const tripEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const tripEsc=window.COURSES_TEXT.escape;
 const tripImage=name=>'./www/Items/'+window.COURSES_TEXT.slug(name)+'.webp';
 // Icônes de l'Historique chargées d'avance (barre d'ouverture, puis à chaque historique complété) :
 // le Service Worker les garde, la première ouverture de l'Historique les affiche avec le texte.

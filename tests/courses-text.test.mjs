@@ -47,3 +47,13 @@ test('les modules utilisent la clé partagée au lieu de leur propre copie',()=>
   const scripts=[...read('index.html').matchAll(/<script src="\.\/([^"?]+)/g)].map(match=>match[1]);
   assert.equal(scripts[0],'js/catalog/catalog.js');
 });
+
+test('l’échappement HTML partagé couvre les cinq caractères et remplace toutes les copies des modules (v1075)',()=>{
+  assert.equal(COURSES_TEXT.escape(`<b title="l'œuf">Sel & poivre</b>`),'&lt;b title=&quot;l&#39;œuf&quot;&gt;Sel &amp; poivre&lt;/b&gt;');
+  assert.equal(COURSES_TEXT.escape(null),'');assert.equal(COURSES_TEXT.escape(undefined),'');assert.equal(COURSES_TEXT.escape(0),'0');
+  // js/ui/error-center.js garde sa copie : il doit fonctionner même si js/catalog/catalog.js échoue.
+  const allowed=new Set(['js/catalog/catalog.js','js/ui/error-center.js']);
+  const files=readdirSync(new URL('js/',root),{recursive:true}).map(file=>'js/'+String(file).replaceAll('\\','/')).filter(file=>file.endsWith('.js'));
+  assert.ok(files.length>=20,'modules introuvables');
+  assert.deepEqual(files.filter(file=>!allowed.has(file)&&read(file).includes('&quot;')),[]);
+});

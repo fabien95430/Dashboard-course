@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {COURSES_TEXT} from './courses-text.mjs';
 import test from 'node:test';
 
 // v1029 : un article coché d'un compte famille ne quitte plus la liste du serveur sans son achat.
@@ -163,7 +164,7 @@ test('historique : les achats du serveur complètent les tickets sans doublon',(
 
 test('admin : onglets Retours, Catalogue, Stats, Appareils et achats non enregistrés par foyer',()=>{
   const sandbox={console,document:{readyState:'complete',addEventListener(){},querySelector:()=>null,getElementById:()=>null,documentElement:{dataset:{}}},
-    CustomEvent:class{},COURSES_TEXT:{key:v=>String(v||'').toLowerCase()},COURSES_CATALOG:{groups:{}},COURSES_DISH_BASE:{},COURSES_FAMILY:{displayName:()=>'Karina'}};
+    CustomEvent:class{},COURSES_TEXT,COURSES_CATALOG:{groups:{}},COURSES_DISH_BASE:{},COURSES_FAMILY:{displayName:()=>'Karina'}};
   sandbox.window=sandbox;vm.createContext(sandbox);vm.runInContext(read('js/admin/family-admin.js'),sandbox);
   const admin=sandbox.COURSES_FAMILY_ADMIN;
   const ui=read('js/admin/family-admin.js');

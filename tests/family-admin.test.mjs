@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
+import {COURSES_TEXT} from './courses-text.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
@@ -10,7 +11,7 @@ function loadAdmin(extra={}){
     console,
     document:{readyState:'complete',addEventListener(){},querySelector:()=>null,getElementById:()=>null,documentElement:{dataset:{}}},
     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail}},
-    COURSES_TEXT:{key:v=>String(v||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim()},
+    COURSES_TEXT,
     COURSES_CATALOG:{groups:{Frais:{Yaourts:['Yaourts nature']},'Fruits & Légumes':{Fruits:['Pommes']}}},
     COURSES_DISH_BASE:{'Penne poulet crème':['Penne','Poulet','Crème fraîche','Champignons','Parmesan']},
     COURSES_FAMILY:{displayName:id=>{const w=String(id||'').split('@')[0].split(/[._\-\s\d]+/).filter(Boolean);const f=(/^famille$/i.test(w[0]||'')?w[1]:w[0])||'';return f?f[0].toUpperCase()+f.slice(1).toLowerCase():''}},

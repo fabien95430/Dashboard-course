@@ -354,6 +354,7 @@ function formatDate(value){
   const date=new Date(Number(value)||Date.now());
   try{return new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(date)}catch(_){return ''}
 }
+// Copie volontaire de COURSES_TEXT.escape, pour la même raison que normalize ci-dessus.
 function escapeHtml(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 let publishedErrorCount=-1;
 function updateBadge(entries=readEntries()){
