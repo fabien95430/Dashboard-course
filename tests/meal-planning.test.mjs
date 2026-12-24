@@ -85,6 +85,7 @@ test('ajout d’un plat en deux temps : carte du jour, puis ajout et « Sélecti
   assert.match(picker,/data-plan-action="none">Sans jour<\/button>/);
   assert.match(picker,/ok\.disabled=slotTaken\(day,meal\);/,'un repas déjà prévu ne se valide pas');
   assert.match(css,/\.meal-plan-wheel\{[^}]*scroll-snap-type:y mandatory/,'la roulette s’arrête toujours sur une ligne');
+  assert.match(read('css/dish-detail.css'),/^#dishDialog \.dish-confirm-feedback-layer \.whats-new-rule>\*\{animation:none\}$/m,'filet doré affiché avec la carte, sans retard');
   assert.match(css,/\.meal-plan-wheel button\[data-meal="midi"\]\.is-active\{color:#a8730f\}/,'Midi en doré');
 });
 
