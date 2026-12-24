@@ -15,7 +15,8 @@ function harness({family=true,status='ready',check=null,timers=null,busy=false,f
     state:{family},
     currentAppVersion:()=>version,
     latestAppVersionStatus:async onNewer=>{calls.push('check');return check?check(onNewer):status},
-    setTimeout:(cb,ms)=>timers?timers.push({cb,ms}):0,clearTimeout(){},
+    // Fondu avant rechargement (270 ms) : exécuté tout de suite, noté dans calls.
+    setTimeout:(cb,ms)=>{if(ms===270){calls.push('fondu');cb();return 0}return timers?timers.push({cb,ms}):0},clearTimeout(){},
     document:{querySelector:()=>busy?{}:null,activeElement:focus},
     sessionStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v))},
     location:{reload:()=>calls.push('reload')},
@@ -82,7 +83,7 @@ test('ouverture : version prête pendant la barre, un rechargement avant Ma list
   const storage=new Map(),h=harness({storage,timers:[]});
   void h.prepareFamilyUpdate();
   assert.equal(await h.applyFamilyUpdateAtStart(1000),true);
-  assert.deepEqual(h.calls,['check','reload']);
+  assert.deepEqual(h.calls,['check','fondu','reload'],'bas de la photo fondu avant le rechargement');
   const again=harness({storage,timers:[]});
   void again.prepareFamilyUpdate();
   assert.equal(await again.applyFamilyUpdateAtStart(1000),false);

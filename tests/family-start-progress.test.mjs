@@ -95,7 +95,16 @@ test('famille : avancement lu avant le premier affichage puis effacé, 80 % s’
   for(const entries of [[from],[from,[key,'']],[from,[key,'999']]])assert.equal(run(entries).dataset.familyUpdated,'80');
   assert.equal(run([[key,'65']]).dataset.familyUpdated,undefined);
 });
-test('famille : après ce rechargement, le fond couvre toute la hauteur de l’écran dès la première image',()=>{
+test('famille : bas de la photo fondu dans la couleur du fond de page avant et après ce rechargement',()=>{
   const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
-  assert.match(css,/html\[data-family-updated\]:has\(#securityOverlay\.is-visible\)\{height:var\(--security-screen-height\)\}/);
+  const page=css.match(/html:has\(#securityOverlay\.is-visible\),body:has\(#securityOverlay\.is-visible\)\{[^}]*background:(#[0-9a-f]{6})/)[1];
+  const fade=css.match(/html\[data-family-start\] \.security-overlay\.is-visible\+\.security-foot\{[^}]*\}/)[0];
+  assert.ok(fade.includes(page+' 97px'),'même couleur que la bande peinte par iOS');
+  assert.match(fade,/opacity:0;pointer-events:none;will-change:opacity;/);
+  assert.match(css,/\.security-foot\.is-updating\{animation:securityFootHide \.25s [^}]*both\}/);
+  assert.match(css,/html\[data-family-updated\] \.security-foot\{animation:securityFootReveal [^}]*both\}/);
+  // Hors de l'écran de connexion : animé à l'intérieur, il le faisait repeindre un instant sans sa photo.
+  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(index,/\n  <\/section>\n  <div class="security-foot" aria-hidden="true"><\/div>/);
+  assert.match(source,/querySelector\('\.security-foot'\)\?\.classList\.add\('is-updating'\);\s*await new Promise\(resolve=>setTimeout\(resolve,FAMILY_UPDATE_FADE_MS\)\);/);
 });

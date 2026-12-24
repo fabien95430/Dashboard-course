@@ -3668,9 +3668,20 @@ html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
 /* Rechargement sur une nouvelle version pendant l'ouverture : la barre reprend où elle s'était arrêtée. */
 html[data-family-updated] .security-loading-track{--security-progress:var(--family-start-progress,80%)}
-/* Même rechargement : iOS peint la première image avec une zone d'affichage trop courte. La page garde la hauteur
-   physique de l'écran, son fond (même cadrage) couvre alors la bande laissée vide en bas par l'écran fixe. */
-html[data-family-updated]:has(#securityOverlay.is-visible){height:var(--security-screen-height)}
+/* Même rechargement : iOS peint la première image avec une zone d'affichage trop courte et laisse en bas une bande
+   de la couleur du fond de page, où rien ne peut être dessiné. Le bas de la photo se fond dans cette même couleur
+   juste avant le rechargement (classe is-updating), y reste à la première image, puis revient. Élément séparé de
+   l'écran de connexion : animé à l'intérieur, il le faisait repeindre un instant sans sa photo. */
+.security-foot{display:none}
+html[data-family-start] .security-overlay.is-visible+.security-foot{
+  display:block;position:fixed;z-index:66;left:0;right:0;top:calc(var(--security-screen-height) - 131px);height:calc(131px + env(safe-area-inset-bottom,0px));
+  opacity:0;pointer-events:none;will-change:opacity;
+  background:linear-gradient(to bottom,rgba(244,240,232,0),rgba(244,240,232,.16) 24px,rgba(244,240,232,.5) 48px,rgba(244,240,232,.84) 73px,#f4f0e8 97px);
+}
+html[data-family-updated] .security-foot{animation:securityFootReveal .45s ease-in-out .2s both}
+html[data-family-start] .security-foot.is-updating{animation:securityFootHide .25s ease-in-out both}
+@keyframes securityFootHide{from{opacity:0}to{opacity:1}}
+@keyframes securityFootReveal{from{opacity:1}to{opacity:0}}
 .security-loading-fill{display:block;width:var(--security-progress);height:100%;border-radius:inherit;background:var(--login-button-bg)}
 /* Barre pleine (classe is-done) : la barre se resserre en une pastille ivoire cerclée d'or où se trace
    une coche verte, pendant que six éclats dorés s'ouvrent autour. Aucune animation si elles sont réduites. */
