@@ -100,7 +100,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1080';
+    images.src='./js/catalog/dish-local-images.js?v=1081';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -213,7 +213,7 @@
       return;
     }
     const script=document.createElement('script');
-    script.src='./js/core/runtime-features.js?v=1080';
+    script.src='./js/core/runtime-features.js?v=1081';
     script.async=false;
     script.dataset.runtimeFeatures='script';
     script.addEventListener('load',()=>{
