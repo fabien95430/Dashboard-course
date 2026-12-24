@@ -444,6 +444,10 @@ const WHATS_NEW=Object.freeze({
   ]),
   1066:Object.freeze([
     'Fenêtres du bas : glissez le titre vers le bas pour fermer'
+  ]),
+  1067:Object.freeze([
+    'Retirer un plat : fenêtre plus claire et plus élégante',
+    'Croix ou toucher à côté : le plat est gardé'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

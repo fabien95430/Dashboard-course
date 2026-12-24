@@ -107,3 +107,26 @@ test('un plat dont tous les besoins échouent ne crée pas de marqueur',()=>{
   const context=settle({name:'Curry',ingredients:['Carottes'],result:{added:0,failed:1,present:0,needs:{}}});
   assert.equal(context.entries.Curry,undefined);
 });
+
+test('retrait d’un plat : Garder, la croix et un toucher en dehors ferment sans rien retirer (v1067)',()=>{
+  const start=source.indexOf('function requestCancelDish(event){');
+  const end=source.indexOf("document.addEventListener('courses:dish-cancel-requested'",start);
+  assert.ok(start>=0&&end>start,'requestCancelDish introuvable');
+  const element=()=>({handlers:{},addEventListener(type,handler){this.handlers[type]=handler}});
+  const buttons={keep:element(),close:element(),confirm:element()};
+  const dialog={...element(),dataset:{},open:false,setAttribute(){},
+    querySelector:selector=>buttons[selector.match(/data-dish-cancel="(\w+)"/)?.[1]]||null,
+    getBoundingClientRect:()=>({left:50,right:340,top:250,bottom:590}),
+    showModal(){this.open=true},close(){this.open=false}};
+  const context={cancelDish:'',window:{},document:{getElementById:()=>dialog},confirmCancelDish(){}};
+  vm.createContext(context);
+  vm.runInContext(source.slice(start,end),context);
+  const open=()=>context.requestCancelDish({detail:{dish:'Burger maison'}});
+  const closed=()=>!dialog.open&&context.cancelDish==='';
+  open();buttons.keep.handlers.click();assert.ok(closed(),'Garder');
+  open();buttons.close.handlers.click();assert.ok(closed(),'croix');
+  open();dialog.handlers.click({target:dialog,clientX:10,clientY:100});assert.ok(closed(),'toucher en dehors');
+  open();dialog.handlers.click({target:dialog,clientX:60,clientY:260});assert.ok(dialog.open,'marge de la carte');
+  dialog.handlers.click({target:{},clientX:10,clientY:100});assert.ok(dialog.open,'contenu de la carte');
+  assert.equal(context.cancelDish,'Burger maison');
+});
