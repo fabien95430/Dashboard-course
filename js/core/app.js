@@ -4474,8 +4474,8 @@ function familyStartDone(track){
 }
 function familyStartProgress(){
   const track=document.querySelector('.security-loading-track');
-  // Page rechargée sur une nouvelle version : la barre reprend où elle s'était arrêtée (80 %, déjà peint par styles.css).
-  const from=document.documentElement?.dataset?.familyUpdated?80:0;
+  // Page rechargée sur une nouvelle version : la barre reprend où elle s'était arrêtée (déjà peint, voir le script de tête d'index.html).
+  const from=Number(document.documentElement?.dataset?.familyUpdated)||0;
   const started=performance.now()-FAMILY_START_MIN_MS*from/100;
   // Page et scripts déjà chargés : premier palier, la barre ne reste pas figée à 0 % pendant la reprise.
   let target=Math.max(30,from),frame=0;
@@ -4825,6 +4825,7 @@ function trackAppUpdate(promise){
 }
 // Nouvelle version publiée, trouvée pendant la barre : attente maximale de son installation.
 const FAMILY_START_UPDATE_MAX_MS=8000;
+const FAMILY_START_PROGRESS_KEY='courses-family-start-progress';
 let familyUpdateReady=false,familyUpdateCheck=null,familyNewerPublished=false,onFamilyNewerPublished=null;
 function prepareFamilyUpdate(){
   if(!state.family||familyUpdateReady||familyUpdateCheck)return familyUpdateCheck;
@@ -4866,7 +4867,10 @@ async function applyFamilyUpdateAtStart(checkMs){
     clearTimeout(timer);
     onFamilyNewerPublished=null;
   }
-  return familyUpdateReady&&!blocked()?reloadOnFamilyUpdate():false;
+  if(!familyUpdateReady||blocked())return false;
+  // Avancement de la barre, lu et effacé par la page rechargée : elle continue sans saut.
+  try{sessionStorage.setItem(FAMILY_START_PROGRESS_KEY,document.querySelector('.security-loading-track')?.getAttribute?.('aria-valuenow')||'')}catch(_){}
+  return reloadOnFamilyUpdate();
 }
 // Retour sur l'appli : redémarre sur la version déjà installée, sinon prépare la suivante.
 function applyFamilyUpdateOnResume(){

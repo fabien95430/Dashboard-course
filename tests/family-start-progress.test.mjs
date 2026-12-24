@@ -71,14 +71,31 @@ test('famille : pastille de 96 px centrée sur la barre, « Bonjour » descendu 
   assert.match(css,/--security-greeting-drop:8px;/);
   assert.match(css,/html\[data-family-start\] \.security-modal\.is-resuming h3,html\[data-family-start\] \.security-modal\.is-resuming \.security-card-copy\{transform:translateY\(var\(--security-greeting-drop\)\)\}/);
 });
-test('famille : après le rechargement d’une mise à jour, la barre reprend à 80 % sans repartir de zéro',()=>{
-  const h=harness();h.c.document.documentElement={dataset:{familyUpdated:'1'}};
+test('famille : après le rechargement d’une mise à jour, la barre reprend où elle s’était arrêtée',()=>{
+  const h=harness();h.c.document.documentElement={dataset:{familyUpdated:'65'}};
   const p=h.c.familyStartProgress();
-  assert.deepEqual(h.values,['80%']);
-  assert.equal(p.remaining(),400);
-  p.finish();assert.equal(h.timers[0].ms,400);
+  assert.deepEqual(h.values,['65%']);
+  assert.equal(p.remaining(),700);
+  p.finish();assert.equal(h.timers[0].ms,700);
   const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
-  assert.match(css,/html\[data-family-updated\] \.security-loading-track\{--security-progress:80%\}/);
+  assert.match(css,/html\[data-family-updated\] \.security-loading-track\{--security-progress:var\(--family-start-progress,80%\)\}/);
+});
+test('famille : avancement lu avant le premier affichage puis effacé, 80 % s’il manque',()=>{
   const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(index,/sessionStorage\.getItem\('courses-family-update-reloaded-from'\)\)document\.documentElement\.dataset\.familyUpdated='1'/);
+  const bootstrap=index.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const run=entries=>{
+    const store=new Map(entries),dataset={},style={};
+    vm.runInNewContext(bootstrap,{document:{documentElement:{dataset,style:{setProperty:(n,v)=>{style[n]=v}}}},
+      sessionStorage:{getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k)},localStorage:{getItem:()=>null},navigator:{},window:{}});
+    return {dataset,style,store};
+  };
+  const from=['courses-family-update-reloaded-from','1082'],key='courses-family-start-progress';
+  const kept=run([from,[key,'65']]);
+  assert.equal(kept.dataset.familyUpdated,'65');assert.equal(kept.style['--family-start-progress'],'65%');assert.equal(kept.store.has(key),false);
+  for(const entries of [[from],[from,[key,'']],[from,[key,'999']]])assert.equal(run(entries).dataset.familyUpdated,'80');
+  assert.equal(run([[key,'65']]).dataset.familyUpdated,undefined);
+});
+test('famille : après ce rechargement, le fond couvre toute la hauteur de l’écran dès la première image',()=>{
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
+  assert.match(css,/html\[data-family-updated\]:has\(#securityOverlay\.is-visible\)\{height:var\(--security-screen-height\)\}/);
 });

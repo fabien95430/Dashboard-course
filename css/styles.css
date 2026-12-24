@@ -3666,8 +3666,11 @@ html[data-family-start] .security-modal.is-resuming h3,html[data-family-start] .
 /* La barre n'est montrée qu'aux comptes famille ; ailleurs l'emplacement reste vide le temps du choix d'écran. */
 html:not([data-family-start]) .security-loading-track{visibility:hidden}
 .security-loading-track{--security-progress:0%;position:relative;display:block;width:100%;height:22px;border-radius:8px;overflow:hidden;background:rgba(7,62,44,.10)}
-/* Rechargement sur une nouvelle version pendant l'ouverture : la barre ne repart pas de zéro. */
-html[data-family-updated] .security-loading-track{--security-progress:80%}
+/* Rechargement sur une nouvelle version pendant l'ouverture : la barre reprend où elle s'était arrêtée. */
+html[data-family-updated] .security-loading-track{--security-progress:var(--family-start-progress,80%)}
+/* Même rechargement : iOS peint la première image avec une zone d'affichage trop courte. La page garde la hauteur
+   physique de l'écran, son fond (même cadrage) couvre alors la bande laissée vide en bas par l'écran fixe. */
+html[data-family-updated]:has(#securityOverlay.is-visible){height:var(--security-screen-height)}
 .security-loading-fill{display:block;width:var(--security-progress);height:100%;border-radius:inherit;background:var(--login-button-bg)}
 /* Barre pleine (classe is-done) : la barre se resserre en une pastille ivoire cerclée d'or où se trace
    une coche verte, pendant que six éclats dorés s'ouvrent autour. Aucune animation si elles sont réduites. */
