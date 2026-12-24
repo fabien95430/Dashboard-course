@@ -922,7 +922,7 @@ function syncDishCustomized(card,dish){
   small.classList.toggle('is-customized',customized);
   if(small.textContent!==text)small.textContent=text;
 }
-function syncCustomizedDishes(){DISHES.forEach(dish=>syncDishCustomized(dishCardCache.get(dish.name),dish));renderDishSheetCustomized()}
+function syncCustomizedDishes(){DISHES.forEach(dish=>syncDishCustomized(dishCardCache.get(dish.name),dish));renderDishSheetCustomized();notifyDishesRendered(DISHES.length)}
 function renderDishSheetCustomized(){
   if(!currentDish)return;
   const customized=recipeIsCustomized(currentDish),button=dishDialog.querySelector('.dish-sheet-edit');
@@ -954,8 +954,8 @@ function dishCard(dish){
   favoriteButton.addEventListener('click',event=>{event.stopPropagation();toggleFavorite(dish.name)});
   card.addEventListener('click',event=>{
     if(event.target.closest('.dish-favorite'))return;
-    // Plat déjà ajouté (vert ou partiel) : le ✓ demande l'annulation au lieu d'ouvrir la fiche.
-    if(event.target.closest('.dish-add')&&(card.classList.contains('is-added')||card.classList.contains('is-partial'))){
+    // Plat complet (✓ vert) : le bouton demande l'annulation. Un plat partiel ouvre sa fiche.
+    if(event.target.closest('.dish-add')&&card.classList.contains('is-added')){
       document.dispatchEvent(new CustomEvent('courses:dish-cancel-requested',{detail:{dish:dish.name}}));
       return;
     }
@@ -1264,7 +1264,9 @@ async function confirmDishAdd(){
 // Accès public à la fiche d'un plat (ouverture depuis le Planning des plats).
 window.COURSES_DISH_SHEET=Object.freeze({
   open(name){const dish=DISHES.find(item=>item.name===name);if(dish&&dishDialog)openDishSheet(dish)},
-  showDishes(){if(modeSwitch)setMode('dishes')}
+  showDishes(){if(modeSwitch)setMode('dishes')},
+  // Recette actuelle du foyer (personnalisation comprise), pour le marqueur de plat complet.
+  ingredients(name){return [...selectedDefaultsForDish(DISHES.find(item=>item.name===name))]}
 });
 function init(){
   buildUi();
