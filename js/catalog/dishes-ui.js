@@ -453,7 +453,7 @@ function buildRecipeCustomizationDialog(){
       .recipe-dish-row.is-ingredient{min-height:60px;grid-template-columns:44px minmax(0,1fr) 32px}
       .recipe-dish-row.is-ingredient span{font-weight:400}
       .recipe-dish-row.is-ingredient img,.recipe-customization-item img{width:44px;height:44px;object-fit:contain;border-radius:0;background:transparent}
-      .recipe-customization-dialog .recipe-plus{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e4efe1;color:#157545;font:500 21px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+      .recipe-customization-dialog .recipe-plus{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(currentColor,currentColor) center/10px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 10px no-repeat,#e4efe1;color:#157545;font-size:0}
       .recipe-customization-list{border:1px solid var(--tile-line);border-radius:18px;background:var(--tile-bg);box-shadow:var(--tile-shadow);overflow:hidden}
       .recipe-customization-item{min-height:68px;padding:0 4px 0 10px;display:grid;grid-template-columns:44px minmax(0,1fr) 124px 34px;align-items:center;column-gap:8px;border-bottom:1px solid rgba(39,66,47,.09)}
       .recipe-customization-servings{min-height:52px;padding:0 47px 10px 2px;display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:center;gap:8px;color:#1b2d21;font-size:16px;font-weight:600;white-space:nowrap}
