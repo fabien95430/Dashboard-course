@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-const APP_VERSION='v1072';
+const APP_VERSION='v1073';
 window.COURSES_APP_VERSION=APP_VERSION;
 
 let warmQueue=[];

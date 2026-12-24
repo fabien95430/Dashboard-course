@@ -454,12 +454,19 @@ function chooseDay(key){
     button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
   });
 }
-// Au défilement, le cercle suit le jour affiché en haut de la liste.
+// Au défilement, le cercle suit le jour affiché en haut de la liste. Les derniers jours ne peuvent pas monter jusque-là :
+// en fin de liste, la ligne de repère descend jusqu'au dernier jour, qui reste cerclé tout en bas (rebond iOS compris).
 function followDay(){
   if(dayHeld)return;
-  const line=week.getBoundingClientRect().bottom+24,blocks=[...body.querySelectorAll('.meal-plan-block')];
+  const blocks=[...body.querySelectorAll('.meal-plan-block')],last=blocks[blocks.length-1];
+  if(!last)return;
+  const left=Math.max(0,dialog.scrollHeight-dialog.clientHeight-dialog.scrollTop);
+  let line=week.getBoundingClientRect().bottom+24;
+  // missing : distance qui manque au dernier jour pour atteindre le repère une fois la liste en butée.
+  const missing=last.getBoundingClientRect().top-left-line;
+  if(missing>left)line+=missing-left;
   const block=blocks.filter(item=>item.getBoundingClientRect().top<=line).pop()||blocks[0];
-  if(block)chooseDay(block.dataset.day);
+  chooseDay(block.dataset.day);
 }
 function goToDay(key){
   const block=dialog.querySelector('.meal-plan-block[data-day="'+key+'"]');if(!block)return;

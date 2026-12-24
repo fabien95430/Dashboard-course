@@ -203,6 +203,29 @@ test('Planning : le jour choisi est cerclé, distinct du rond plein d’aujourd�
   assert.match(source,/const target=dialog\.scrollTop\+block\.getBoundingClientRect\(\)\.top-stuckBottom-6;/);
 });
 
+test('Planning : au défilement, chaque jour est cerclé jusqu’au dernier, qui le reste en bas malgré le rebond iOS',()=>{
+  const fn=source.slice(source.indexOf('function followDay(){'),source.indexOf('function goToDay(key){'));
+  // 7 jours de 184 px, bande fixée sur 150 px : dans une fenêtre haute, les derniers jours n’atteignent jamais le repère.
+  const run=(clientHeight,positions,dayHeld=false)=>{
+    const chosen=[],top=170,scrollHeight=top+7*184;
+    const dialog={clientHeight,scrollHeight,scrollTop:0};
+    const block=i=>({dataset:{day:String(i+1)},getBoundingClientRect:()=>({top:top+i*184-dialog.scrollTop})});
+    const context={dialog,dayHeld,week:{getBoundingClientRect:()=>({bottom:150})},body:{querySelectorAll:()=>[0,1,2,3,4,5,6].map(block)},chooseDay:key=>chosen.push(key)};
+    vm.createContext(context);
+    vm.runInContext(fn,context);
+    positions(scrollHeight-clientHeight).forEach(y=>{dialog.scrollTop=y;context.followDay()});
+    return chosen;
+  };
+  for(const height of [400,600,750]){
+    const seen=run(height,max=>Array.from({length:max+1},(_,y)=>y));
+    assert.deepEqual([...new Set(seen)],['1','2','3','4','5','6','7'],'tous les jours, dans l’ordre ('+height+' px)');
+    assert.deepEqual(seen,[...seen].sort(),'jamais de retour en arrière en descendant ('+height+' px)');
+    assert.deepEqual(run(height,max=>[max,max+40,max+100,max+30,max]),['7','7','7','7','7'],'aucun saut pendant le rebond ('+height+' px)');
+    assert.deepEqual(run(height,()=>[0,-60,0]),['1','1','1'],'premier jour gardé en haut');
+  }
+  assert.deepEqual(run(600,max=>[0,max],true),[],'un jour touché reste cerclé');
+});
+
 test('Planning : mois et semaine en sous-titre d’un en-tête fixe, avec « Aujourd’hui » à droite',()=>{
   const start=source.indexOf('dialog.innerHTML='),shell=source.slice(start,source.indexOf('document.body.appendChild(dialog)',start));
   const week=shell.slice(shell.indexOf('class="meal-plan-week"'),shell.indexOf('class="meal-plan-body"'));
