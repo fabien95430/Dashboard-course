@@ -1703,15 +1703,16 @@ body{
   height:44px;
   border:1px solid #cfd8cf;
   border-radius:50%;
-  background:#fff;
+  /* − et + dessinés : les caractères de la police iOS tombent trop bas dans le rond. */
+  background:linear-gradient(currentColor,currentColor) center/12px 2px no-repeat,#fff;
   color:#2c563c;
   font:inherit;
-  font-size:24px;
+  font-size:0;
   line-height:1;
   cursor:pointer;
   touch-action:manipulation;
 }
-.product-quantity-step.is-plus{border:0;background:#2c563c;color:#fff}
+.product-quantity-step.is-plus{border:0;background:linear-gradient(currentColor,currentColor) center/12px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 12px no-repeat,#2c563c;color:#fff}
 .product-quantity-step:disabled{opacity:.4;cursor:default}
 
 /* ===== UI v74 — connexion Home Assistant dédiée ===== */

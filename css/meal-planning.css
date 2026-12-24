@@ -100,9 +100,10 @@
 .meal-plan-caret{flex:0 0 auto;width:16px;height:16px;fill:none;stroke:#a3aaa5;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .18s}
 /* Même hauteur qu'une tuile de plat : quand un plat quitte ou rejoint un jour, rien ne bouge autour. */
 .meal-plan-empty{min-height:65px;display:flex;align-items:center;justify-content:space-between;width:100%;margin:0 0 8px;padding:13px 14px;border:1.5px dashed rgba(47,107,71,.25);border-radius:20px;background:transparent;color:#7b867f;font-size:var(--fs-text);transition:box-shadow .22s ease,background .22s ease}
+/* Le « + » est dessiné en deux traits : le caractère de la police iOS tombe trop bas dans le rond. */
 /* Place libre sobre : même cadre que « Ajouter un plat », seul le « + » prend la couleur du repas. */
-.meal-plan-empty.is-midi b{background:#c99a2e}
-.meal-plan-empty b{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#2f6b47;color:#fff;font-size:18px;font-weight:600}
+.meal-plan-empty.is-midi b{background-color:#c99a2e}
+.meal-plan-empty b{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/10px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 10px no-repeat,#2f6b47;color:#fff;font-size:0}
 .meal-plan-empty:disabled{border-style:solid;border-color:rgba(20,45,31,.06)}
 
 /* Glisser vers la gauche : comme Ma liste, le côté droit de la tuile passe en fondu rosé et révèle la corbeille. */
