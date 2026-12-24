@@ -4825,6 +4825,8 @@ function trackAppUpdate(promise){
 }
 // Nouvelle version publiée, trouvée pendant la barre : attente maximale de son installation.
 const FAMILY_START_UPDATE_MAX_MS=8000;
+// Fondu du bas de la photo (styles.css, classe is-updating) terminé avant le rechargement.
+const FAMILY_UPDATE_FADE_MS=270;
 const FAMILY_START_PROGRESS_KEY='courses-family-start-progress';
 let familyUpdateReady=false,familyUpdateCheck=null,familyNewerPublished=false,onFamilyNewerPublished=null;
 function prepareFamilyUpdate(){
@@ -4868,6 +4870,8 @@ async function applyFamilyUpdateAtStart(checkMs){
     onFamilyNewerPublished=null;
   }
   if(!familyUpdateReady||blocked())return false;
+  document.querySelector('.security-foot')?.classList.add('is-updating');
+  await new Promise(resolve=>setTimeout(resolve,FAMILY_UPDATE_FADE_MS));
   // Avancement de la barre, lu et effacé par la page rechargée : elle continue sans saut.
   try{sessionStorage.setItem(FAMILY_START_PROGRESS_KEY,document.querySelector('.security-loading-track')?.getAttribute?.('aria-valuenow')||'')}catch(_){}
   return reloadOnFamilyUpdate();
