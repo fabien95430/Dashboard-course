@@ -281,7 +281,7 @@ const norm = value => {
 };
 const productSlug=window.COURSES_TEXT.slug;
 const productImageSource=name=>'./www/Items/'+productSlug(name)+'.webp';
-const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const esc = window.COURSES_TEXT.escape;
 
 function normalizeHaUrl(value) {
   const raw=String(value||'').trim().replace(/\/+$/,'');

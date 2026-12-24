@@ -19,7 +19,7 @@ let dishRows=null;
 let dishRowsPromise=null;
 let uiBound=false;
 
-const esc=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const esc=window.COURSES_TEXT.escape;
 const norm=window.COURSES_TEXT.key;
 const pendingKey=(type,name)=>type+':'+norm(name);
 

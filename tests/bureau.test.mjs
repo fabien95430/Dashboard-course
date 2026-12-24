@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
+import {COURSES_TEXT} from './courses-text.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
 function loadBureau(){
   const sandbox={
-    console,
+    console,COURSES_TEXT,
     document:{readyState:'complete',addEventListener(){},querySelector:()=>null,getElementById:()=>null,documentElement:{dataset:{}}},
     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail}},
     COURSES_FAMILY_ADMIN:{familyTitle:email=>{const n=String(email||'').split('@')[0];return n?'Famille '+n[0].toUpperCase()+n.slice(1):'Famille'}}

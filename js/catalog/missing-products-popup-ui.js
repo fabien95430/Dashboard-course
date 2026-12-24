@@ -36,7 +36,7 @@ function thumbSvg(type){
   if(type==='dessert')return SVG_DESSERT;
   return SVG_DISH;
 }
-function escapeHtml(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+const escapeHtml=window.COURSES_TEXT.escape;
 function resetPopupInteraction(dialog){
   openRowKey='';
   confirmRowKey='';
