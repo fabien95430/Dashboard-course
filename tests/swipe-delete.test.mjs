@@ -67,7 +67,10 @@ test('Ma liste et Planning utilisent le même geste, sans supprimer sur un geste
   assert.match(planning,/if\(released&&current\.tile\.armed\(\)\)\{void leaveRow\(current\);return\}/);
   assert.match(planning,/endSwipe\(event\.type==='pointerup'\)/);
   assert.match(app,/const released=endEvent\.type==='pointerup'&&row\.isConnected;\s*if\(released&&current\.armed\(\)\)/);
-  assert.match(app,/removeGroup\(row\.dataset\.name\|\|'',row,'delete',\(\)=>\{leaving=true;return current\.leave\(\)\}\)/);
+  assert.match(app,/removeGroup\(row\.dataset\.name\|\|'',row,'delete',current\)/);
+  // La corbeille touchée sort avec le même effet que le glissement, dans les deux écrans.
+  assert.match(app,/await \(tile\|\|beginSwipeDelete\(row\)\)\.leave\(\)/);
+  assert.match(planning,/function removeRow\(row\)\{\s*if\(!row\|\|leaving\)return;\s*void leaveRow\(\{row,tile:window\.COURSES_SWIPE_DELETE\.begin\(row\)\}\)/);
   assert.match(planning,/if\(Math\.abs\(dy\)>SLOP&&Math\.abs\(dy\)>=Math\.abs\(dx\)\)swipe=null;/,'un glissement à peine incliné n’est pas abandonné');
   assert.match(css,/\.swipe-delete-zone\{[^}]*pointer-events:none/);
 });

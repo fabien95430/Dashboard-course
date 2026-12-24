@@ -110,7 +110,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1077';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1079';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);
@@ -335,14 +335,10 @@ function changeMeal(row,meal){
   window.CoursesHaptics?.vibrate?.(8);
   toast(meal==='midi'?'Prévu le midi':'Prévu le soir');
 }
+// Corbeille touchée : même sortie sur fond rouge que le glissement.
 function removeRow(row){
-  if(!row||row.classList.contains('is-removing'))return;
-  const id=row.dataset.plan;
-  row.style.maxHeight=row.offsetHeight+'px';
-  row.getBoundingClientRect();
-  row.classList.add('is-removing');
-  window.CoursesHaptics?.play?.('remove');
-  setTimeout(()=>{writeItems(items().filter(item=>item.id!==id));toast('Retiré du planning')},reducedMotion()?0:380);
+  if(!row||leaving)return;
+  void leaveRow({row,tile:window.COURSES_SWIPE_DELETE.begin(row)});
 }
 function render(){
   if(!dialog?.open)return;

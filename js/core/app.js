@@ -1873,6 +1873,8 @@ function bindListReorder(root){
     if(remove)remove.onclick=event=>{
       event.stopPropagation();
       closeListRowMenu();
+      // Les 3 points ne reviennent pas pendant la sortie.
+      row.classList.add('is-actions-open');
       void removeGroup(row.dataset.name||'',row,'delete');
     };
     let swipe=null,swipeEndedAt=0;
@@ -1916,9 +1918,7 @@ function bindListReorder(root){
           swipe=null;swipeEndedAt=Date.now();
           const released=endEvent.type==='pointerup'&&row.isConnected;
           if(released&&current.armed()){
-            let leaving=false;
-            void removeGroup(row.dataset.name||'',row,'delete',()=>{leaving=true;return current.leave()});
-            if(!leaving)current.cancel();
+            void removeGroup(row.dataset.name||'',row,'delete',current);
             return;
           }
           const reveal=released&&!wasOpen&&current.shift()<-SWIPE_REVEAL;
@@ -3706,15 +3706,15 @@ async function removeOneItem(name,groupHint=null,{deferRefresh=false}={}){
 
 // Une seule implémentation de l'achat / suppression d'un article (mode test, Home Assistant
 // connecté ou hors ligne) : l'ancienne version « en ligne » n'est plus surchargée par la couche hors ligne.
-// exit : sortie propre au glissement (la ligne est déjà partie sous le doigt), à la place de la ligne rougie.
-async function removeGroup(name,row=null,intent='purchase',exit=null){
+// tile : ligne déjà emmenée par le doigt (beginSwipeDelete) ; elle revient à sa place si rien n'est supprimé.
+async function removeGroup(name,row=null,intent='purchase',tile=null){
   const item=String(name||'').trim();
   if(!item)return;
   const key=norm(item);
   const isPurchase=intent!=='delete';
-  if(state.productBusy.has(key))return;
+  if(state.productBusy.has(key)){tile?.cancel();return}
   const group=activeGroups().find(entry=>norm(entry.summary)===key);
-  if(!group)return;
+  if(!group){tile?.cancel();return}
 
   state.productBusy.add(key);
   let undoToken=null;
@@ -3731,21 +3731,10 @@ async function removeGroup(name,row=null,intent='purchase',exit=null){
     await new Promise(resolve=>setTimeout(resolve,PURCHASE_EXIT_MS));
     if(undoToken.cancelled)return;
     state.purchaseUndo.delete(key);
-  }else if(row&&exit){
-    window.CoursesHaptics?.play('tick');
-    await exit();
   }else if(row){
-    // La corbeille disparaît au toucher (sans retour des 3 points) : la ligne rougit et part seule.
-    row.classList.add('is-deleting','is-busy');
-    row.classList.add('is-actions-open');
-    const check=row.querySelector('.purchase-check');if(check)check.disabled=true;
-    const more=row.querySelector('.list-row-more');if(more)more.disabled=true;
+    // Corbeille touchée ou ligne glissée : même sortie sur fond rouge (beginSwipeDelete).
     window.CoursesHaptics?.play('tick');
-    await new Promise(resolve=>setTimeout(resolve,260));
-    row.style.maxHeight=row.offsetHeight+'px';
-    void row.offsetHeight;
-    row.classList.add('is-removing');
-    await new Promise(resolve=>setTimeout(resolve,560));
+    await (tile||beginSwipeDelete(row)).leave();
   }
 
   state.pendingRemoval.add(key);

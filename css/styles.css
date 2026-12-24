@@ -2979,14 +2979,6 @@ body{
   }
 }
 
-/* v336 — Ma liste : suppression distincte d'un achat */
-.list-row.is-deleting{background:linear-gradient(90deg,#fff0f1 0%,#fff8f7 100%)!important;box-shadow:0 8px 22px rgba(203,66,75,.10)!important}
-.list-row.is-deleting .purchase-check{background:transparent!important;box-shadow:none!important}
-.list-row.is-deleting .purchase-check::before{border-color:#e06a70!important;background:rgba(224,106,112,.08)!important;box-shadow:none!important}
-.list-row.is-deleting .list-name{color:#a73b42!important;text-decoration:none!important;opacity:.88}
-.list-row.is-deleting .list-qty{background:#ffe7e9!important;color:#be3f48!important}
-.list-row.is-deleting .undo-purchase{display:none!important}
-
 /* ===== UI v344 — feedback dans les dialogues ===== */
 .dialog-feedback,.courses-openai-feedback{
   min-height:18px;margin:8px 0 0;padding:8px 10px;border-radius:12px;box-sizing:border-box;
@@ -3013,7 +3005,6 @@ body{
 .list-view .list-icon .sprite{width:46px!important;height:46px!important}
 .list-view .list-name{font-family:"Baskerville","Iowan Old Style",Georgia,serif!important;font-size:17.5px!important;line-height:1.22!important;font-weight:600!important;letter-spacing:-.25px!important;color:#263f30!important}
 .list-view .list-row.is-purchased .list-name{color:#868e91!important}
-.list-view .list-row.is-deleting .list-name{color:#a73b42!important}
 .list-view .list-copy small{font-size:12px!important;color:#8a929b!important}
 .list-view .list-row:not(.is-purchased):not(.is-deleting) .purchase-check::before{width:20px!important;height:20px!important;border-width:1.25px!important;border-color:rgba(7,62,44,.45)!important}
 /* v906 — quantité : sélecteur discret − 2 + à la place des 3 points (quantité > 1) */
@@ -3065,10 +3056,8 @@ body{
 .is-swiping{overflow:visible!important;will-change:transform}
 .swipe-delete-zone{position:absolute;top:0;bottom:0;left:100%;width:0;margin-left:8px;display:grid;place-items:center;overflow:hidden;border-radius:18px;pointer-events:none;opacity:var(--swipe-show,0);background:rgb(calc(244 - 37*var(--swipe-red,0)) calc(205 - 141*var(--swipe-red,0)) calc(210 - 130*var(--swipe-red,0)) / calc(.55 + .45*var(--swipe-red,0)));color:rgb(calc(207 + 48*var(--swipe-red,0)) calc(64 + 191*var(--swipe-red,0)) calc(80 + 175*var(--swipe-red,0)))}
 .swipe-delete-zone svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transform:scale(calc(.7 + .3*var(--swipe-show,0) + .2*var(--swipe-red,0)))}
-/* v586 — Suppression : la corbeille touchée disparaît aussitôt, la ligne rougie sort seule vers la gauche, dans le sens du swipe, puis l'espace se referme depuis sa hauteur réelle. */
-.list-view .list-row.is-deleting .list-row-delete{opacity:0;visibility:hidden;pointer-events:none;transition:none}
-.list-view .list-row.is-deleting.is-removing{transform:translate3d(-40%,0,0)!important;opacity:0!important;transition:transform .38s cubic-bezier(.4,0,.2,1),opacity .3s ease,max-height .34s cubic-bezier(.4,0,.2,1) .2s,min-height .34s cubic-bezier(.4,0,.2,1) .2s,padding .34s ease .2s!important}
-@media(prefers-reduced-motion:reduce){.list-view .list-row.is-deleting.is-removing{transition:none!important}}
+/* Une seule corbeille pendant la sortie : celle du fond rouge. */
+.is-swiping :is(.list-row-delete,.meal-plan-remove){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}
 
 /* v488 — Ma liste : recherche soulignée façon éditoriale */
 .list-view .page-search{height:46px!important;padding:0 2px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:linear-gradient(90deg,rgba(7,62,44,.5),rgba(7,62,44,.06)) 0 100%/100% 1px no-repeat!important;transition:background-size .2s ease}
