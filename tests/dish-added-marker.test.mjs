@@ -11,9 +11,10 @@ const markerStart=source.indexOf('function markerState(name){');
 const markerEnd=source.indexOf('function syncCard(card){',markerStart);
 assert.ok(markerStart>=0&&markerEnd>markerStart,'markerState introuvable');
 
-function stateFor({ingredients,listed}){
+function stateFor({ingredients,listed,recipe=null,total}){
   const context={
-    entries:{Plat:{ingredients}},
+    window:recipe?{COURSES_DISH_SHEET:{ingredients:()=>recipe}}:{},
+    entries:{Plat:{ingredients,...(total?{total}:{})}},
     trustedListNames:listed===null?null:new Set(listed.map(normalize)),
     normalize,
     result:null
@@ -29,6 +30,17 @@ test('un état de liste inconnu ne marque jamais un plat comme complet',()=>{
 test('le vert et le partiel dépendent uniquement de la liste réellement connue',()=>{
   assert.deepEqual(stateFor({ingredients:['Tagliatelles','Saumon','Crème fraîche','Citron'],listed:['Tagliatelles','Saumon','Crème fraîche','Citron']}),{state:'complete',present:4,total:4});
   assert.deepEqual(stateFor({ingredients:['Tagliatelles','Saumon','Crème fraîche','Citron'],listed:['Crème fraîche','Citron']}),{state:'partial',present:2,total:4});
+});
+
+test('un plat est complet seulement si toute sa recette actuelle est dans la liste (v1072)',()=>{
+  const recipe=['Tagliatelles','Saumon','Crème fraîche','Citron'];
+  // Un seul ingrédient coché dans la fiche : la note vaut (1), le plat reste partiel.
+  assert.deepEqual(stateFor({ingredients:['Saumon'],total:1,listed:['Saumon'],recipe}),{state:'partial',present:1,total:4});
+  assert.deepEqual(stateFor({ingredients:recipe,total:4,listed:recipe,recipe}),{state:'complete',present:4,total:4});
+  // Recette du foyer sans citron : complète sans lui, même avec une ancienne note à 4.
+  assert.deepEqual(stateFor({ingredients:recipe,total:4,listed:recipe.slice(0,3),recipe:recipe.slice(0,3)}),{state:'complete',present:3,total:3});
+  // Le produit est dans la liste mais n'a pas été ajouté pour ce plat.
+  assert.deepEqual(stateFor({ingredients:['Saumon'],listed:recipe,recipe}),{state:'partial',present:1,total:4});
 });
 
 const settleStart=source.indexOf('function commitDishEntry(name,ingredients,before=null,needs=null){');

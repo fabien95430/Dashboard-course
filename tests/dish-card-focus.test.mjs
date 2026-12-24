@@ -57,6 +57,12 @@ test('le marquage des plats ajoutés et le bouton annuler restent inchangés',()
   assert.match(marker,/\.dish-card\.is-added:focus-visible/);
 });
 
+test('le bouton d’un plat partiel ouvre la recette au lieu de proposer le retrait (v1072)',()=>{
+  const {actions,handlers}=cardEvents({partial:true});
+  handlers.click({detail:1,target:{closest:selector=>selector==='.dish-add'?{}:null}});
+  assert.deepEqual(actions,['blur','open']);
+});
+
 test('un clic sur le favori ne déclenche ni ouverture ni perte du focus',()=>{
   const {actions,handlers}=cardEvents();
   handlers.click({detail:1,target:{closest:selector=>selector==='.dish-favorite'?{}:null}});

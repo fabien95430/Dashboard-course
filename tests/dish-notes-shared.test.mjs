@@ -44,7 +44,7 @@ test('les plats partagés se lisent depuis les articles encore à acheter',()=>{
 test('le marqueur lit la liste partagée : un ingrédient acheté rend le plat partiel sur tous les appareils',()=>{
   const ms=marker.indexOf('function markerState(name){');
   const me=marker.indexOf('function syncCard(card){',ms);
-  const context={entries:{Carbonara:{ingredients:['Pâtes','Lardons'],total:3}},trustedListNames:new Set(['pates','lardons']),normalize:norm,result:null};
+  const context={window:{},entries:{Carbonara:{ingredients:['Pâtes','Lardons'],total:3}},trustedListNames:new Set(['pates','lardons']),normalize:norm,result:null};
   vm.runInNewContext(marker.slice(ms,me)+'\nresult=markerState("Carbonara");',context);
   assert.deepEqual(plain(context.result),{state:'partial',present:2,total:3});
 });
@@ -95,7 +95,7 @@ test('annuler un plat retire seulement ses unités ajoutées que rien d autre n 
 test('le ✓ d un plat ajouté demande une annulation confirmée',()=>{
   const dishes=readFileSync(new URL('../js/catalog/dishes-ui.js',import.meta.url),'utf8');
   const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(dishes,/event\.target\.closest\('\.dish-add'\)&&\(card\.classList\.contains\('is-added'\)\|\|card\.classList\.contains\('is-partial'\)\)/);
+  assert.match(dishes,/event\.target\.closest\('\.dish-add'\)&&card\.classList\.contains\('is-added'\)/);
   assert.match(dishes,/new CustomEvent\('courses:dish-cancel-requested'/);
   assert.match(marker,/document\.addEventListener\('courses:dish-cancel-requested',requestCancelDish\)/);
   assert.match(index,/<dialog id="dishCancelDialog"/);

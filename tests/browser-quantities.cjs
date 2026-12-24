@@ -140,14 +140,14 @@ const server=http.createServer((req,res)=>{
         });
         await page.waitForTimeout(150);
         await page.locator('.dish-sheet-add').evaluate(button=>{button.click();button.click();});
-        await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+        await page.locator('[data-plan-action=none]').click();await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
         const result=await page.evaluate(()=>({items:JSON.parse(localStorage.getItem('courses-external-demo-items-v2')||'[]'),toast:document.getElementById('toast').textContent,appVersion:window.COURSES_APP_VERSION,versions:[...document.querySelectorAll('.page-version')].map(el=>el.textContent)}));
         assert.equal(result.items.filter(item=>item.summary===scenario.ingredient).length,scenario.expected+(scenario.initial||0),'added quantity after double click');
         if(scenario.riceDefaults)assert.equal(result.items.find(item=>item.uid==='manual-rice')?.summary,'Riz arborio','article manuel conservé');
         assert.match(result.appVersion,/^v\d+$/);
         assert.deepEqual(result.versions,Array(3).fill(result.appVersion));
         if(scenario.partial){assert.match(result.toast,/Ajout partiel.*1 erreur/);assert.equal(result.items.filter(item=>item.summary==='Sucre').length,0);}
-        else assert.match(result.toast,/unité/);
+        else assert.match(result.toast,/article/);
         if(scenario.workflow){
           const ingredient=scenario.ingredient,second='Pâtes tomate mozzarella';
           const inspect=()=>page.evaluate(name=>({info:COURSES_LIST.recipeState(name),amount:COURSES_QUANTITIES.getShoppingAmount(name),usage:JSON.parse(localStorage.getItem('courses-external-usage-v1')||'{}')}),ingredient);
@@ -162,7 +162,7 @@ const server=http.createServer((req,res)=>{
             const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
             for(const name of selected)if(name!==ingredient)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
             await page.locator('.dish-sheet-add').click();
-            await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+            await page.locator('[data-plan-action=none]').click();await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
             assert.equal((await inspect()).info.count,pots+(scenario.initial||0),'changement de portions : '+servings);
           }
           await page.evaluate(dish=>COURSES_QUANTITIES.setRecipeNeeds(dish,{'Sauce tomate':80}),second);
@@ -170,7 +170,7 @@ const server=http.createServer((req,res)=>{
           const selected=await page.locator('.dish-ingredient[aria-pressed="true"]').evaluateAll(rows=>rows.map(row=>row.dataset.ingredient));
           for(const name of selected)if(name!==ingredient)await page.locator('.dish-ingredient[data-ingredient='+JSON.stringify(name)+']').click();
           await page.locator('.dish-sheet-add').click();
-          await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+          await page.locator('[data-plan-action=none]').click();await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
           state=await inspect();
           assert.equal(state.info.count,1+(scenario.initial||0),'200 + 80 g partagent un pot');
           assert.deepEqual(state.info.needs[second],[80,'g'],'quantité personnalisée partagée');
@@ -197,8 +197,19 @@ const server=http.createServer((req,res)=>{
           assert.deepEqual(state.info.needs[second],[80,'g'],'besoin conservé au rechargement');
           for(const dish of [scenario.dish,second]){
             await page.locator('#productSearch').fill(dish);
-            await page.waitForFunction(dish=>document.querySelector('.dish-card[data-dish="'+dish+'"]')?.classList.contains('is-added'),dish);
-            await page.locator('.dish-card[data-dish='+JSON.stringify(dish)+'] .dish-add').click();
+            const button=page.locator('.dish-card[data-dish='+JSON.stringify(dish)+'] .dish-add');
+            const complete=dish===second;
+            await page.waitForFunction(({dish,name})=>document.querySelector('.dish-card[data-dish="'+dish+'"]')?.classList.contains(name),{dish,name:complete?'is-added':'is-partial'});
+            await button.click();
+            if(!complete){
+              // Plat partiel : le bouton ouvre la recette, sans proposer le retrait.
+              await page.waitForFunction(()=>document.getElementById('dishDialog').open);
+              assert.equal(await page.evaluate(()=>document.getElementById('dishCancelDialog').open),false,'pas de retrait pour un plat partiel');
+              await page.keyboard.press('Escape');
+              await page.waitForFunction(()=>!document.getElementById('dishDialog').open);
+              // Le retrait lui-même reste vérifié par l'événement que publie la carte d'un plat complet.
+              await page.evaluate(dish=>document.dispatchEvent(new CustomEvent('courses:dish-cancel-requested',{detail:{dish}})),dish);
+            }
             await page.locator('[data-dish-cancel="confirm"]').click();
             await page.waitForFunction(dish=>!COURSES_LIST.recipeState('Sauce tomate').links.includes(dish),dish);
             state=await inspect();

@@ -180,9 +180,12 @@ function ensureStyle(){
 function markerState(name){
   const entry=entries[name];
   if(!entry)return {state:'none',present:0,total:0};
-  const total=Math.max(Number(entry.total)||0,entry.ingredients.length);
+  // Complet = toute la recette actuelle du foyer, pas seulement les ingrédients cochés à l'ajout.
+  const recipe=window.COURSES_DISH_SHEET?.ingredients?.(name)||[];
+  const expected=new Set((recipe.length?recipe:entry.ingredients).map(normalize));
+  const total=recipe.length?expected.size:Math.max(Number(entry.total)||0,expected.size);
   if(trustedListNames===null||!total)return {state:'none',present:0,total};
-  const present=entry.ingredients.reduce((count,item)=>count+(trustedListNames.has(normalize(item))?1:0),0);
+  const present=new Set(entry.ingredients.map(normalize).filter(key=>expected.has(key)&&trustedListNames.has(key))).size;
   return {
     state:present===total?'complete':(present>0?'partial':'none'),
     present,
