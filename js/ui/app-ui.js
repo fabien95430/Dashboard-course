@@ -454,6 +454,9 @@ const WHATS_NEW=Object.freeze({
   ]),
   1077:Object.freeze([
     'Glissez un produit ou un repas vers la gauche pour le supprimer'
+  ]),
+  1080:Object.freeze([
+    'Les nouvelles versions arrivent dès l’ouverture de l’appli'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

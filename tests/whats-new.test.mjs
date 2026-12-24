@@ -113,7 +113,7 @@ test('une seule carte : rien n’est présenté si une version plus récente est
 
 test('app.js suit les contrôles de version du déverrouillage et des comptes famille',async()=>{
   assert.match(app,/const install=\(async\(\)=>\{[\s\S]*?\}\)\(\);\s*trackAppUpdate\(install\);/);
-  assert.match(app,/const status=latestAppVersionStatus\(\);\s*trackAppUpdate\(status\.then\(value=>value==='ready'\)\);/);
+  assert.match(app,/const status=latestAppVersionStatus\([^\n]*\);\s*trackAppUpdate\(status\.then\(value=>value==='ready'\)\);/);
   assert.match(app,/Object\.defineProperty\(window,'COURSES_APP_UPDATE',\{value:Object\.freeze\(\{\s*newerVersionReady:\(\)=>appUpdateCheck\|\|Promise\.resolve\(appUpdateReady\)/);
   const start=app.indexOf('let appUpdateCheck=null');
   const end=app.indexOf('\n}\n',app.indexOf('function trackAppUpdate('))+2;
