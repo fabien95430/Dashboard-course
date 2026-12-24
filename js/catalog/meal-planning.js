@@ -62,6 +62,13 @@ function writeItems(list,{at=Date.now(),share=true}={}){
   if(share)scheduleShared();
 }
 function addItem(dish,day,meal){writeItems([...items(),{id:newId(),dish,day,meal}])}
+// Plat retiré de Ma liste (js/catalog/dish-added-marker.js) : il quitte le Planning, aujourd'hui compris.
+// Les jours passés restent ; un plat dont les courses sont achetées n'est pas concerné.
+function removeDish(dish){
+  const t0=iso(today()),list=items(),kept=list.filter(item=>item.dish!==dish||item.day<t0);
+  if(kept.length!==list.length)writeItems(kept);
+  return list.length-kept.length;
+}
 
 /* ---------- Partage administrateur (Home Assistant) ---------- */
 const haClient=()=>window.COURSES_HA_CLIENT;
@@ -673,6 +680,7 @@ function init(){
     changedEvent:CHANGED_EVENT,
     items,
     pickDay,
+    removeDish,
     open:openPlanning,
     connectShared
   });

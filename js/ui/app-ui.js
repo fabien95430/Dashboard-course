@@ -448,6 +448,9 @@ const WHATS_NEW=Object.freeze({
   1067:Object.freeze([
     'Retirer un plat : fenêtre plus claire et plus élégante',
     'Croix ou toucher à côté : le plat est gardé'
+  ]),
+  1074:Object.freeze([
+    'Retirer un plat ajouté l’enlève aussi du Planning'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

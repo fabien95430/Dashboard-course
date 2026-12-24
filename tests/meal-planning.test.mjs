@@ -235,3 +235,23 @@ test('Planning : mois et semaine en sous-titre d’un en-tête fixe, avec « Auj
   assert.match(source,/'\[data-plan-today\]'\)\.hidden=dayIndex===todayIndex/);
   assert.match(css,/\.meal-plan-week\{position:sticky;top:0;/);
 });
+
+test('plat retiré : il quitte le Planning à partir d’aujourd’hui, les jours passés et les autres plats restent (v1074)',()=>{
+  const now=Date.now(),day=n=>{const d=new Date(now);d.setDate(d.getDate()+n);return iso(d)};
+  const list=[
+    {id:'hier-1',dish:'Raclette',day:day(-1),meal:'soir'},
+    {id:'jour-1',dish:'Raclette',day:day(0),meal:'soir'},
+    {id:'futur-1',dish:'Raclette',day:day(3),meal:'midi'},
+    {id:'futur-2',dish:'Burger maison',day:day(3),meal:'soir'}
+  ];
+  const storage=memoryStorage({[KEY]:JSON.stringify({v:1,at:now-1000,items:list})});
+  const {api,events}=loadModule({storage});
+  assert.equal(api.removeDish('Raclette'),2);
+  assert.deepEqual(plain(api.items()).map(item=>item.id),['hier-1','futur-2']);
+  const saved=JSON.parse(storage.getItem(KEY));
+  assert.ok(saved.at>=now,'modification horodatée, donc partagée');
+  assert.deepEqual(events.map(event=>event.detail.shared),[false]);
+  // Plat absent du Planning : rien n'est réécrit ni partagé.
+  assert.equal(api.removeDish('Lasagnes'),0);
+  assert.equal(events.length,1);
+});
