@@ -3442,7 +3442,6 @@ html[data-account="family"] #missingProductsDialog .missing-product-row.missing-
 .dish-cancel-photo{width:148px;margin:0 auto;overflow:hidden;border-radius:18px;box-shadow:0 0 0 3px #fffffd,0 0 0 4px var(--gold-rule),0 12px 24px rgba(25,60,40,.16)}
 .dish-cancel-photo img{width:100%;height:auto;display:block}
 .dish-cancel-dialog h3{margin:17px 0 0;font-size:17px;line-height:1.2;font-weight:600;letter-spacing:-.3px;color:#12301f}
-.dish-cancel-note{margin:6px 0 0;color:#5d6b62;font-size:14px;line-height:1.4}
 .dish-cancel-dialog .dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 0;padding:0}
 .dish-cancel-dialog .dialog-actions button{height:44px;border:0;border-radius:999px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
 .dish-cancel-dialog .dialog-actions button[data-dish-cancel="keep"]{background:none;box-shadow:inset 0 0 0 1px var(--gold-rule);color:#2f4236}
