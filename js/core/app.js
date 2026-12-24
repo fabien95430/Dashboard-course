@@ -4474,9 +4474,11 @@ function familyStartDone(track){
 }
 function familyStartProgress(){
   const track=document.querySelector('.security-loading-track');
-  const started=performance.now();
+  // Page rechargée sur une nouvelle version : la barre reprend où elle s'était arrêtée (80 %, déjà peint par styles.css).
+  const from=document.documentElement?.dataset?.familyUpdated?80:0;
+  const started=performance.now()-FAMILY_START_MIN_MS*from/100;
   // Page et scripts déjà chargés : premier palier, la barre ne reste pas figée à 0 % pendant la reprise.
-  let target=30,frame=0;
+  let target=Math.max(30,from),frame=0;
   const paint=value=>{
     if(!track)return;
     const percent=Math.round(Math.max(0,Math.min(100,value)));
@@ -4486,9 +4488,10 @@ function familyStartProgress(){
   const shown=()=>Math.min(target,(performance.now()-started)/FAMILY_START_MIN_MS*100);
   const step=()=>{frame=0;paint(shown());if(shown()<100)frame=requestAnimationFrame(step)};
   const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0};
-  paint(0);frame=requestAnimationFrame(step);
+  paint(from);frame=requestAnimationFrame(step);
   return {
     reach(value){target=Math.max(target,value)},
+    remaining:()=>Math.max(0,FAMILY_START_MIN_MS-(performance.now()-started)),
     finish(){
       target=100;
       const wait=Math.max(0,FAMILY_START_MIN_MS-(performance.now()-started));
@@ -4566,6 +4569,8 @@ async function init(){
         enterFamilyMode(info,{keepStartScreen:true});
         progress.reach(80);
         await Promise.all([listIconsReady(),historyIconsReady()]);
+        // Nouvelle version prête pendant la barre : rechargement tout de suite, Ma liste s'ouvre à jour.
+        if(await applyFamilyUpdateAtStart(progress.remaining()))return;
         await progress.finish();
         hideSecurity();
         return;
@@ -4801,10 +4806,12 @@ async function reloadOnUpdateAfterLogin(button){
   location.reload();
   return true;
 }
-/* Mise à jour des comptes famille (jamais d'écran de connexion chez eux) : Ma liste s'ouvre
-   toujours sans attente. La nouvelle version s'installe en arrière-plan, à l'ouverture et à chaque
-   retour sur l'appli, puis l'appli redémarre dessus au retour suivant, seulement si rien n'est en
-   cours (popup ouverte, saisie). Un seul rechargement par version : jamais de boucle. */
+/* Mise à jour des comptes famille (jamais d'écran de connexion chez eux). À l'ouverture, la version est
+   vérifiée pendant la barre de l'écran Bonjour : sans nouveauté, aucune attente ajoutée ; sinon la barre
+   patiente le temps de l'installation (attente bornée), puis l'appli se recharge avant d'afficher Ma liste.
+   Au-delà, et à chaque retour sur l'appli, l'installation continue en arrière-plan et s'applique au retour
+   suivant, seulement si rien n'est en cours (popup ouverte, saisie). Un seul rechargement par version :
+   jamais de boucle. */
 const FAMILY_UPDATE_RELOAD_KEY='courses-family-update-reloaded-from';
 // Contrôle de version encore en cours (déverrouillage au-delà du délai, ou compte famille) : la carte
 // Nouveautés l'attend pour ne pas présenter une version sur le point d'être remplacée.
@@ -4816,10 +4823,12 @@ function trackAppUpdate(promise){
   appUpdateCheck=tracked;
   return tracked;
 }
-let familyUpdateReady=false,familyUpdateCheck=null;
+// Nouvelle version publiée, trouvée pendant la barre : attente maximale de son installation.
+const FAMILY_START_UPDATE_MAX_MS=8000;
+let familyUpdateReady=false,familyUpdateCheck=null,familyNewerPublished=false,onFamilyNewerPublished=null;
 function prepareFamilyUpdate(){
   if(!state.family||familyUpdateReady||familyUpdateCheck)return familyUpdateCheck;
-  const status=latestAppVersionStatus();
+  const status=latestAppVersionStatus(()=>{familyNewerPublished=true;onFamilyNewerPublished?.()});
   trackAppUpdate(status.then(value=>value==='ready'));
   familyUpdateCheck=status
     .then(value=>{familyUpdateReady=value==='ready'})
@@ -4832,17 +4841,37 @@ function familyUpdateBusy(){
   const active=document.activeElement;
   return !!active&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName||'');
 }
+function familyUpdateAlreadyTried(){
+  try{return sessionStorage.getItem(FAMILY_UPDATE_RELOAD_KEY)===String(currentAppVersion())}catch(_){return false}
+}
+function reloadOnFamilyUpdate(){
+  try{sessionStorage.setItem(FAMILY_UPDATE_RELOAD_KEY,String(currentAppVersion()))}catch(_){}
+  location.reload();
+  return true;
+}
+/* Ouverture, barre encore affichée. checkMs : temps que la barre doit encore durer, seul délai laissé à la
+   vérification ; il n'est prolongé que si une version plus récente est réellement publiée. */
+async function applyFamilyUpdateAtStart(checkMs){
+  // Nom de l'appareil demandé (fenêtre ouverte) : pas de rechargement pendant la saisie.
+  const blocked=()=>!state.family||familyUpdateAlreadyTried()||!!document.querySelector('dialog[open]');
+  if(blocked())return false;
+  if(!familyUpdateReady&&familyUpdateCheck){
+    let timer=null;
+    await new Promise(resolve=>{
+      const waitAtMost=ms=>{clearTimeout(timer);timer=setTimeout(resolve,ms)};
+      onFamilyNewerPublished=()=>waitAtMost(FAMILY_START_UPDATE_MAX_MS);
+      waitAtMost(familyNewerPublished?FAMILY_START_UPDATE_MAX_MS:checkMs);
+      familyUpdateCheck.then(resolve);
+    });
+    clearTimeout(timer);
+    onFamilyNewerPublished=null;
+  }
+  return familyUpdateReady&&!blocked()?reloadOnFamilyUpdate():false;
+}
 // Retour sur l'appli : redémarre sur la version déjà installée, sinon prépare la suivante.
 function applyFamilyUpdateOnResume(){
   if(!state.family)return false;
-  const fromVersion=String(currentAppVersion());
-  let alreadyTried=false;
-  try{alreadyTried=sessionStorage.getItem(FAMILY_UPDATE_RELOAD_KEY)===fromVersion}catch(_){}
-  if(familyUpdateReady&&!alreadyTried&&!familyUpdateBusy()){
-    try{sessionStorage.setItem(FAMILY_UPDATE_RELOAD_KEY,fromVersion)}catch(_){}
-    location.reload();
-    return true;
-  }
+  if(familyUpdateReady&&!familyUpdateAlreadyTried()&&!familyUpdateBusy())return reloadOnFamilyUpdate();
   void prepareFamilyUpdate();
   return false;
 }

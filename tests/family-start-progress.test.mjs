@@ -71,3 +71,14 @@ test('famille : pastille de 96 px centrée sur la barre, « Bonjour » descendu 
   assert.match(css,/--security-greeting-drop:8px;/);
   assert.match(css,/html\[data-family-start\] \.security-modal\.is-resuming h3,html\[data-family-start\] \.security-modal\.is-resuming \.security-card-copy\{transform:translateY\(var\(--security-greeting-drop\)\)\}/);
 });
+test('famille : après le rechargement d’une mise à jour, la barre reprend à 80 % sans repartir de zéro',()=>{
+  const h=harness();h.c.document.documentElement={dataset:{familyUpdated:'1'}};
+  const p=h.c.familyStartProgress();
+  assert.deepEqual(h.values,['80%']);
+  assert.equal(p.remaining(),400);
+  p.finish();assert.equal(h.timers[0].ms,400);
+  const css=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
+  assert.match(css,/html\[data-family-updated\] \.security-loading-track\{--security-progress:80%\}/);
+  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(index,/sessionStorage\.getItem\('courses-family-update-reloaded-from'\)\)document\.documentElement\.dataset\.familyUpdated='1'/);
+});

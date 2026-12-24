@@ -100,7 +100,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1079';
+    images.src='./js/catalog/dish-local-images.js?v=1080';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -213,7 +213,7 @@
       return;
     }
     const script=document.createElement('script');
-    script.src='./js/core/runtime-features.js?v=1079';
+    script.src='./js/core/runtime-features.js?v=1080';
     script.async=false;
     script.dataset.runtimeFeatures='script';
     script.addEventListener('load',()=>{
@@ -225,7 +225,7 @@
   const loadAppUi=()=>{
     if(document.querySelector('script[data-app-ui]')){loadRuntimeFeatures();return}
     const script=document.createElement('script');
-    script.src='./js/ui/app-ui.js?v=1077';
+    script.src='./js/ui/app-ui.js?v=1080';
     script.async=false;
     script.dataset.appUi='script';
     script.addEventListener('load',loadRuntimeFeatures,{once:true});

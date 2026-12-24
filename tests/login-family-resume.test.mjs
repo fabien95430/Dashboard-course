@@ -22,7 +22,7 @@ test('ouverture : le formulaire revient dès qu’un écran de sécurité est af
 
 test('compte famille déjà connecté (v1019, icônes de l’Historique v1023) : barre sur Bonjour pendant la reprise, puis Ma liste',()=>{
   const app=read('js/core/app.js');
-  assert.match(app,/rememberedAccount\(\)\?\.kind==='family'&&window\.COURSES_FAMILY\)\{[\s\S]*?const progress=familyStartProgress\(\);\s*try\{\s*const info=await window\.COURSES_FAMILY\.resume\(\);\s*if\(info\)\{[\s\S]*?enterFamilyMode\(info,\{keepStartScreen:true\}\);[\s\S]*?await Promise\.all\(\[listIconsReady\(\),historyIconsReady\(\)\]\);\s*await progress\.finish\(\);\s*hideSecurity\(\);\s*return;/);
+  assert.match(app,/rememberedAccount\(\)\?\.kind==='family'&&window\.COURSES_FAMILY\)\{[\s\S]*?const progress=familyStartProgress\(\);\s*try\{\s*const info=await window\.COURSES_FAMILY\.resume\(\);\s*if\(info\)\{[\s\S]*?enterFamilyMode\(info,\{keepStartScreen:true\}\);[\s\S]*?await Promise\.all\(\[listIconsReady\(\),historyIconsReady\(\)\]\);\s*\/\/[^\n]*\n\s*if\(await applyFamilyUpdateAtStart\(progress\.remaining\(\)\)\)return;\s*await progress\.finish\(\);\s*hideSecurity\(\);\s*return;/);
   assert.match(app,/const FAMILY_START_MIN_MS=2000,/);
   assert.match(app,/if\(!keepStartScreen\)hideSecurity\(\);/);
   assert.doesNotMatch(app,/FAMILY_RESUME_MIN_MS/);

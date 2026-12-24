@@ -38,7 +38,7 @@ test('le module charge les icônes au démarrage, à chaque historique complét�
 });
 
 test('ouverture famille : la barre attend aussi les icônes de l’Historique, avec la même attente bornée',()=>{
-  assert.match(app,/await Promise\.all\(\[listIconsReady\(\),historyIconsReady\(\)\]\);\n\s*await progress\.finish\(\);/);
+  assert.match(app,/await Promise\.all\(\[listIconsReady\(\),historyIconsReady\(\)\]\);\n\s*\/\/[^\n]*\n\s*if\(await applyFamilyUpdateAtStart\(progress\.remaining\(\)\)\)return;\n\s*await progress\.finish\(\);/);
   const fn=slice(app,'function historyIconsReady(){','async function restoreOfflineState(');
   assert.match(fn,/setTimeout\(resolve,LIST_ICONS_WAIT_MS\)/);
 });
