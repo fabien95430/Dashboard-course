@@ -3218,6 +3218,8 @@ body{
 .settings-sheet::before{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);width:38px;height:5px;border-radius:4px;background:rgba(126,135,129,.51);pointer-events:none;z-index:2}
 .settings-sheet::backdrop{background:rgba(30,43,37,.35)!important;-webkit-backdrop-filter:blur(13px)!important;backdrop-filter:blur(13px)!important}
 .settings-sheet[open]{animation:settingsSheetIn .22s cubic-bezier(.2,.9,.3,1) both}
+/* Feuille tirée vers le bas (js/ui/settings-ui.js) : le flou du fond part en même temps qu'elle. */
+.settings-sheet.is-sheet-leaving::backdrop{opacity:0;transition:opacity .2s ease}
 @keyframes settingsSheetIn{from{opacity:.65;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 /* En-tête : icône 44 px calée sur titre (24 px) + sous-titre (20 px), titre et sous-titre sur le même axe. */
 .settings-sheet h3,.settings-sheet .preference-dialog-scroll>h3{position:relative!important;display:block!important;box-sizing:border-box!important;min-height:0!important;margin:0 auto!important;padding:0 0 0 58px!important;color:#263f30!important;font-size:var(--fs-title)!important;font-weight:600!important;line-height:24px!important;letter-spacing:-.3px!important;white-space:nowrap!important}

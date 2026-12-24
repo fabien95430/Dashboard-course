@@ -441,6 +441,9 @@ const WHATS_NEW=Object.freeze({
   1065:Object.freeze([
     'Planning des repas : fenêtre plus petite et plus élégante',
     'Croix ou toucher à côté : retour au plat, rien n’est ajouté'
+  ]),
+  1066:Object.freeze([
+    'Fenêtres du bas : glissez le titre vers le bas pour fermer'
   ])
 });
 const WHATS_NEW_SEEN_KEY='courses-whats-new-seen-v1';

@@ -347,6 +347,107 @@ if(document.readyState==='loading'){
 (() => {
 'use strict';
 
+/* Feuilles du bas (.settings-sheet) : tirer la poignée ou le titre vers le bas les ferme. La feuille suit le doigt ;
+   lâchée trop tôt, elle remonte. Le reste de la feuille défile comme avant.
+   Écrans pleins (Personnalisation, Bureau) et nom de l'appareil (étape obligatoire) : pas de glissement. */
+const SHEET_SELECTOR='.settings-sheet:not(.recipe-customization-dialog,#bureauDialog,#familyDeviceDialog)';
+const SHEET_CLOSE_DISTANCE=90,SHEET_FLICK_DISTANCE=24,SHEET_FLICK_SPEED=.5,SHEET_SLIDE_MS=200;
+const boundSheets=new WeakSet();
+let pull=null;
+
+function sheetHandleBottom(sheet,rect){
+  const title=sheet.querySelector('h3');
+  const box=title?.getBoundingClientRect();
+  // Titre parti avec le défilement : le geste sert à revenir en haut, pas à fermer.
+  if(!box?.height||box.top-rect.top<24)return 0;
+  const intro=title.nextElementSibling;
+  return intro?.matches('.dialog-intro,.meal-plan-when')?Math.max(box.bottom,intro.getBoundingClientRect().bottom):box.bottom;
+}
+function moveSheet(sheet,y,animated){
+  // « important » : l'animation d'ouverture garde sinon la main sur la position.
+  sheet.style.setProperty('transition',animated?'transform '+SHEET_SLIDE_MS+'ms cubic-bezier(.2,.8,.3,1)':'none','important');
+  sheet.style.setProperty('transform','translateY('+y+'px)','important');
+}
+function restSheet(sheet){
+  sheet.classList.remove('is-sheet-leaving');
+  sheet.style.removeProperty('transition');
+  sheet.style.removeProperty('transform');
+}
+// Même chemin que toucher à côté : chaque feuille garde sa propre fermeture (formulaire vidé, sous-vue remise à zéro…).
+function closeSheet(sheet){
+  if(!sheet.open)return;
+  const rect=sheet.getBoundingClientRect();
+  sheet.dispatchEvent(new MouseEvent('click',{cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top-1}));
+}
+function startPull(event){
+  const sheet=event.currentTarget;
+  if(pull?.leaving)return;
+  if(pull){cancelPull();return}
+  if(event.touches.length!==1||sheet.classList.contains('is-preference-keyboard-locked'))return;
+  if(event.target.closest('button,a,input,select,textarea'))return;
+  const touch=event.touches[0],rect=sheet.getBoundingClientRect();
+  if(touch.clientY<rect.top||touch.clientY>sheetHandleBottom(sheet,rect))return;
+  pull={sheet,x:touch.clientX,y:touch.clientY,dy:0,speed:0,last:touch.clientY,time:event.timeStamp,active:false,leaving:false};
+}
+function movePull(event){
+  if(!pull||pull.leaving||pull.sheet!==event.currentTarget)return;
+  const touch=event.touches[0],dx=touch.clientX-pull.x,dy=touch.clientY-pull.y;
+  if(!pull.active){
+    if(!dx&&!dy)return;
+    // Vers le haut ou de côté : défilement habituel.
+    if(dy<=0||Math.abs(dx)>dy||!event.cancelable){pull=null;return}
+    pull.active=true;
+  }
+  event.preventDefault();
+  const elapsed=event.timeStamp-pull.time;
+  if(elapsed>0)pull.speed=(touch.clientY-pull.last)/elapsed;
+  pull.last=touch.clientY;pull.time=event.timeStamp;pull.dy=Math.max(0,dy);
+  moveSheet(pull.sheet,pull.dy,false);
+}
+function endPull(event){
+  if(!pull||pull.leaving||pull.sheet!==event.currentTarget)return;
+  if(!pull.active){pull=null;return}
+  // Doigt arrêté avant d'être levé : l'élan ne compte plus.
+  const flick=event.timeStamp-pull.time<80&&pull.speed>SHEET_FLICK_SPEED&&pull.dy>SHEET_FLICK_DISTANCE;
+  if(pull.dy>SHEET_CLOSE_DISTANCE||flick)settlePull(true);else settlePull(false);
+}
+function cancelPull(){
+  if(!pull||pull.leaving)return;
+  if(pull.active)settlePull(false);else pull=null;
+}
+function settlePull(closing){
+  const current=pull,{sheet}=current;
+  current.leaving=true;
+  const finish=()=>{
+    if(pull!==current)return;
+    if(closing)closeSheet(sheet);
+    pull=null;
+    restSheet(sheet);
+  };
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){finish();return}
+  if(closing)sheet.classList.add('is-sheet-leaving');
+  moveSheet(sheet,closing?sheet.offsetHeight+24:0,true);
+  setTimeout(finish,SHEET_SLIDE_MS);
+}
+function bindSheet(event){
+  const sheet=event.target?.closest?.(SHEET_SELECTOR);
+  if(!sheet||boundSheets.has(sheet))return;
+  boundSheets.add(sheet);
+  sheet.addEventListener('touchstart',startPull,{passive:true});
+  sheet.addEventListener('touchmove',movePull,{passive:false});
+  sheet.addEventListener('touchend',endPull);
+  sheet.addEventListener('touchcancel',cancelPull);
+  // Fermée autrement (verrouillage…) pendant le geste : elle se rouvrira à sa place.
+  sheet.addEventListener('close',()=>{if(pull?.sheet===sheet)pull=null;restSheet(sheet)});
+}
+// L'ouverture donne le focus à la feuille : elle est prête avant le premier geste, même créée plus tard.
+document.addEventListener('focusin',bindSheet);
+document.addEventListener('touchstart',bindSheet,{passive:true,capture:true});
+})();
+
+(() => {
+'use strict';
+
 /* Titres de section selon le compte : la famille n'a ni Home Assistant ni Sécurité,
    et sa section Administrateur devient « Contribuer » (Idées et corrections). */
 function initAccountSections(){
