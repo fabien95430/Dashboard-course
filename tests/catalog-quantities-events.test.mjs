@@ -18,14 +18,15 @@ test('les quantités écoutent des événements propriétaires sans observer le 
 test('les propriétaires publient les changements après leurs rendus',()=>{
   const app=read('js/core/app.js');
   const dishes=read('js/catalog/dishes-ui.js');
-  assert.match(app,/function notifyProductsUpdated\(\)[\s\S]*?new CustomEvent\('courses:products-updated'\)/);
-  assert.match(app,/function notifyListRendered\(\)[\s\S]*?new CustomEvent\('courses:list-rendered'\)/);
-  const productRender=app.slice(app.indexOf('function renderProducts(){'),app.indexOf('function setProductQuantity(',app.indexOf('function renderProducts(){')));
+  const grid=read('js/catalog/product-grid.js'),list=read('js/core/list-view.js');
+  assert.match(grid,/function notifyProductsUpdated\(\)[\s\S]*?new CustomEvent\('courses:products-updated'\)/);
+  assert.match(list,/function notifyListRendered\(\)[\s\S]*?new CustomEvent\('courses:list-rendered'\)/);
+  const productRender=grid.slice(grid.indexOf('function renderProducts(){'),grid.indexOf('function setProductQuantity(',grid.indexOf('function renderProducts(){')));
   assert.match(productRender,/ensureProductGrid\(el,quantities\);/);
   assert.match(productRender,/syncProductGrid\(products,quantities\);/);
   assert.match(productRender,/notifyProductsUpdated\(\);/);
   assert.doesNotMatch(productRender,/replaceChildren\(/);
-  assert.match(app,/function renderList\(\)[\s\S]*?bindListReorder\(el\);\s*notifyListRendered\(\)/);
+  assert.match(list,/function renderList\(\)[\s\S]*?bindListReorder\(el\);\s*notifyListRendered\(\)/);
   assert.match(dishes,/function publishDishSheetIngredients\(\)[\s\S]*?new CustomEvent\('courses:dish-ingredients-rendered',\{detail:\{dish:currentDish\.name\}\}\)/);
   // v1056 : au retour de « Modifier », les lignes de la fiche sont gardées ; les reconstruire faisait clignoter les coches.
   const update=dishes.slice(dishes.indexOf('function updateDishSheetIngredients(){'),dishes.indexOf('function syncDishSheetSummary(){'));
@@ -36,10 +37,12 @@ test('les propriétaires publient les changements après leurs rendus',()=>{
 
 test('la synchronisation globale du catalogue ne publie qu après la mise à jour des cartes',()=>{
   const app=read('js/core/app.js');
-  const start=app.indexOf('function syncProductSelection()');
-  const end=app.indexOf('function renderSelectionAndList()',start);
-  assert.ok(start>=0&&end>start,'syncProductSelection introuvable');
-  const sync=app.slice(start,end);
+  assert.match(app,/function syncProductSelection\(\)\{[\s\S]*?productGrid\.syncSelection\(state\.preferences\.hideAdded\);\s*\}/);
+  const grid=read('js/catalog/product-grid.js');
+  const start=grid.indexOf('function syncSelection(');
+  const end=grid.indexOf('window.COURSES_CATALOG_REQUEST_EMPTY=',start);
+  assert.ok(start>=0&&end>start,'syncSelection introuvable');
+  const sync=grid.slice(start,end);
   assert.match(sync,/updateProductCardQuantity\(card,name,/);
   assert.match(sync,/notifyProductsUpdated\(\);/);
   assert.doesNotMatch(sync,/setProductQuantity\(/);

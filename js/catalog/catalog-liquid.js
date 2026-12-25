@@ -4,7 +4,7 @@
    Ressort et traitement tactile : moteur commun COURSES_LIQUID_MOTION (js/ui/bottom-nav-liquid.js).
    Chaque sélecteur possède son état indépendant, sans polling. */
 if(window.COURSES_SEGMENTED_LIQUID)return;
-const {create:createMotion,contain,reduced}=window.COURSES_LIQUID_MOTION;
+const {create:createMotion,contain}=window.COURSES_LIQUID_MOTION;
 const controllers=new WeakMap();
 function attach(track,buttonSelector,flag){
   if(!track)return null;

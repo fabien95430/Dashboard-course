@@ -30,9 +30,9 @@ function harness(gridReady){
   };
   const factory=new Function('state','$','document','BOTTOM_NAV','requestAnimationFrame',
     'cancelAnimationFrame','renderCategories','renderProducts','updateProductCount',
-    'CustomEvent','productGridReady','closeListRowMenu',app.slice(start,end)+'return showView;');
+    'CustomEvent','productGrid','closeListRowMenu',app.slice(start,end)+'return showView;');
   const showView=factory(state,selector=>elements[selector],document,BOTTOM_NAV,raf,caf,
-    ()=>trace.push('categories'),()=>trace.push('products'),()=>trace.push('count'),Event,gridReady,()=>{});
+    ()=>trace.push('categories'),()=>trace.push('products'),()=>trace.push('count'),Event,{isReady:()=>gridReady},()=>{});
   showView();
   trace.length=0;
   return {state,trace,showView,frame,settle};

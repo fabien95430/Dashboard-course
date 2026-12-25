@@ -100,7 +100,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1088';
+    images.src='./js/catalog/dish-local-images.js?v=1089';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -109,7 +109,7 @@
   const loadLiquid=()=>{
     if(document.querySelector('script[data-catalog-liquid]')){loadDishLocalImages();return}
     const liquid=document.createElement('script');
-    liquid.src='./js/catalog/catalog-liquid.js?v=1088';
+    liquid.src='./js/catalog/catalog-liquid.js?v=1089';
     liquid.async=false;
     liquid.dataset.catalogLiquid='script';
     liquid.addEventListener('load',loadDishLocalImages,{once:true});
@@ -131,7 +131,7 @@
     if(window.COURSES_QUANTITIES){loadDishes();return}
     if(document.querySelector('script[data-catalog-quantities]'))return;
     const quantities=document.createElement('script');
-    quantities.src='./js/catalog/catalog-quantities.js?v=1088';
+    quantities.src='./js/catalog/catalog-quantities.js?v=1089';
     quantities.async=false;
     quantities.dataset.catalogQuantities='script';
     quantities.addEventListener('load',loadDishes,{once:true});

@@ -141,11 +141,13 @@ Propriétaires principaux :
 | Fichier | Rôle |
 | --- | --- |
 | `index.html` | structure des écrans, marqueurs de version, chargement du shell |
-| `js/core/app.js` | Ma liste, connexion Home Assistant (OAuth, WebSocket), coffre, verrouillage, écran de connexion ; API `COURSES_LIST`, `COURSES_HA_CLIENT` |
+| `js/core/app.js` | données de Ma liste, connexion Home Assistant (OAuth, WebSocket), coffre, verrouillage, écran de connexion ; API `COURSES_LIST`, `COURSES_HA_CLIENT` |
+| `js/core/list-view.js` | affichage de Ma liste : lignes, progression, corbeille, gestes (`COURSES_LIST_VIEW`) |
 | `js/ui/app-ui.js` | affichage des versions, viewport et clavier de l'écran de connexion, état vide de Ma liste, geste « glisser pour supprimer » |
 | `js/catalog/catalog.js` | catalogue produits et chargement différé des modules |
 | `js/catalog/catalog-quantities.js` | besoins, conditionnements, portions (`COURSES_QUANTITIES`) |
 | `js/catalog/dishes-ui.js`, `js/catalog/dish-*.js` | Plats : cartes, fiches, ajout, visuels locaux |
+| `js/catalog/product-grid.js` | grille Produits et catégories du Catalogue (`COURSES_PRODUCT_GRID`) |
 | `js/catalog/quantity-editor.js` | unités et sélecteur de quantité du Catalogue (`COURSES_QUANTITY_EDITOR`) |
 | `js/catalog/product-item-images.js` | visuels produits (WebP unitaires) et dessin de secours |
 | `js/ui/bottom-nav-liquid.js` | navigation du bas et moteur unique des barres coulissantes (`COURSES_LIQUID_MOTION`) |

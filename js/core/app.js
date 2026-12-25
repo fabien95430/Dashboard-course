@@ -424,9 +424,6 @@ function syncMissingRequestsFromStore(){
 }
 window.addEventListener(MISSING_REQUESTS.eventName,syncMissingRequestsFromStore);
 
-// Visuels produits (image et dessin de secours) : js/catalog/product-item-images.js, propriétaire.
-const {sprite,bindFallbacks:bindProductImageFallbacks}=window.COURSES_PRODUCT_IMAGES;
-
 function usageSave(){saveJson(STORAGE.usage,state.usage)}
 function recordUsage(name){const key=norm(name);const old=state.usage[key]||{count:0,lastAt:0};const now=Date.now();state.usage[key]={...old,count:Number(old.count||0)+1,lastAt:now,manualCount:Number(old.manualCount||0)+1,manualLastAt:now};usageSave();requestFavoritesSync()}
 // L'ancien compteur mélangeait les plats et les ajouts directs : ne pas le convertir en fréquence manuelle.
@@ -602,13 +599,7 @@ function favorites(){
   [...ranked,...curated].forEach(p=>{const k=norm(p?.name);if(!p||!k||seen.has(k)||out.length>=12)return;seen.add(k);out.push(p)});
   return [...due,...out];
 }
-// Repère « À racheter » sur les cartes de Favoris (hors recherche). Le texte de la ligne sous le nom
-// (« À racheter » ou la sous-catégorie) est écrit par js/catalog/catalog-quantities.js, propriétaire de cette ligne.
-function syncDueMarks(){
-  const active=state.category==='Favoris'&&!String(state.productQuery||'').trim();
-  productCardCache.forEach((card,key)=>card.classList.toggle('is-due',active&&repurchaseDue.has(key)));
-}
-// Pastille du chip Favoris : nombre de produits à racheter.
+// Repère « À racheter » : pastille du chip Favoris (nombre de produits). Celui des cartes : js/catalog/product-grid.js.
 function syncFavoritesBadge(){
   const chip=$('#categories .cat[data-category="Favoris"]');
   if(!chip)return;
@@ -763,81 +754,6 @@ function showLogin(message=''){
   UI.securityError.textContent=message;
 }
 
-function syncCategorySelection(){
-  const el=$('#categories');
-  if(!el)return;
-  // Une recherche couvre tout le catalogue : aucune catégorie n'apparaît sélectionnée pendant la recherche.
-  const searching=!!String(state.productQuery||'').trim();
-  el.querySelectorAll('.cat').forEach(button=>{
-    button.classList.toggle('is-active',!searching&&(button.dataset.category||DEFAULT_CATALOG_CATEGORY)===state.category);
-  });
-}
-function selectCategory(category){
-  const next=category||DEFAULT_CATALOG_CATEGORY;
-  if(state.category===next&&!state.productQuery)return;
-  state.category=next;
-  state.productQuery='';
-  UI.productSearch.value='';
-  syncCategorySelection();
-  renderProducts();
-}
-function renderCategories(){
-  const el=$('#categories');
-  if(!el||!$('#catalogView')?.classList.contains('is-active'))return;
-  if(el.childElementCount!==CATALOG_CATEGORY_ORDER.length){
-    el.innerHTML=CATALOG_CATEGORY_ORDER.map(category=>'<button type="button" class="cat" data-category="'+esc(category)+'"><span class="cat-label">'+esc(CATEGORY_META[category].label)+'</span></button>').join('');
-    el.querySelectorAll('.cat').forEach(button=>button.onclick=()=>selectCategory(button.dataset.category||DEFAULT_CATALOG_CATEGORY));
-  }
-  syncCategorySelection();
-  syncFavoritesBadge();
-}
-const productCardCache=new Map();
-let productGridReady=false;
-let productEmptyState=null;
-function updateProductCardQuantity(card,name,quantity){
-  const value=Math.max(0,Number(quantity)||0),active=value>0;
-  // Poids saisi au sélecteur : le badge affiche ce poids quand il est la seule quantité du produit.
-  const measured=active?manualGramsState(name):{grams:0,items:0};
-  const weighed=measured.grams>0&&measured.items===value;
-  card.dataset.quantity=String(value);
-  card.classList.toggle('is-selected',active);
-  const badge=card.querySelector('.badge');
-  if(badge){
-    if(weighed){
-      // Badge rond sur deux lignes : la valeur puis l'unité (« 1,25 » / « kg », « 350 » / « g »).
-      const [amount,unit]=formatManualGrams(name,measured.grams).split(' ');
-      // Mot long (« tranches », « galettes ») : resserré pour tenir dans le rond de 36 px.
-      badge.innerHTML='<span class="badge-amount">'+esc(amount)+'</span><span class="badge-unit'+((unit||'').length>6?' is-long':'')+'">'+esc(unit||'g')+'</span>';
-    }else badge.textContent=active?String(value):'+';
-    badge.classList.toggle('is-measured',weighed);
-    const noun=manualUnitConfig(name)?.noun;
-    badge.setAttribute('aria-label',weighed?'Modifier '+noun+' de '+name+'. '+formatManualGrams(name,measured.grams):
-      manualOpensOnTap(name)?'Choisir le nombre de '+name+'. Quantité '+value:
-      'Ajouter une unité de '+name+'. Quantité '+value+(noun?'. Appui long pour choisir '+noun:''));
-  }
-  const media=card.querySelector('.media');
-  if(media){
-    media.disabled=!active;
-    media.setAttribute('aria-label',active?'Retirer une unité de '+name+'. Quantité '+value:'Aucune unité de '+name+' à retirer');
-  }
-}
-function productCard(product){
-  const key=norm(product.name);
-  let card=productCardCache.get(key);
-  if(card)return card;
-  card=document.createElement('div');
-  card.className='product';
-  card.dataset.name=product.name;
-  card.innerHTML=
-    '<button type="button" class="badge"></button>'+
-    '<button type="button" class="media">'+sprite(product)+'</button>'+
-    '<span class="product-copy"><span class="pname">'+esc(productDisplayName(product.name))+'</span><small class="pcat">'+esc(product.sub||product.category)+'</small></span>';
-  bindProductImageFallbacks(card);
-  const add=card.querySelector('.badge');if(add)bindProductQuantityBadge(card,add,product.name);
-  const remove=card.querySelector('.media');if(remove)remove.onclick=()=>queueCatalogQuantityChange(product.name,-1);
-  productCardCache.set(key,card);
-  return card;
-}
 /* Sélecteur de quantité du Catalogue : js/catalog/quantity-editor.js (propriétaire). Ma liste lui fournit
    la lecture et l'enregistrement des quantités. */
 const {MANUAL_UNITS,MANUAL_GRAMS_MAX,unitLabel:manualUnitLabel}=window.COURSES_QUANTITY_EDITOR;
@@ -849,187 +765,25 @@ const {manualEntryUnit,manualUnitConfig,manualOpensOnTap,bindProductQuantityBadg
   addUnit:name=>queueCatalogQuantityChange(name,1),
   save:(name,value)=>setManualGrams(name,value)
 });
-function notifyProductsUpdated(){
-  document.dispatchEvent(new CustomEvent('courses:products-updated'));
-}
-function ensureProductGrid(el,quantities){
-  if(productGridReady)return;
-  const fragment=document.createDocumentFragment();
-  sortProductsAlpha(unique(ALL)).forEach(product=>{
-    const card=productCard(product);
-    updateProductCardQuantity(card,product.name,catalogQuantityForDisplay(product.name,quantities.get(norm(product.name))||0));
-    fragment.appendChild(card);
-  });
-  productEmptyState=document.createElement('div');
-  productEmptyState.className='empty is-wide catalog-search-empty';
-  productEmptyState.hidden=true;
-  fragment.appendChild(productEmptyState);
-  el.replaceChildren(fragment);
-  productGridReady=true;
-}
-/* Recherche sans résultat : raccourci vers Catalogue des produits › Ajout, nom déjà rempli
-   (js/catalog/missing-products-dishes.js, COURSES_MISSING_ADD.openWith). Partagé avec les plats (js/catalog/dishes-ui.js). */
-function renderCatalogRequestEmpty(target,type,query,fallback){
-  const name=String(query||'').trim();
-  if(!name||!window.COURSES_MISSING_ADD?.openWith){target.textContent=fallback;return}
-  const label=type==='dishes'?'plat':'produit';
-  target.innerHTML='<p class="catalog-request-empty-text">Aucun '+label+' « '+esc(name)+' »</p>'+
-    '<button type="button" class="catalog-request-cta"><span aria-hidden="true">＋</span><span>Ajouter ce '+label+'</span></button>';
-  target.querySelector('.catalog-request-cta').onclick=()=>{
-    window.COURSES_MISSING_ADD.openWith({type,name});
-    clearCatalogSearch();
-  };
-}
-window.COURSES_CATALOG_REQUEST_EMPTY=renderCatalogRequestEmpty;
-// Vide la recherche (après « Demander au catalogue »).
-function clearCatalogSearch(){
-  if(!UI.productSearch.value&&!state.productQuery)return;
-  UI.productSearch.value='';
-  UI.productSearch.dispatchEvent(new Event('input',{bubbles:true}));
-}
-function syncProductGrid(products,quantities){
-  const ranks=new Map(products.map((product,index)=>[norm(product.name),index]));
-  const ranked=new Array(products.length);
-  productCardCache.forEach((card,key)=>{
-    const rank=ranks.get(key),visible=rank!==undefined;
-    card.hidden=!visible;
-    card.style.order=visible?String(rank):'';
-    if(!visible)return;
-    ranked[rank]=card;
-    const name=card.dataset.name||'';
-    updateProductCardQuantity(card,name,catalogQuantityForDisplay(name,quantities.get(key)||0));
-  });
-  if(productEmptyState){
-    productEmptyState.hidden=products.length!==0;
-    productEmptyState.style.order=String(products.length);
-    if(!products.length)renderCatalogRequestEmpty(productEmptyState,'products',state.productQuery,'Aucun produit ne correspond à cette recherche.');
-  }
-  catalogRankedCards=ranked.filter(Boolean);
-  if(catalogTailDeferred)applyCatalogTailDeferral();
-}
-/* v592 — ouverture du Catalogue : à la sortie de l'onglet, seules les premières cartes restent
-   posées dans la page. À l'ouverture, le navigateur ne met en page que ces cartes ; le reste de
-   la grille est reposé par petits lots sous l'écran, une fois la pastille arrivée. Aucune carte
-   visible ne change : l'ordre et le contenu sont ceux de la grille complète. */
-const CATALOG_HEAD_CARDS=24;
-const CATALOG_TAIL_CHUNK=24;
-let catalogRankedCards=[];
-let catalogTailDeferred=false;
-let catalogTailCursor=CATALOG_HEAD_CARDS;
-let catalogTailFrame=0;
-let catalogLastView='';
-function applyCatalogTailDeferral(){
-  const tail=new Set(catalogRankedCards.slice(CATALOG_HEAD_CARDS));
-  productCardCache.forEach(card=>{
-    const defer=tail.has(card);
-    if(card.classList.contains('is-deferred')!==defer)card.classList.toggle('is-deferred',defer);
-  });
-  catalogTailCursor=CATALOG_HEAD_CARDS;
-}
-function armCatalogTail(){
-  if(!productGridReady||catalogRankedCards.length<=CATALOG_HEAD_CARDS)return;
-  const scroller=document.getElementById('products');
-  // Un défilement déjà avancé garde la grille entière : sa position ne doit pas bouger.
-  if(!scroller||scroller.scrollTop>120)return;
-  catalogTailDeferred=true;
-  applyCatalogTailDeferral();
-}
-function revealCatalogTail(){
-  if(!catalogTailDeferred)return;
-  if(catalogTailFrame)cancelAnimationFrame(catalogTailFrame);
-  const step=()=>{
-    catalogTailFrame=0;
-    if(!catalogTailDeferred||state.view!=='catalog')return;
-    let revealed=0;
-    while(catalogTailCursor<catalogRankedCards.length&&revealed<CATALOG_TAIL_CHUNK){
-      catalogRankedCards[catalogTailCursor++].classList.remove('is-deferred');
-      revealed+=1;
-    }
-    if(catalogTailCursor<catalogRankedCards.length){
-      catalogTailFrame=requestAnimationFrame(step);
-      return;
-    }
-    catalogTailDeferred=false;
-    notifyProductsUpdated();
-  };
-  catalogTailFrame=requestAnimationFrame(step);
-}
-document.addEventListener('courses:view-changed',event=>{
-  const view=event.detail?.view;
-  const previous=catalogLastView;
-  catalogLastView=view;
-  if(view==='catalog'){
-    if(catalogTailDeferred)afterNavSettle(revealCatalogTail);
-  }else if(previous==='catalog'){
-    // Après l'arrivée de la pastille : ne rien ajouter à sa course.
-    afterNavSettle(()=>{if(catalogLastView!=='catalog')armCatalogTail()});
-  }
+/* Grille Produits et catégories du Catalogue : js/catalog/product-grid.js (propriétaire de l'affichage).
+   L'adaptateur `view` n'expose que l'état d'affichage utile, jamais les accès ni le coffre. */
+const productGrid=window.COURSES_PRODUCT_GRID.create({
+  view:Object.freeze({
+    get tab(){return state.view},
+    get category(){return state.category},set category(value){state.category=value},
+    get query(){return state.productQuery},set query(value){state.productQuery=value}
+  }),
+  categories:CATALOG_CATEGORY_ORDER,defaultCategory:DEFAULT_CATALOG_CATEGORY,categoryLabel:category=>CATEGORY_META[category].label,
+  norm,displayName:productDisplayName,searchInput:UI.productSearch,
+  allProducts:()=>sortProductsAlpha(unique(ALL)),
+  visibleProducts,isDue:key=>repurchaseDue.has(key),
+  listQuantities:()=>new Map(activeGroups().map(group=>[norm(group.summary),group.count])),
+  displayQuantity:catalogQuantityForDisplay,
+  measured:manualGramsState,formatMeasured:formatManualGrams,manualUnitConfig,manualOpensOnTap,bindProductQuantityBadge,
+  changeQuantity:queueCatalogQuantityChange,
+  syncFavoritesBadge
 });
-function afterNavSettle(callback){
-  const nav=window.COURSES_BOTTOM_NAV;
-  if(typeof nav?.afterSettle==='function')nav.afterSettle(callback);
-  else requestAnimationFrame(callback);
-}
-// Première ouverture : les cartes sont préparées au repos, par lots, bien avant le premier affichage.
-let catalogWarmStarted=false;
-function warmCatalogGrid(){
-  if(catalogWarmStarted||productGridReady)return;
-  catalogWarmStarted=true;
-  const products=sortProductsAlpha(unique(ALL));
-  let index=0;
-  const finish=()=>{
-    if(productGridReady)return;
-    const el=document.getElementById('products');
-    if(!el)return;
-    const quantities=new Map(activeGroups().map(group=>[norm(group.summary),group.count]));
-    ensureProductGrid(el,quantities);
-    const warmProducts=visibleProducts();
-    syncProductGrid(warmProducts,quantities);
-    updateProductCount(warmProducts);
-    notifyProductsUpdated();
-    if(state.view!=='catalog')armCatalogTail();
-  };
-  const run=deadline=>{
-    const started=performance.now();
-    while(index<products.length&&(deadline?.timeRemaining?.()>6||performance.now()-started<8)){
-      productCard(products[index++]);
-    }
-    if(index<products.length){schedule();return}
-    // Le catalogue a pu être ouvert entre-temps : rien à refaire, la grille s'est construite seule.
-    finish();
-  };
-  const schedule=()=>{
-    if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(run,{timeout:1500});
-    else setTimeout(run,60);
-  };
-  schedule();
-}
-document.addEventListener('courses:catalog-products-ready',warmCatalogGrid);
-if(window.COURSES_CATALOG_PRODUCTS_READY)warmCatalogGrid();
-function updateProductCount(products=visibleProducts()){
-  const count=$('#productCount');
-  if(!count)return;
-  const text=products.length+' produit'+(products.length>1?'s':'');
-  if(count.textContent!==text)count.textContent=text;
-}
-function renderProducts(){
-  const el=$('#products');
-  if(!el||!$('#catalogView')?.classList.contains('is-active'))return;
-  const products=visibleProducts();
-  const quantities=new Map(activeGroups().map(group=>[norm(group.summary),group.count]));
-  ensureProductGrid(el,quantities);
-  syncProductGrid(products,quantities);
-  syncDueMarks();
-  updateProductCount(products);
-  notifyProductsUpdated();
-}
-function setProductQuantity(name,quantity){
-  const key=norm(name);
-  const card=[...document.querySelectorAll('#products .product')].find(entry=>norm(entry.dataset.name)===key);
-  if(!card)return;
-  updateProductCardQuantity(card,name,quantity);
-  notifyProductsUpdated();
-}
+const {syncCategorySelection,renderCategories,renderProducts,updateProductCount,setProductQuantity}=productGrid;
 const catalogQuantityQueue=new Map();
 function catalogQuantityForDisplay(name,confirmed=productQuantity(name)){
   const task=catalogQuantityQueue.get(norm(name));
@@ -1079,220 +833,14 @@ function emitListChangedIfNeeded(groups=activeGroups()){
   listChangeSignature=signature;
   document.dispatchEvent(new CustomEvent('courses:list-changed',{detail:{count:groups.length}}));
 }
-function notifyListRendered(){
-  document.dispatchEvent(new CustomEvent('courses:list-rendered'));
-}
-let listRenderStructureSignature='';
-function listStructureSignature(rows,showCategorySections){
-  return (showCategorySections?'category':'flat')+'\u0002'+rows.map(group=>{
-    const product=catalogProductFor(group.summary);
-    return [
-      norm(group.summary),
-      group.summary,
-      product?.category||'Autres',
-      product?.sub||product?.category||'Article',
-      product?sprite(product,true):'<span class="unknown">•</span>',
-      group.count>1?'quantite':''
-    ].join('\u0000');
-  }).join('\u0001');
-}
-function patchListRowState(row,group){
-  const key=norm(group.summary),busy=state.productBusy.has(key);
-  let changed=false;
-  if(row.classList.contains('is-busy')!==busy){row.classList.toggle('is-busy',busy);changed=true}
-  const check=row.querySelector('.purchase-check');
-  if(check&&check.disabled!==busy){check.disabled=busy;changed=true}
-  // Le sélecteur n'existe que pour une quantité > 1 ; son apparition change la structure (rendu complet).
-  const quantity=row.querySelector('.list-qty'),desiredQuantity=String(group.count);
-  if(quantity&&quantity.textContent!==desiredQuantity){quantity.textContent=desiredQuantity;changed=true}
-  return changed;
-}
-function patchRenderedListRows(root,rows,structureSignature){
-  if(!root||!rows.length||structureSignature!==listRenderStructureSignature)return false;
-  const rendered=[...root.querySelectorAll('.list-row')];
-  if(rendered.length!==rows.length)return false;
-  const compatible=rows.every((group,index)=>{
-    const row=rendered[index],key=norm(group.summary);
-    return row?.dataset?.key===key&&row.dataset.name===group.summary;
-  });
-  if(!compatible)return false;
-  let changed=false;
-  rows.forEach((group,index)=>{if(patchListRowState(rendered[index],group))changed=true});
-  updateListReorderAvailability(root);
-  if(changed)notifyListRendered();
-  return true;
-}
 function syncProductSelection(){
   const groups=activeGroups();
   emitListChangedIfNeeded(groups);
-  if(state.preferences.hideAdded){renderProducts();return}
-  const quantities=new Map(groups.map(group=>[norm(group.summary),group.count]));
-  document.querySelectorAll('#products .product').forEach(card=>{
-    const name=card.dataset.name||'';
-    updateProductCardQuantity(card,name,catalogQuantityForDisplay(name,quantities.get(norm(name))||0));
-  });
-  notifyProductsUpdated();
+  productGrid.syncSelection(state.preferences.hideAdded);
 }
 function renderSelectionAndList(){
   syncProductSelection();
   renderList();
-}
-/* Les articles achetés disparaissent de la liste HA. On conserve uniquement
-   le nombre coché pendant cette session, sans mémoriser les noms des produits. */
-let listProgressSession=null;
-function updateListProgress(groups=activeGroups()){
-  const el=$('#listProgress');
-  if(!el)return;
-  const scope=state.demo?'demo':state.entity||'';
-  if(!scope||state.loading||state.error){el.hidden=true;return}
-  const storageKey='courses-list-progress-v1:'+scope;
-  if(!listProgressSession||listProgressSession.scope!==scope){
-    let saved=null;
-    try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch(_){}
-    listProgressSession={scope,done:Math.max(0,Math.min(9999,Math.trunc(Number(saved?.done)||0))),remaining:Number.isInteger(saved?.remaining)?saved.remaining:null};
-  }
-  const remaining=groups.length;
-  // Une nouvelle liste après la fin des courses démarre à zéro.
-  if(listProgressSession.remaining===0&&remaining>0&&listProgressSession.done>0)listProgressSession.done=0;
-  listProgressSession.remaining=remaining;
-  const done=listProgressSession.done,total=done+remaining;
-  el.hidden=total===0;
-  if(!total)return;
-  const fill=$('#listProgressFill'),label=$('#listProgressCount');
-  if(fill)fill.style.width=(100*done/total)+'%';
-  if(label)label.textContent=done+' / '+total;
-  el.setAttribute('aria-valuemax',String(total));
-  el.setAttribute('aria-valuenow',String(done));
-  el.setAttribute('aria-valuetext',done+' article'+(done>1?'s':'')+' coché'+(done>1?'s':'')+' sur '+total);
-  try{sessionStorage.setItem(storageKey,JSON.stringify({done,remaining}))}catch(_){}
-}
-document.addEventListener('courses:purchase-settled',()=>{
-  const groups=activeGroups();
-  updateListProgress(groups);
-  if(!listProgressSession)return;
-  listProgressSession.done+=1;
-  updateListProgress(groups);
-});
-function renderList(){
-  const groups=activeGroups(),needle=norm(state.listQuery);
-  emitListChangedIfNeeded(groups);
-  updateListProgress(groups);
-  const rows=sortedGroups(visibleListGroups(groups));
-  const canReorder=rows.length>1;
-  const el=$('#listItems');
-  if(!el)return;
-  const count=$('#listCount');if(count)count.textContent=rows.length+' article'+(rows.length>1?'s':'');
-  if(state.loading&&!groups.length){
-    closeListRowMenu();
-    listRenderStructureSignature='';
-    el.innerHTML='<div class="empty"><span class="spinner"></span>Synchronisation…</div>';
-    notifyListRendered();
-    return;
-  }
-  if(!rows.length){
-    closeListRowMenu();
-    listRenderStructureSignature='';
-    const message=needle?'Aucun article trouvé.':(state.listCategoryFilter!=='Toutes'?'Aucun article dans cette catégorie.':(state.error?'Liste indisponible.':'La liste est vide.'));
-    el.innerHTML='<div class="empty">'+message+'</div>';
-    notifyListRendered();
-    return;
-  }
-  const showCategorySections=state.preferences.listSort==='category';
-  const structureSignature=listStructureSignature(rows,showCategorySections);
-  if(patchRenderedListRows(el,rows,structureSignature))return;
-  closeListRowMenu();
-  let previousCategory='';
-  el.innerHTML=rows.map(group=>{
-    const key=norm(group.summary),product=catalogProductFor(group.summary),busy=state.productBusy.has(key);
-    const category=product?.category||'Autres';
-    const categoryLabel=product?.sub||product?.category||'Article';
-    const itemDetail=showCategorySections?'':'<small>'+esc(categoryLabel)+'</small>';
-    const label=esc(group.summary);
-    const quantity=group.count>1
-      ?'<span class="list-qty-stepper"><button class="list-qty-step" type="button" data-name="'+label+'" data-step="-1" aria-label="Retirer un '+label+'">−</button><span class="list-qty" aria-live="polite">'+group.count+'</span><button class="list-qty-step" type="button" data-name="'+label+'" data-step="1" aria-label="Ajouter un '+label+'">+</button></span>'
-      :'';
-    const categoryHeading=showCategorySections&&category!==previousCategory
-      ?'<div class="list-category-heading" role="heading" aria-level="2">'+esc(category)+'</div>'
-      :'';
-    previousCategory=category;
-    return categoryHeading+'<div class="list-row'+(busy?' is-busy':'')+(group.count>1?' has-qty':'')+'" data-key="'+esc(key)+'" data-name="'+esc(group.summary)+'">'+
-      '<button class="purchase-check" type="button" data-name="'+esc(group.summary)+'" aria-label="Marquer '+esc(group.summary)+' comme acheté" '+(busy?'disabled':'')+'><svg><use href="#i-check"></use></svg></button>'+
-      '<span class="list-icon">'+(product?sprite(product,true):'<span class="unknown">•</span>')+'</span>'+
-      '<span class="list-copy"><strong class="list-name">'+esc(catalogProductFor(group.summary)?.name||group.summary)+'</strong>'+itemDetail+'</span>'+
-      quantity+
-      '<button class="undo-purchase" type="button" data-name="'+esc(group.summary)+'" hidden>Annuler</button>'+
-      '<button class="row-grip list-row-more" type="button" data-name="'+esc(group.summary)+'" aria-label="Afficher la suppression de '+esc(group.summary)+'" aria-expanded="false">•••</button>'+
-       '<button class="list-row-delete" type="button" aria-label="Supprimer '+esc(group.summary)+' de Ma liste" aria-hidden="true" tabindex="-1" disabled><svg aria-hidden="true"><use href="#i-trash"></use></svg></button>'+
-    '</div>';
-  }).join('');
-  listRenderStructureSignature=structureSignature;
-  bindProductImageFallbacks(el);
-  el.querySelectorAll('.purchase-check').forEach(button=>button.onclick=event=>{
-    event.stopPropagation();
-    const row=button.closest('.list-row');
-    closeListRowMenu();
-    removeGroup(button.dataset.name||'',row,'purchase');
-  });
-  el.querySelectorAll('.list-qty-step').forEach(button=>button.onclick=event=>{
-    event.stopPropagation();
-    const row=button.closest('.list-row'),name=button.dataset.name||'',step=Number(button.dataset.step)||0;
-    if(!row||state.productBusy.has(norm(name)))return;
-    closeListRowMenu();
-    // Retour immédiat du chiffre ; la liste se recale au rafraîchissement Home Assistant.
-    const value=row.querySelector('.list-qty'),target=Math.max(1,(Number(value?.textContent)||1)+step);
-    if(value)value.textContent=String(target);
-    queueCatalogQuantityChange(name,step);
-  });
-  el.querySelectorAll('.undo-purchase').forEach(button=>button.onclick=event=>{
-    event.stopPropagation();
-    undoPurchase(button.dataset.name||'',button.closest('.list-row'));
-  });
-  bindListReorder(el);
-  notifyListRendered();
-}
-function updateListReorderAvailability(root){
-  if(!root)return false;
-  const rows=[...root.querySelectorAll('.list-row')];
-  const canReorder=rows.length>1;
-  rows.forEach(entry=>entry.classList.toggle('is-reorder-disabled',!canReorder));
-  return canReorder;
-}
-function removeRenderedListRow(row){
-  syncProductSelection();
-  const root=$('#listItems');
-  if(!row||!root||!root.contains(row)){renderList();return}
-  listRenderStructureSignature='';
-  row.remove();
-  root.querySelectorAll('.list-category-heading').forEach(heading=>{
-    if(!heading.nextElementSibling?.classList.contains('list-row'))heading.remove();
-  });
-  const rows=[...root.querySelectorAll('.list-row')];
-  const count=$('#listCount');
-  if(count)count.textContent=rows.length+' article'+(rows.length>1?'s':'');
-  if(!rows.length){renderList();return}
-  updateListReorderAvailability(root);
-}
-function listRowCategory(row){
-  return catalogProductFor(row?.dataset?.name||'')?.category||'Autres';
-}
-function reorderableListRows(root,row=null){
-  const rows=[...root.querySelectorAll('.list-row')];
-  if(state.preferences.listSort!=='category'||!row)return rows;
-  const category=listRowCategory(row);
-  return rows.filter(entry=>listRowCategory(entry)===category);
-}
-function listReorderUnavailableMessage(root=null,row=null){
-  if(root&&!updateListReorderAvailability(root))return 'La réorganisation nécessite au moins 2 articles';
-  if(state.listReorderBusy)return 'Réorganisation en cours';
-  if(norm(state.listQuery))return 'Efface la recherche pour réorganiser la liste';
-  if(state.listCategoryFilter!=='Toutes')return 'Affiche toutes les catégories pour réorganiser la liste';
-  if(state.preferences.listSort==='alpha')return 'Le tri A à Z ne permet pas la réorganisation';
-  if(state.preferences.listSort==='category'&&root&&row&&reorderableListRows(root,row).length<2)return 'La réorganisation nécessite au moins 2 articles dans cette catégorie';
-  if(state.preferences.listSort!=='added'&&state.preferences.listSort!=='category')return 'Réorganisation indisponible';
-  return '';
-}
-function visibleListOrder(root){
-  return [...root.querySelectorAll('.list-row')].map(row=>row.dataset.key||'').filter(Boolean);
 }
 function applyDemoListOrder(orderKeys){
   const buckets=new Map(orderKeys.map(key=>[key,[]]));
@@ -1378,141 +926,6 @@ async function persistListReorder(root,movedKey){
 }
 // Glisser pour supprimer : js/ui/app-ui.js, partagé avec le Planning.
 const beginSwipeDelete=window.COURSES_SWIPE_DELETE.begin;
-let listRowMenu=null;
-function closeListRowMenu(){
-  if(!listRowMenu)return;
-  const {row,anchor}=listRowMenu;
-  row.classList.remove('is-actions-open');
-  anchor?.setAttribute('aria-expanded','false');
-  const remove=row.querySelector('.list-row-delete');
-  if(remove){
-    remove.disabled=true;
-    remove.tabIndex=-1;
-    remove.setAttribute('aria-hidden','true');
-  }
-  listRowMenu=null;
-}
-function openListRowMenu(row,anchor){
-  if(!row||state.productBusy.has(norm(row.dataset.name||'')))return;
-  if(listRowMenu?.row===row){closeListRowMenu();return}
-  closeListRowMenu();
-  const remove=row.querySelector('.list-row-delete');
-  if(!remove)return;
-  row.classList.add('is-actions-open');
-  anchor?.setAttribute('aria-expanded','true');
-  remove.disabled=false;
-  remove.tabIndex=0;
-  remove.removeAttribute('aria-hidden');
-  listRowMenu={row,anchor};
-}
-const SWIPE_START=12,SWIPE_REVEAL=18;
-function bindListReorder(root){
-  root.querySelectorAll('.list-row').forEach(row=>{
-    const action=row.querySelector('.row-grip');
-    if(action){
-      action.onclick=event=>{event.stopPropagation();openListRowMenu(row,action)};
-      action.addEventListener('keydown',event=>{
-        if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;
-        event.preventDefault();
-        const unavailable=listReorderUnavailableMessage(root,row);
-        if(unavailable){toast(unavailable);return}
-        const rows=reorderableListRows(root,row),index=rows.indexOf(row),nextIndex=event.key==='ArrowUp'?index-1:index+1;
-        if(index<0||nextIndex<0||nextIndex>=rows.length)return;
-        if(event.key==='ArrowUp')root.insertBefore(row,rows[nextIndex]);else rows[nextIndex].after(row);
-        window.CoursesHaptics?.play('tick');persistListReorder(root,row.dataset.key||'');
-      });
-    }
-    const remove=row.querySelector('.list-row-delete');
-    if(remove)remove.onclick=event=>{
-      event.stopPropagation();
-      closeListRowMenu();
-      // Les 3 points ne reviennent pas pendant la sortie.
-      row.classList.add('is-actions-open');
-      void removeGroup(row.dataset.name||'',row,'delete');
-    };
-    let swipe=null,swipeEndedAt=0;
-    // Pendant le glissement, la page ne défile pas (iOS annulerait le geste) et le bouton de départ ne s'active pas.
-    row.addEventListener('touchmove',event=>{if(swipe&&event.cancelable)event.preventDefault()},{passive:false});
-    row.addEventListener('click',event=>{if(swipe||Date.now()-swipeEndedAt<300){event.preventDefault();event.stopPropagation()}},true);
-    row.addEventListener('pointerdown',event=>{
-      if(event.button!==undefined&&event.button!==0)return;
-      if(event.isPrimary===false||swipe||event.target.closest('.list-row-delete'))return;
-      if(state.productBusy.has(row.dataset.key||''))return;
-      // Sur un bouton (rond, •••, − 2 +) : on peut glisser, mais pas déplacer la ligne.
-      const unavailable=event.target.closest('button')||listReorderUnavailableMessage(root,row);
-      const pointerId=event.pointerId,startX=event.clientX,startY=event.clientY;
-      let timer=unavailable?null:setTimeout(()=>beginDrag(event),150);
-      const preMove=moveEvent=>{
-        if(moveEvent.pointerId!==pointerId)return;
-        const dx=moveEvent.clientX-startX,dy=moveEvent.clientY-startY;
-        if(Math.abs(dx)>SWIPE_START&&Math.abs(dx)>Math.abs(dy)*1.4){
-          clearTimeout(timer);cleanupPre();
-          const wasOpen=listRowMenu?.row===row;
-          closeListRowMenu();
-          if(dx<0)beginSwipe(wasOpen);
-          return;
-        }
-        // Départ lent vers le côté : la ligne glisse, elle ne se soulève pas.
-        if(Math.abs(dx)>5&&Math.abs(dx)>Math.abs(dy))clearTimeout(timer);
-        if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){clearTimeout(timer);cleanupPre()}
-      };
-      const preEnd=endEvent=>{if(endEvent.pointerId!==pointerId)return;clearTimeout(timer);cleanupPre()};
-      const cleanupPre=()=>{document.removeEventListener('pointermove',preMove,true);document.removeEventListener('pointerup',preEnd,true);document.removeEventListener('pointercancel',preEnd,true)};
-      document.addEventListener('pointermove',preMove,{passive:true,capture:true});
-      document.addEventListener('pointerup',preEnd,{capture:true});
-      document.addEventListener('pointercancel',preEnd,{capture:true});
-      // Le doigt emmène la ligne : petit geste lent, la corbeille reste ; au tiers ou d'un geste vif, lâcher supprime.
-      function beginSwipe(wasOpen){
-        const current=beginSwipeDelete(row);swipe=current;
-        const move=moveEvent=>{if(moveEvent.pointerId===pointerId)current.move(moveEvent.clientX-startX+SWIPE_START)};
-        const end=endEvent=>{
-          if(endEvent.pointerId!==pointerId)return;
-          document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',end,true);document.removeEventListener('pointercancel',end,true);
-          swipe=null;swipeEndedAt=Date.now();
-          const released=endEvent.type==='pointerup'&&row.isConnected;
-          if(released&&current.armed()){
-            void removeGroup(row.dataset.name||'',row,'delete',current);
-            return;
-          }
-          const reveal=released&&!wasOpen&&current.shift()<-SWIPE_REVEAL;
-          current.cancel();
-          if(reveal)openListRowMenu(row,row.querySelector('.list-row-more'));
-        };
-        document.addEventListener('pointermove',move,{passive:true,capture:true});document.addEventListener('pointerup',end,{capture:true});document.addEventListener('pointercancel',end,{capture:true});
-      }
-      function beginDrag(startEvent){
-        cleanupPre();closeListRowMenu();
-        const originalOrder=visibleListOrder(root).join('\u0000'),startRect=row.getBoundingClientRect(),startClientY=startY;
-        const preview=row.cloneNode(true);preview.classList.add('is-drag-preview');preview.setAttribute('aria-hidden','true');preview.querySelectorAll('button').forEach(button=>button.tabIndex=-1);
-        const sourceIcon=row.querySelector('.list-icon'),previewIcon=preview.querySelector('.list-icon');let iconPlaceholder=null;
-        if(sourceIcon&&previewIcon){iconPlaceholder=sourceIcon.cloneNode(false);sourceIcon.replaceWith(iconPlaceholder);previewIcon.replaceWith(sourceIcon)}
-        preview.style.left=startRect.left+'px';preview.style.top=startRect.top+'px';preview.style.width=startRect.width+'px';preview.style.height=startRect.height+'px';
-        // Aperçu placé dans Ma liste (position fixe) : il garde les styles de ligne de .list-view.
-        (root.closest('.list-view')||document.body).appendChild(preview);row.classList.add('is-drag-origin','is-reorder-dragging');root.classList.add('is-reordering');window.CoursesHaptics?.play('tick');
-        try{row.setPointerCapture(pointerId)}catch(_){}
-        const grabOffsetY=startClientY-startRect.top;let lastClientY=startClientY;
-        const movePreview=top=>{preview.style.transform='translate3d(0,'+(top-startRect.top)+'px,0) scale(1.015)'};
-        const move=moveEvent=>{
-          if(moveEvent.pointerId!==pointerId)return;moveEvent.preventDefault();
-          const rows=reorderableListRows(root,row);if(rows.length<2)return;
-          const rootRect=root.getBoundingClientRect();if(moveEvent.clientX<rootRect.left||moveEvent.clientX>rootRect.right)return;
-          const movingUp=moveEvent.clientY<lastClientY;lastClientY=moveEvent.clientY;
-          if(moveEvent.clientY<rootRect.top+48)root.scrollTop=Math.max(0,root.scrollTop-12);else if(moveEvent.clientY>rootRect.bottom-48)root.scrollTop+=12;
-          const rowRects=rows.map(entry=>({entry,rect:entry.getBoundingClientRect()})),listTop=Math.min(...rowRects.map(item=>item.rect.top)),listBottom=Math.max(...rowRects.map(item=>item.rect.bottom)),maxTop=Math.max(listTop,listBottom-startRect.height),previewTop=Math.min(maxTop,Math.max(listTop,moveEvent.clientY-grabOffsetY));
-          movePreview(previewTop);const previewCenter=previewTop+startRect.height/2,siblings=rowRects.filter(item=>item.entry!==row),before=siblings.find(item=>{const middle=item.rect.top+item.rect.height/2;return movingUp?previewCenter<=middle:previewCenter<middle}),previousNext=row.nextElementSibling;
-          if(before)root.insertBefore(row,before.entry);else siblings.at(-1)?.entry.after(row);if(row.nextElementSibling!==previousNext)window.CoursesHaptics?.play('tick');
-        };
-        const stopTracking=()=>{row.classList.remove('is-reorder-dragging');root.classList.remove('is-reordering');document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',finish,true);document.removeEventListener('pointercancel',cancel,true);try{row.releasePointerCapture(pointerId)}catch(_){}};
-        const revealRow=()=>{if(iconPlaceholder?.isConnected&&sourceIcon)iconPlaceholder.replaceWith(sourceIcon);preview.remove();row.classList.remove('is-drag-origin')};
-        const finish=upEvent=>{if(upEvent.pointerId!==pointerId)return;upEvent.preventDefault();stopTracking();const changed=visibleListOrder(root).join('\u0000')!==originalOrder,targetRect=row.getBoundingClientRect();preview.classList.add('is-settling');requestAnimationFrame(()=>{preview.style.left=targetRect.left+'px';preview.style.top=targetRect.top+'px';preview.style.transform='translate3d(0,0,0) scale(1)';preview.style.opacity='1'});setTimeout(()=>{revealRow();if(changed)persistListReorder(root,row.dataset.key||'')},190)};
-        const cancel=cancelEvent=>{if(cancelEvent.pointerId!==pointerId)return;stopTracking();revealRow();if(visibleListOrder(root).join('\u0000')!==originalOrder)renderList()};
-        document.addEventListener('pointermove',move,{passive:false,capture:true});document.addEventListener('pointerup',finish,{capture:true});document.addEventListener('pointercancel',cancel,{capture:true});
-      }
-    });
-  });
-}
-document.addEventListener('pointerdown',event=>{if(listRowMenu&&!listRowMenu.row.contains(event.target))closeListRowMenu()});
-
 function undoPurchase(name,row){
   const key=norm(name),token=state.purchaseUndo.get(key);
   if(!token)return;
@@ -1528,6 +941,19 @@ function undoPurchase(name,row){
   toast('Article conservé');
 }
 
+/* Affichage de Ma liste (lignes, progression, corbeille, gestes) : js/core/list-view.js (propriétaire).
+   Les données, l'achat, la suppression et l'ordre enregistré restent ici. */
+const {renderList,removeRenderedListRow,updateListReorderAvailability,visibleListOrder,closeListRowMenu}=window.COURSES_LIST_VIEW.create({
+  view:Object.freeze({
+    get query(){return state.listQuery},get categoryFilter(){return state.listCategoryFilter},get sort(){return state.preferences.listSort},
+    get loading(){return state.loading},get failed(){return Boolean(state.error)},get reorderBusy(){return state.listReorderBusy},
+    get scope(){return state.demo?'demo':state.entity||''}
+  }),
+  isBusy:key=>state.productBusy.has(key),
+  norm,groups:activeGroups,visibleGroups:groups=>sortedGroups(visibleListGroups(groups)),productFor:catalogProductFor,
+  emitListChanged:emitListChangedIfNeeded,syncProductSelection,toast,
+  removeGroup,undoPurchase,changeQuantity:queueCatalogQuantityChange,persistReorder:persistListReorder
+});
 const BOTTOM_NAV=window.COURSES_BOTTOM_NAV;
 if(!BOTTOM_NAV)throw new Error('Navigation liquide indisponible');
 
@@ -1535,7 +961,7 @@ let publishedView='';
 let catalogRenderFrame=0;
 let cancelCatalogRenderAfterNav=null;
 function scheduleCatalogRender(){
-  if(productGridReady){
+  if(productGrid.isReady()){
     // Grille déjà affichée : laisser la pastille finir sa course avant la mise à jour.
     cancelCatalogRenderAfterNav=BOTTOM_NAV.afterSettle(()=>{
       cancelCatalogRenderAfterNav=null;
@@ -1568,7 +994,7 @@ function showView(){
   if(viewChanged){
     if(state.view==='catalog'){
       renderCategories();
-      if(productGridReady)updateProductCount();
+      if(productGrid.isReady())updateProductCount();
       scheduleCatalogRender();
     }
     document.dispatchEvent(new CustomEvent('courses:view-changed',{detail:{view:state.view}}));

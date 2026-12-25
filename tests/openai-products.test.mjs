@@ -132,9 +132,9 @@ test('Ma liste reprend la même image unitaire que le Catalogue sans atlas de se
   assert.match(images,/listItems\?\.querySelectorAll\('\.list-row\[data-name\]'\)\.forEach\(card=>decorateCard\(card,true\)\)/);
   assert.match(images,/document\.addEventListener\('courses:list-rendered',scheduleDecorateList\)/);
   assert.doesNotMatch(images,/restoreAtlas|singleProductAtlasSource/);
-  assert.match(app,/const \{sprite,bindFallbacks:bindProductImageFallbacks\}=window\.COURSES_PRODUCT_IMAGES;/);
+  assert.match(read('js/core/list-view.js'),/const \{sprite,bindFallbacks:bindProductImageFallbacks\}=window\.COURSES_PRODUCT_IMAGES;/);
   assert.match(images,/return '\.\/www\/Items\/'\+slugify\(name\)\+'\.webp';/);
-  assert.match(app,/bindProductImageFallbacks\(el\)/);
+  assert.match(read('js/core/list-view.js'),/bindProductImageFallbacks\(el\)/);
 });
 
 

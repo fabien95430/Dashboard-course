@@ -40,7 +40,7 @@ test('les consommateurs P1 écoutent les événements propriétaires au lieu du 
 
 test('Ma liste attend la confirmation Home Assistant avant le panier premium',()=>{
   const app=read('js/core/app.js'),appUi=read('js/ui/app-ui.js');
-  assert.match(app,/state\.error\?'Liste indisponible\.':'La liste est vide\.'/);
+  assert.match(read('js/core/list-view.js'),/view\.failed\?'Liste indisponible\.':'La liste est vide\.'/);
   assert.match(appUi,/let listEmptyStateConfirmed=false;/);
   assert.match(appUi,/if\(!listEmptyStateConfirmed\)\{/);
   assert.match(appUi,/const nativeEmpty=Boolean\(empty&&empty\.children\.length===0&&empty\.textContent\.trim\(\)==='La liste est vide\.'\)/);
@@ -58,7 +58,7 @@ test('Ma liste réutilise le même panier premium entre vrais rendus vides',()=>
 
 test('Ma liste conserve Synchronisation tant que Home Assistant na pas confirmé son contenu',()=>{
   const app=read('js/core/app.js'),appUi=read('js/ui/app-ui.js');
-  assert.match(app,/Synchronisation…/);
+  assert.match(read('js/core/list-view.js'),/Synchronisation…/);
   assert.doesNotMatch(appUi,/syncingEmpty/);
   assert.doesNotMatch(appUi,/Synchronisation…/);
 });

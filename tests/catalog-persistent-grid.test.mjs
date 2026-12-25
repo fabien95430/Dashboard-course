@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('la grille Produits est montée une fois puis filtrée sans détacher ses cartes',()=>{
-  const app=read('js/core/app.js');
+  const app=read('js/catalog/product-grid.js');
   const ensureStart=app.indexOf('function ensureProductGrid(');
   const syncStart=app.indexOf('function syncProductGrid(',ensureStart);
   const renderStart=app.indexOf('function renderProducts(){',syncStart);

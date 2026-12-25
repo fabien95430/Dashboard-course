@@ -71,3 +71,7 @@ Le fond de connexion `welcome-kitchen-sage-v887.webp` est préchargé par `index
 - `js/ui/app-ui.js` possède le geste « glisser pour supprimer » (`COURSES_SWIPE_DELETE`) de Ma liste et du Planning.
 - `js/admin/family-admin.js` fournit au Bureau les outils communs aux écrans de l'administrateur (`COURSES_FAMILY_ADMIN.screen`) ; il est chargé avant `js/admin/bureau-ui.js`.
 - `js/catalog/missing-products-openai.js` (ancien `missing-products-fixes.js`) suit l'intégration OpenAI des demandes. L'ancien `missing-products-modern.js` est fondu dans `js/catalog/missing-products-popup-ui.js`.
+
+## Écrans sortis de `js/core/app.js` (v1089)
+
+`js/catalog/product-grid.js` (`COURSES_PRODUCT_GRID`) et `js/core/list-view.js` (`COURSES_LIST_VIEW`) sont chargés par `index.html` avant `js/core/app.js`, qui appelle leur `create()`. Ils possèdent l'affichage et les gestes ; `js/core/app.js` garde les données, les écritures Home Assistant ou famille, le coffre et le verrouillage. L'adaptateur `view` qu'il leur passe n'expose que l'état d'affichage, jamais un jeton ni un accès.

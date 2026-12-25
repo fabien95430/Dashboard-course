@@ -79,7 +79,8 @@ test('À racheter : un produit acheté chaque samedi ressort le samedi suivant, 
 
 test('À racheter fusionné dans Favoris : en tête, mention et pastille ; plus d écran à part',()=>{
   assert.match(app,/function favorites\(\)\{\s*const due=dueProducts\(\);[\s\S]*?return \[\.\.\.due,\.\.\.out\];/);
-  assert.match(app,/productCardCache\.forEach\(\(card,key\)=>card\.classList\.toggle\('is-due',active&&repurchaseDue\.has\(key\)\)\);/);
+  assert.match(fs.readFileSync(new URL('../js/catalog/product-grid.js',import.meta.url),'utf8'),/productCardCache\.forEach\(\(card,key\)=>card\.classList\.toggle\('is-due',active&&isDue\(key\)\)\);/);
+  assert.match(app,/isDue:key=>repurchaseDue\.has\(key\),/);
   const quantities=fs.readFileSync(new URL('../js/catalog/catalog-quantities.js',import.meta.url),'utf8');
   assert.match(quantities,/const subcategory=card\.classList\.contains\('is-due'\)\?'À racheter':String\(meta\?\.sub\|\|meta\?\.category\|\|''\);/);
   assert.match(app,/const chip=\$\('#categories \.cat\[data-category="Favoris"\]'\);/);

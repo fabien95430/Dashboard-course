@@ -67,8 +67,8 @@ test('Ma liste et Planning utilisent le même geste, sans supprimer sur un geste
   assert.match(planning,/window\.COURSES_SWIPE_DELETE\.begin\(swipe\.row\)/);
   assert.match(planning,/if\(released&&current\.tile\.armed\(\)\)\{void leaveRow\(current\);return\}/);
   assert.match(planning,/endSwipe\(event\.type==='pointerup'\)/);
-  assert.match(app,/const released=endEvent\.type==='pointerup'&&row\.isConnected;\s*if\(released&&current\.armed\(\)\)/);
-  assert.match(app,/removeGroup\(row\.dataset\.name\|\|'',row,'delete',current\)/);
+  assert.match(read('js/core/list-view.js'),/const released=endEvent\.type==='pointerup'&&row\.isConnected;\s*if\(released&&current\.armed\(\)\)/);
+  assert.match(read('js/core/list-view.js'),/removeGroup\(row\.dataset\.name\|\|'',row,'delete',current\)/);
   // La corbeille touchée sort avec le même effet que le glissement, dans les deux écrans.
   assert.match(app,/await \(tile\|\|beginSwipeDelete\(row\)\)\.leave\(\)/);
   assert.match(planning,/function removeRow\(row\)\{\s*if\(!row\|\|leaving\)return;\s*void leaveRow\(\{row,tile:window\.COURSES_SWIPE_DELETE\.begin\(row\)\}\)/);

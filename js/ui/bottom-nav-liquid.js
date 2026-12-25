@@ -163,7 +163,7 @@ function createMotion({getTrack,items,metrics,itemSelector,paint,choose,onSettle
   }
   return {state,sync,bindPointer};
 }
-window.COURSES_LIQUID_MOTION=Object.freeze({create:createMotion,contain,reduced});
+window.COURSES_LIQUID_MOTION=Object.freeze({create:createMotion,contain});
 
 function items(){return [...document.querySelectorAll('.tabs .tab')]}
 let onNavigate=null;

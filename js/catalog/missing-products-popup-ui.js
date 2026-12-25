@@ -216,7 +216,7 @@ function bindSharedSelector(){
   let script=document.querySelector('script[data-catalog-liquid]');
   if(!script){
     script=document.createElement('script');
-    script.src='./js/catalog/catalog-liquid.js?v=1088';
+    script.src='./js/catalog/catalog-liquid.js?v=1089';
     script.async=false;
     script.dataset.catalogLiquid='script';
     document.body.appendChild(script);

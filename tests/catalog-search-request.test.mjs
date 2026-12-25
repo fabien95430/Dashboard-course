@@ -6,7 +6,7 @@ const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
 test('recherche : aucune catégorie ni filtre de plats sélectionné pendant une recherche',()=>{
   const app=read('js/core/app.js'),dishes=read('js/catalog/dishes-ui.js');
-  assert.match(app,/classList\.toggle\('is-active',!searching&&\(button\.dataset\.category/);
+  assert.match(read('js/catalog/product-grid.js'),/classList\.toggle\('is-active',!searching&&\(button\.dataset\.category/);
   assert.match(app,/state\.productQuery=e\.target\.value\|\|'';syncCategorySelection\(\);/);
   assert.match(dishes,/classList\.toggle\('is-active',!searching&&button\.dataset\.value===filter\)/);
   // La recherche de plats couvre tous les plats, sans le filtre de catégorie.
@@ -20,7 +20,7 @@ test('recherche : le texte reste quand le clavier se ferme',()=>{
 });
 
 test('recherche sans résultat : raccourci vers Catalogue des produits › Ajout, nom prérempli',()=>{
-  const app=read('js/core/app.js'),dishes=read('js/catalog/dishes-ui.js'),missing=read('js/catalog/missing-products-dishes.js');
+  const app=read('js/catalog/product-grid.js'),dishes=read('js/catalog/dishes-ui.js'),missing=read('js/catalog/missing-products-dishes.js');
   assert.match(app,/Ajouter ce '\+label\+'<\/span>/);
   assert.match(app,/window\.COURSES_MISSING_ADD\.openWith\(\{type,name\}\)/);
   assert.match(dishes,/COURSES_CATALOG_REQUEST_EMPTY\(empty,'dishes',query/);

@@ -129,13 +129,14 @@ test('les rafales multi-produits diffèrent les refresh intermédiaires et garde
   assert.match(ops,/if\(deferRefresh&&group\.uids\.filter\(Boolean\)\.length<group\.count\)/);
 });
 
+const listView=readFileSync(new URL('../js/core/list-view.js',import.meta.url),'utf8');
 test('les trois points et un glissement révèlent uniquement la corbeille dans la ligne',()=>{
-  const start=source.indexOf('let listRowMenu=null;');
-  const end=source.indexOf('function bindListReorder(root){',start);
+  const start=listView.indexOf('let listRowMenu=null;');
+  const end=listView.indexOf('function bindListReorder(root){',start);
   assert.ok(start>=0&&end>start,'commande de suppression introuvable');
-  const menu=source.slice(start,end);
-  const render=source.slice(source.indexOf('function renderList(){'),source.indexOf('function updateListReorderAvailability(root){'));
-  const bind=source.slice(end,source.indexOf('function undoPurchase(name,row){',end));
+  const menu=listView.slice(start,end);
+  const render=listView.slice(listView.indexOf('function renderList(){'),listView.indexOf('function updateListReorderAvailability(root){'));
+  const bind=listView.slice(end,listView.indexOf('return Object.freeze({renderList',end));
   assert.ok(render.includes('class="list-row-delete"'));
   assert.ok(render.includes('aria-hidden="true" tabindex="-1" disabled'));
   assert.ok(menu.includes("row.classList.add('is-actions-open')"));
@@ -152,8 +153,8 @@ test('les trois points et un glissement révèlent uniquement la corbeille dans 
   assert.ok(!styles.includes('.list-row-menu{'));
 });
 test('la corbeille cachée reste inaccessible au clavier et devient accessible à la demande',()=>{
-  const start=source.indexOf('let listRowMenu=null;');
-  const end=source.indexOf('function bindListReorder(root){',start);
+  const start=listView.indexOf('let listRowMenu=null;');
+  const end=listView.indexOf('function bindListReorder(root){',start);
   const active=new Set(),attrs=new Map();
   const remove={
     disabled:true,tabIndex:-1,
@@ -162,8 +163,8 @@ test('la corbeille cachée reste inaccessible au clavier et devient accessible �
   };
   const anchor={setAttribute(key,value){attrs.set('anchor-'+key,value)}};
   const row={dataset:{name:'Cornichon'},classList:{add:value=>active.add(value),remove:value=>active.delete(value)},querySelector:()=>remove};
-  const context={state:{productBusy:new Set()},norm:value=>value.toLowerCase()};
-  vm.runInNewContext(source.slice(start,end)+';globalThis.actions={openListRowMenu,closeListRowMenu};',context);
+  const context={isBusy:()=>false,norm:value=>value.toLowerCase()};
+  vm.runInNewContext(listView.slice(start,end)+';globalThis.actions={openListRowMenu,closeListRowMenu};',context);
   context.actions.openListRowMenu(row,anchor);
   assert.equal(active.has('is-actions-open'),true);
   assert.equal(remove.disabled,false);

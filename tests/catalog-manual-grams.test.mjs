@@ -210,7 +210,7 @@ test('une note de poids invalide est ignorée',()=>{
 test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur − / + dans la carte, styles du thème',()=>{
   assert.match(editor,/function bindProductQuantityBadge\(card,badge,name\)/);
   assert.match(editor,/const PRODUCT_LONG_PRESS_MS=450;/);
-  assert.match(app,/if\(add\)bindProductQuantityBadge\(card,add,product\.name\)/);
+  assert.match(read('js/catalog/product-grid.js'),/if\(add\)bindProductQuantityBadge\(card,add,product\.name\)/);
   // Pas d'appui long ni de sélecteur pour un produit compté à l'unité (v945 : poids ou volume).
   assert.match(editor,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
   assert.match(editor,/const config=manualUnitConfig\(name\);\s*if\(isLocked\(\)\|\|!card\.isConnected\|\|!config\)return;/);
@@ -253,7 +253,7 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   // Validation : le sélecteur s'efface en douceur, sauf si le téléphone réduit les animations.
   assert.match(editor,/session\.editor\.classList\.add\('is-closing'\);[\s\S]*?setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
   // Badge C : poids sur deux lignes dans le rond.
-  assert.match(app,/<span class="badge-amount">/);
+  assert.match(read('js/catalog/product-grid.js'),/<span class="badge-amount">/);
   const css=read('css/styles.css');
   assert.match(css,/\.product-quantity-editor\{/);
   assert.match(css,/\.product,\s*\.product \.badge\{[^}]*-webkit-user-select:none;/);

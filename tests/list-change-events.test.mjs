@@ -10,7 +10,8 @@ test('Ma liste publie un événement seulement quand son état métier change',(
   assert.match(app,/if\(signature===listChangeSignature\)return;/);
   assert.match(app,/new CustomEvent\('courses:list-changed'/);
   assert.match(app,/function syncProductSelection\(\)\{[\s\S]*?emitListChangedIfNeeded\(groups\)/);
-  assert.match(app,/function renderList\(\)\{[\s\S]*?emitListChangedIfNeeded\(groups\)/);
+  assert.match(read('js/core/list-view.js'),/function renderList\(\)\{[\s\S]*?emitListChanged\(groups\)/);
+  assert.match(app,/emitListChanged:emitListChangedIfNeeded/);
 });
 
 test('À racheter bientôt écoute Ma liste sans observer son DOM',()=>{

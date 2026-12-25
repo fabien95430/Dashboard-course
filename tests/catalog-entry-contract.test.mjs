@@ -19,8 +19,8 @@ test('Ma liste garde la priorité et le Catalogue caché nest plus construit',()
   const app=read('js/core/app.js');
   // Les visuels produits viennent du cache persistant : chargés tout de suite et décodés avant affichage.
   assert.match(read('js/catalog/product-item-images.js'),/loading="eager" fetchpriority="'\+\(compact\?'high':'auto'\)\+'" decoding="sync"/);
-  assert.match(app,/function renderCategories\(\)[\s\S]*catalogView[^\n]*is-active[^\n]*return/);
-  assert.match(app,/function renderProducts\(\)[\s\S]*catalogView[^\n]*is-active[^\n]*return/);
+  assert.match(read('js/catalog/product-grid.js'),/function renderCategories\(\)[\s\S]*catalogView[^\n]*is-active[^\n]*return/);
+  assert.match(read('js/catalog/product-grid.js'),/function renderProducts\(\)[\s\S]*catalogView[^\n]*is-active[^\n]*return/);
   assert.match(app,/if\(state\.view==='catalog'\)\{[\s\S]*renderCategories\(\);[\s\S]*scheduleCatalogRender\(\);/);
   const renderView=app.slice(app.indexOf('function renderView(){'),app.indexOf('function renderSettingsPage(){'));
   assert.doesNotMatch(renderView,/renderCategories\(\)|renderProducts\(\)/);

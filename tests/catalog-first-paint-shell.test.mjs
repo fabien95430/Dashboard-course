@@ -157,7 +157,7 @@ test('sur iPhone la recherche de Ma liste commence exactement au même endroit q
 });
 
 test('la progression hachurée de Ma liste reste au-dessus de la recherche sans modifier sa géométrie',()=>{
-  const index=read('index.html'),app=read('js/core/app.js');
+  const index=read('index.html'),app=read('js/core/list-view.js');
   assert.match(index,/<div id="listProgress" class="list-progress" role="progressbar"[^>]*hidden>/);
   assert.match(index,/id="listProgressFill"/);
   assert.match(index,/id="listProgressCount"/);
@@ -166,11 +166,11 @@ test('la progression hachurée de Ma liste reste au-dessus de la recherche sans 
   assert.match(styles,/\.list-progress-track\{[\s\S]*?height:2px;/);
   assert.match(styles,/\.list-progress-fill\{[\s\S]*?repeating-linear-gradient\(115deg/);
   assert.match(styles,/\.list-view\{[\s\S]*?grid-template-rows:82px 98px minmax\(0,1fr\)!important/);
-  assert.match(app,/function updateListProgress\(groups=activeGroups\(\)\)/);
+  assert.match(app,/function updateListProgress\(groups=listGroups\(\)\)/);
   assert.match(app,/document\.addEventListener\('courses:purchase-settled'/);
   assert.match(app,/listProgressSession\.done\+=1/);
   assert.match(app,/if\(listProgressSession\.remaining===0&&remaining>0&&listProgressSession\.done>0\)listProgressSession\.done=0/);
-  assert.match(app,/const groups=activeGroups\(\),needle=norm\(state\.listQuery\);\s*emitListChangedIfNeeded\(groups\);\s*updateListProgress\(groups\);/);
+  assert.match(app,/const groups=listGroups\(\),needle=norm\(view\.query\);\s*emitListChanged\(groups\);\s*updateListProgress\(groups\);/);
   assert.doesNotMatch(app,/setInterval\([^)]*updateListProgress/);
 });
 
