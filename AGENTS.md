@@ -99,6 +99,60 @@ Formats moyens observés en grande surface (anciens départs du sélecteur de po
 | Thon frais | 250 g (2 portions) | https://www.carrefour.fr/p/thon-albacore-carrefour-extra-3560070826216 |
 | Côtes de porc | 300 g (2 côtes) | https://www.carrefour.fr/p/cotes-de-porc-premiere-a-griller-filiere-qualite-carrefour-3245413534248 |
 
+### Formats ajoutés le 25 décembre 2026
+
+Formats observés dans le commerce (fiches et titres de produits), tous en grammes : aucune unité de recette existante ne change.
+
+| Produit | Format | Source |
+|---|---:|---|
+| Feta | 200 g | https://world.openfoodfacts.org/product/3560070149278/feta-fromage-carrefour |
+| Ricotta | 250 g | https://world.openfoodfacts.org/product/3560070514847/ricotta-carrefour |
+| Burrata | 125 g | https://fr.openfoodfacts.org/produit/4068262071943/burrata-aldi |
+| Camembert | 250 g | https://www.carrefour.fr/p/camembert-au-lait-cru-aop-carrefour-original-3560071480288 |
+| Cheddar | 200 g | https://fr.openfoodfacts.org/produit/3560070168651/cheddar-tranches-pour-burgers-carrefour |
+| Emmental râpé | 200 g | https://fr.openfoodfacts.org/produit/26065366/emmental-rape-le-cavalier |
+| Fusilli | 500 g | https://fr.openfoodfacts.org/produit/3560070425143/fusilli-carrefour |
+| Farfalle | 500 g | https://world.openfoodfacts.org/product/3560070546848/farfalle-carrefour |
+| Linguine | 500 g | https://fr.openfoodfacts.org/produit/3560070555307/linguine-carrefour |
+| Macaronis | 500 g | https://www.carrefour.fr/p/pates-macaroni-carrefour-classic-3560070328949 |
+| Rigatoni | 500 g | https://www.carrefour.fr/p/pates-macarrao-rigatoni-milaneza-5601286252784 |
+| Conchiglie | 500 g | https://fr.openfoodfacts.org/produit/8076802085936/pates-conchiglie-rigate-collezione-500g-barilla |
+| Orecchiette | 500 g | https://www.carrefour.fr/p/pates-orecchiette-collezione-barilla-8076809519977 |
+| Vermicelles | 500 g | https://www.carrefour.fr/p/pates-vermicelles-pour-potage-panzani-3038350011701 |
+| Semoule | 500 g | https://www.carrefour.fr/p/semoule-fine-carrefour-sensation-3560071510206 |
+| Boulgour | 500 g | https://world.openfoodfacts.org/product/3270190128175/boulgour-bio-carrefour |
+| Polenta | 500 g | https://www.carrefour.fr/p/polenta-5min-carrefour-3560070823970 |
+| Riz rond | 500 g | https://www.carrefour.fr/p/riz-rond-special-dessert-carrefour-3560071017422 |
+| Gnocchis | 500 g | https://fr.openfoodfacts.org/produit/3256225734016/gnocchi-a-poeler-u |
+| Tofu | 250 g | https://www.carrefour.fr/p/tofu-bio-nature-locadelice-3770003961000 |
+| Coulis de tomate | 500 g | https://fr.openfoodfacts.org/produit/8001440130182/coulis-de-tomates-cirio |
+| Concentré de tomate | 140 g | https://fr.openfoodfacts.org/produit/3250391425150/double-concentre-de-tomates-140g-netto |
+| Maïzena | 400 g | https://fr.openfoodfacts.org/produit/8712100338694/maizena-fleur-de-mais |
+| Sucre roux | 750 g | https://www.carrefour.fr/p/cassonade-pure-canne-carrefour-classic-3560071462864 |
+| Sucre glace | 500 g | https://fr.openfoodfacts.org/produit/3560071434335/sucre-glace-carrefour |
+| Amandes en poudre | 200 g | https://www.carrefour.fr/p/amandes-en-poudre-carrefour-3560070872343 |
+| Noix de coco râpée | 125 g | https://www.carrefour.fr/p/noix-de-coco-rapee-carrefour-original-3560071316822 |
+| Raisins secs | 250 g | https://fr.openfoodfacts.org/produit/3560070410897/raisins-sultanines-carrefour |
+| Pruneaux | 250 g | https://fr.openfoodfacts.org/produit/5400101069169/carrefour-the-market-nuts-fruits-seche-pruneaux-denoyautes |
+| Abricots secs | 250 g | https://fr.openfoodfacts.org/produit/3560070767328/abricots-moelleux-carrefour |
+| Dattes | 250 g | https://fr.openfoodfacts.org/produit/3270190026655/dattes-denoyautees-carrefour |
+| Mâche | 150 g | https://www.carrefour.fr/p/salade-mache-3276554587947 |
+| Roquette | 100 g | https://www.carrefour.fr/p/salade-bio-roquette-carrefour-bio-3560071405137 |
+| Coriandre | 20 g | https://courses.monoprix.fr/products/coriandre-barquette-20g/MPX_2307207 |
+| Menthe | 20 g | https://courses.monoprix.fr/categories/fruits-l%C3%A9gumes/l%C3%A9gumes-frais/herbes-aromatiques-et-epices/7a5bf2a1-3b16-48d9-9bf4-facb24b33ab9 |
+| Thym frais | 20 g | https://courses.monoprix.fr/products/MPX_3487337/details |
+| Épinards hachés surgelés | 1 kg | https://fr.openfoodfacts.org/produit/3270190208303/epinards-haches-carrefour |
+| Haricots verts surgelés | 1 kg | https://www.carrefour.fr/p/haricots-verts-extra-fins-carrefour-classic-3270190020660 |
+| Petits pois surgelés | 1 kg | https://fr.openfoodfacts.org/produit/3270190020356/petits-pois-extra-fins-carrefour |
+| Coppa | 100 g | https://fr.openfoodfacts.org/produit/5400101249660/carrefour-classic-coppa-16-tranches |
+| Mortadelle | 100 g | https://www.carrefour.fr/p/mortadelle-fine-tranche-negroni-8028257014337 |
+
+Bœuf bourguignon et Blanquette de veau : « 2 » carottes et « 1 » oignon étaient lus en grammes ; ils valent 250 g et 100 g (références de 125 g et 100 g ci-dessus). Les courses déjà enregistrées ne sont pas réécrites.
+
+Volontairement sans référence : boissons, produits d'entretien et d'hygiène, bébé, animaux, encas, café et thé (jamais dosés dans un plat) ; produits à la coupe ou au poids (viandes, fromages, noix, gingembre), dont le besoin exact est conservé ; conserves dont le poids net et le poids égoutté diffèrent (haricots blancs, flageolets, haricots verts, champignons), à traiter avec les profils égouttés ; vin rouge et feuilles de laurier, dont l'unité devrait changer (ml, feuille) et donc être migrée dans les courses existantes.
+
+Restent sans source vérifiée, donc sans référence : mozzarella râpée ou en billes, parmesan râpé, sauces, yaourts, confitures, pains autres que la baguette et le pain de mie, pâtes à tarte autres que brisée, surimi, noix de Saint-Jacques, huiles et vinaigres (en ml), et le poids à la pièce du melon, du chou blanc, de la courge, du céleri, du maïs et des asperges.
+
 Cas à arbitrer avant publication : les légumes vendus à la pièce ou en botte (notamment le poireau, 150 g à l'unité mais vendu également par bottes de 1 kg), la noix vendue au poids ou en sachet de cerneaux, la viande/poisson à la coupe dont une unité manuelle ne désigne pas nécessairement une masse fixe, l'ail tête/gousse et les conserves poids net/égoutté. Ne pas inventer une référence pour ces cas. Compléter l'audit des autres produits alimentaires du catalogue et vérifier l'impact des nouveaux conditionnements sur les occurrences héritées.
 
 ## Portions culinaires et nouvelles recettes
