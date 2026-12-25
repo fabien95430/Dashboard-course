@@ -339,9 +339,10 @@ function preferredTodoEntity(entities){
   const list=(Array.isArray(entities)?entities:[]).filter(entry=>entry?.id!=='todo.courses_demandes'&&entry?.id!=='todo.courses_notifications');
   const explicit=String(localStorage.getItem(STORAGE.entityPreference)||'').trim();
   const legacy=String(localStorage.getItem(STORAGE.entity)||'').trim();
-  const saved=explicit||legacy;
-  return list.find(entry=>entry?.id===URL_ENTITY)
-    || list.find(entry=>entry?.id===saved)
+  // La liste choisie dans Réglages l'emporte ; sans choix, `todo.url`, puis la dernière liste utilisée.
+  return list.find(entry=>explicit&&entry?.id===explicit)
+    || list.find(entry=>entry?.id===URL_ENTITY)
+    || list.find(entry=>entry?.id===legacy)
     || list.find(entry=>entry?.id===COURSES_ENTITY)
     || list[0]
     || null;
@@ -2055,6 +2056,12 @@ function renderSettingsPage(){
     missingCount.textContent=String(count);
     missingCount.hidden=count===0;
   }
+  if(state.locked||socketReady()||!state.offlineLoaded)return;
+  if(connection){
+    connection.textContent='Hors ligne';
+    connection.classList.remove('is-connected');
+  }
+  if(connectionDot)connectionDot.classList.remove('is-online');
 }
 
 
@@ -2188,6 +2195,11 @@ function wipeMemoryCredentials(){
   vaultSeal=null;vaultCarryKey=null;state.vaultCode=false;
   if(!state.demo||state.adminVault)state.familyAdmin=null;
   void window.COURSES_FAMILY?.adminSignOut?.();
+  state.offlineKey=null;
+  state.offlineSalt=null;
+  state.offlinePending=[];
+  state.offlineLoaded=false;
+  state.offlineSyncing=null;
 }
 function closeSocket(){
   state.intentionalClose=true;
@@ -2195,6 +2207,7 @@ function closeSocket(){
   state.ws=null;
   state.pending.forEach(p=>{clearTimeout(p.timer);p.reject(new Error('Connexion fermée'))});
   state.pending.clear();
+  haTodoSubscriptions.clear();
 }
 function clearLockTimers(){
   clearTimeout(state.lockTimer);state.lockTimer=null;
@@ -2308,6 +2321,7 @@ function clearLocalConnectionData(){
   deleteKey(FAVORITES_REMOTE_KEY);favoritesRemoteCache=null;
   clearOAuthState();clearUpdateCarry();clearUnlockGuard();
   state.haUrl='';state.entity='';state.entities=[];state.items=[];state.locked=true;state.adminVault=false;
+  deleteKey(STORAGE.offline);
 }
 async function exchangeCodeRaw(code,returnedState){
   const authState=loadOAuthState();
@@ -2346,6 +2360,10 @@ async function refreshAccessToken(){
 }
 function scheduleReconnect(){
   clearTimeout(state.reconnectTimer);state.reconnectTimer=null;
+  if(navigator.onLine===false){
+    if(state.offlineLoaded)showOfflineStatus();
+    return;
+  }
   if(state.locked||!state.refreshToken||document.visibilityState==='hidden')return;
   state.reconnectTimer=setTimeout(()=>{
     state.reconnectTimer=null;
@@ -2376,6 +2394,20 @@ async function connectAuthorized(token,reuseKnownEntity=false){
   armIdleLock();
 }
 async function connectFromRefresh(){
+  const usable=()=>!state.demo&&!state.locked;
+  if(usable()&&state.refreshToken&&!state.offlineLoaded)await restoreOfflineState();
+  if(usable()&&state.refreshToken&&navigator.onLine===false){
+    state.loading=false;
+    renderSelectionAndList();
+    showOfflineStatus();
+    armIdleLock();
+    return;
+  }
+  const result=await reconnectOnce();
+  if(usable()&&state.offlineLoaded&&!socketReady())showOfflineStatus();
+  return result;
+}
+async function reconnectOnce(){
   if(state.reconnectPromise)return state.reconnectPromise;
   const reconnect=(async()=>{
     try{
@@ -3051,6 +3083,8 @@ function connectWs(token){
     };
     ws.onerror=()=>{if(!authed){clearTimeout(timeout);reject(new Error('WebSocket Home Assistant indisponible'))}};
     ws.onclose=()=>{
+      // Ancienne connexion fermée en retard : elle ne touche ni aux demandes ni aux abonnements de la nouvelle.
+      if(state.ws!==ws){clearTimeout(timeout);if(!authed)reject(new Error('Connexion remplacée'));return}
       state.pending.forEach(p=>{clearTimeout(p.timer);p.reject(new Error('Connexion interrompue'))});state.pending.clear();
       haTodoSubscriptions.clear();
       if(authed&&!state.intentionalClose&&!state.locked&&state.refreshToken){status('is-waiting','Reconnexion…','Home Assistant');scheduleReconnect()}
@@ -3058,8 +3092,8 @@ function connectWs(token){
   });
 }
 async function discoverEntities(){
-  const saved=String(localStorage.getItem(STORAGE.entity)||'').trim();
-  state.entity=URL_ENTITY||saved||COURSES_ENTITY;
+  const saved=String(localStorage.getItem(STORAGE.entityPreference)||localStorage.getItem(STORAGE.entity)||'').trim();
+  state.entity=saved||COURSES_ENTITY;
   try{
     const states=await request({type:'get_states'});
     state.entities=states.filter(s=>String(s.entity_id||'').startsWith('todo.')&&s.entity_id!=='todo.courses_demandes'&&s.entity_id!=='todo.courses_notifications').map(s=>({id:s.entity_id,name:s.attributes?.friendly_name||s.entity_id}));
@@ -3084,16 +3118,42 @@ async function refreshItems(){
     status('',STATUS_TEXT.demoTitle,STATUS_TEXT.demoDetail);
     return;
   }
-  if(!state.entity)return;
+  if(!state.entity){
+    if(!state.offlineLoaded)await restoreOfflineState();
+    return;
+  }
+  if(!socketReady()){
+    state.loading=false;
+    const restored=state.offlineLoaded||await restoreOfflineState();
+    if(restored){
+      state.error='';
+      renderSelectionAndList();
+      showOfflineStatus();
+      return;
+    }
+    state.error='Connexion Home Assistant interrompue';
+    renderList();
+    status('is-error','Courses indisponible',state.error);
+    return;
+  }
   try{
+    if(state.offlinePending.some(action=>action.entity===state.entity))await syncOfflinePending();
     const result=await todoList();
     const incoming=Array.isArray(result?.items)?result.items:[];
     state.items=incoming.filter(item=>!state.pendingRemoval.has(norm(itemSummary(item))));
     state.loading=false;state.error='';syncProductSelection();
     renderList();
-    status('', 'Synchronisé',state.entities.find(e=>e.id===state.entity)?.name||state.entity);
+    await persistOfflineState();
+    status('','Synchronisé',state.entities.find(e=>e.id===state.entity)?.name||state.entity);
   }catch(error){
     state.loading=false;
+    const restored=state.offlineLoaded||await restoreOfflineState();
+    if(restored){
+      state.error='';
+      renderSelectionAndList();
+      showOfflineStatus();
+      return;
+    }
     state.error=error.message||'Liste Courses indisponible';
     renderList();
     status('is-error','Courses indisponible',state.error);
@@ -3686,6 +3746,16 @@ async function removeOneItem(name,groupHint=null,{deferRefresh=false}={}){
     }
     const manual=state.items.filter(entry=>isPendingItem(entry)&&norm(itemSummary(entry))===key&&!dishNoteOwner(entry.description)).map(itemUid).filter(Boolean).at(-1);
     const uid=manual||group.uids.filter(Boolean).at(-1);
+    if(!socketReady()){
+      if(!uid)throw new Error('Identifiant de l’article indisponible');
+      await queueOfflineCompletion(item,[uid]);
+      state.items=state.items.filter(entry=>itemUid(entry)!==uid);
+      await persistOfflineState();
+      toast(item+' -1');
+      if(deferRefresh)syncProductSelection();
+      else renderSelectionAndList();
+      return true;
+    }
     await completeTodoItem(uid);
     toast(item+' -1');
     if(deferRefresh){
@@ -4362,101 +4432,6 @@ async function syncOfflinePending(){
   try{return await syncing}
   finally{if(state.offlineSyncing===syncing)state.offlineSyncing=null}
 }
-
-
-const onlineScheduleReconnect=scheduleReconnect;
-scheduleReconnect=function(){
-  if(navigator.onLine===false){
-    clearTimeout(state.reconnectTimer);state.reconnectTimer=null;
-    if(state.offlineLoaded)showOfflineStatus();
-    return;
-  }
-  return onlineScheduleReconnect();
-};
-const onlineConnectFromRefresh=connectFromRefresh;
-connectFromRefresh=async function(){
-  if(!state.demo&&!state.locked&&state.refreshToken&&!state.offlineLoaded)await restoreOfflineState();
-  if(!state.demo&&!state.locked&&state.refreshToken&&navigator.onLine===false){
-    state.loading=false;
-    renderSelectionAndList();
-    showOfflineStatus();
-    armIdleLock();
-    return;
-  }
-  const result=await onlineConnectFromRefresh();
-  if(!state.demo&&!state.locked&&state.offlineLoaded&&!socketReady())showOfflineStatus();
-  return result;
-};
-const onlineRefreshItems=refreshItems;
-refreshItems=async function(){
-  if(state.demo)return onlineRefreshItems();
-  if(!state.entity){
-    const restored=state.offlineLoaded||await restoreOfflineState();
-    if(restored)return;
-    return onlineRefreshItems();
-  }
-  if(!socketReady()){
-    state.loading=false;
-    const restored=state.offlineLoaded||await restoreOfflineState();
-    if(restored){
-      state.error='';
-      renderSelectionAndList();
-      showOfflineStatus();
-      return;
-    }
-    return onlineRefreshItems();
-  }
-  try{
-    if(state.offlinePending.some(action=>action.entity===state.entity))await syncOfflinePending();
-    const result=await todoList();
-    const incoming=Array.isArray(result?.items)?result.items:[];
-    state.items=incoming.filter(item=>!state.pendingRemoval.has(norm(itemSummary(item))));
-    state.loading=false;
-    state.error='';
-    await persistOfflineState();
-    syncProductSelection();
-    renderList();
-    status('','Synchronisé',state.entities.find(e=>e.id===state.entity)?.name||state.entity);
-  }catch(error){
-    state.loading=false;
-    const restored=state.offlineLoaded||await restoreOfflineState();
-    if(restored){
-      state.error='';
-      renderSelectionAndList();
-      showOfflineStatus();
-      return;
-    }
-    state.error=error.message||'Liste Courses indisponible';
-    renderList();
-    status('is-error','Courses indisponible',state.error);
-  }
-};
-const onlineWipeMemoryCredentials=wipeMemoryCredentials;
-wipeMemoryCredentials=function(){
-  onlineWipeMemoryCredentials();
-  state.offlineKey=null;
-  state.offlineSalt=null;
-  state.offlinePending=[];
-  state.offlineLoaded=false;
-  state.offlineSyncing=null;
-};
-const onlineClearLocalConnectionData=clearLocalConnectionData;
-clearLocalConnectionData=function(){
-  onlineClearLocalConnectionData();
-  deleteKey(STORAGE.offline);
-};
-const onlineRenderSettingsPage=renderSettingsPage;
-renderSettingsPage=function(){
-  onlineRenderSettingsPage();
-  if(state.locked||socketReady()||!state.offlineLoaded)return;
-  const connection=$('#settingsConnectionSummary');
-  const connectionDot=$('#settingsConnectionDot');
-  if(connection){
-    connection.textContent='Hors ligne';
-    connection.classList.remove('is-connected');
-  }
-  if(connectionDot)connectionDot.classList.remove('is-online');
-};
 
 /* Ouverture d'un compte famille : barre de l'écran Bonjour. Elle avance avec les vraies étapes
    (session, liste, icônes) et reste au moins FAMILY_START_MIN_MS à l'écran ; jamais au-delà du

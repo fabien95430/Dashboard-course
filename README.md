@@ -17,7 +17,7 @@ Les produits utilisent des visuels WebP individuels. Le catalogue de référence
 
 ## Comptes et listes partagées
 
-- **Administrateur** : liste reliée à Home Assistant, avec mises à jour événementielles. Quand elle existe, la liste `todo.url` est prioritaire ; viennent ensuite la liste mémorisée, `todo.courses`, puis une autre liste `todo.*` disponible.
+- **Administrateur** : liste reliée à Home Assistant, avec mises à jour événementielles. La liste choisie dans Réglages est prioritaire ; sans choix, la liste `todo.url` si elle existe ; viennent ensuite la liste mémorisée, `todo.courses`, puis une autre liste `todo.*` disponible.
 - **Familles** : chaque foyer possède sa propre liste, partagée en temps réel entre ses téléphones via Supabase, sans utiliser le Home Assistant de l’administrateur.
 - **Mode test** : permet d’essayer l’application sans Home Assistant, avec des données conservées localement dans le navigateur.
 

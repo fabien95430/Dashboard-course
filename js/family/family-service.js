@@ -347,11 +347,16 @@ async function pullPurchases(){
 function subscribeList(){
   if(!client||!session||listChannel)return;
   let timer=0;
+  const refresh=()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(!pushing)void pullList().catch(()=>{})},300);
+  };
+  const filter='famille=eq.'+session.user.id;
   listChannel=client.channel('famille-articles')
-    .on('postgres_changes',{event:'*',schema:'public',table:'articles',filter:'famille=eq.'+session.user.id},()=>{
-      clearTimeout(timer);
-      timer=setTimeout(()=>{if(!pushing)void pullList().catch(()=>{})},300);
-    })
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'articles',filter},refresh)
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'articles',filter},refresh)
+    // Une suppression n'annonce que l'identifiant : filtrée par famille, elle n'arriverait jamais.
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:'articles'},payload=>{if(serverRows.has(payload?.old?.id))refresh()})
     .subscribe();
 }
 
@@ -650,6 +655,7 @@ async function pushPreferenceSnapshot(owner){
       for(const key of PREFERENCE_KEYS){
         if(key===COLLECTIVE_KEY||prefs[key]===before[key])continue;
         if(key===PURCHASE_HISTORY_KEY&&Object.hasOwn(prefs,key))merged[key]=mergePurchaseHistory(remoteData[key],prefs[key])??prefs[key];
+        else if(key===MEAL_PLANNING_KEY&&Object.hasOwn(prefs,key))merged[key]=window.COURSES_MEAL_PLANNING?.merge?.(before[key],prefs[key],remoteData[key])??prefs[key];
         else if(Object.hasOwn(prefs,key))merged[key]=prefs[key];else delete merged[key];
       }
       if(start){
@@ -672,7 +678,10 @@ async function pushPreferenceSnapshot(owner){
     }
     if(!confirmed)throw new Error('Préférences modifiées simultanément : modifications locales conservées pour le prochain envoi.');
     if(start)acceptCollective(owner,collectiveMap(confirmed[COLLECTIVE_KEY]),start,conflicts);
-    preferenceSnapshot=JSON.stringify(start?{...prefs,[COLLECTIVE_KEY]:confirmed[COLLECTIVE_KEY]}:prefs);
+    const sent=start?{...prefs,[COLLECTIVE_KEY]:confirmed[COLLECTIVE_KEY]}:prefs;
+    preferenceSnapshot=JSON.stringify(sent);
+    // Planning complété par un autre téléphone pendant l'envoi : repris ici, sauf nouvelle modification locale.
+    receiveMealPlanning(confirmed);
   }
   if(session!==owner)return false;
   if(customText!==customizationSnapshot){
@@ -718,7 +727,6 @@ function receivePreferences(donnees,owner=session){
 /* Planning des plats changé sur un autre téléphone du foyer : repris en direct, sauf si une modification
    locale n'est pas encore partie (elle l'emporte et part au prochain envoi). */
 function receiveMealPlanning(donnees){
-  const MEAL_PLANNING_KEY='courses-meal-planning-v1';
   const raw=donnees[MEAL_PLANNING_KEY];
   if(typeof raw!=='string')return;
   const before=JSON.parse(preferenceSnapshot||'{}'),local=localStorage.getItem(MEAL_PLANNING_KEY);
@@ -727,6 +735,7 @@ function receiveMealPlanning(donnees){
   before[MEAL_PLANNING_KEY]=raw;preferenceSnapshot=JSON.stringify(before);
   document.dispatchEvent(new CustomEvent('courses:meal-planning-changed',{detail:{shared:true}}));
 }
+const MEAL_PLANNING_KEY='courses-meal-planning-v1';
 async function refreshPreferences(){
   const owner=session;
   if(!owner)return;
@@ -827,7 +836,7 @@ function subscribeDevice(){
   if(!client||!device||deviceChannel)return;
   deviceChannel=client.channel('famille-appareil')
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'appareils',filter:'id=eq.'+device.id},payload=>{if(payload?.new?.revoque)void revoked()})
-    .on('postgres_changes',{event:'DELETE',schema:'public',table:'appareils',filter:'id=eq.'+device.id},()=>void revoked())
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:'appareils'},payload=>{if(device?.id&&payload?.old?.id===device.id)void revoked()})
     .subscribe();
 }
 async function listDevices(){

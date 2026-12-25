@@ -9,7 +9,7 @@
      appui long puis glisser pour changer de jour, glisser à gauche pour retirer (geste commun
      avec Ma liste : COURSES_SWIPE_DELETE, js/core/app.js).
    Partage : compte administrateur par un article « Planning des plats » de `todo.courses_demandes`
-   (le plus récent l'emporte, comme les Préférences) ; familles par les préférences Supabase
+   (repas fusionnés un par un avec la dernière version partagée) ; familles par les préférences Supabase
    (js/family/family-service.js). Le mode test reste sur l'appareil. */
 
 const STORAGE_KEY='courses-meal-planning-v1';
@@ -27,7 +27,9 @@ const DAY_RE=/^\d{4}-\d{2}-\d{2}$/,ID_RE=/^[a-z0-9-]{4,40}$/i;
 const esc=window.COURSES_TEXT.escape;
 const startOfDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 const today=()=>startOfDay(Date.now());
-const weekStart=t=>{const d=new Date(startOfDay(t));return d.getTime()-((d.getDay()+6)%7)*DAY};
+// Jours ajoutés au calendrier, pas par tranches de 24 h : un jour de changement d'heure en compte 23 ou 25.
+const addDays=(t,count)=>{const d=new Date(t);d.setDate(d.getDate()+count);return d.getTime()};
+const weekStart=t=>{const d=new Date(startOfDay(t));return addDays(d,-((d.getDay()+6)%7))};
 const iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fromIso=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).getTime()};
 const dayLabel=key=>{const d=new Date(fromIso(key));return DAYS[d.getDay()]+' '+(d.getDate()===1?'1er':d.getDate())};
@@ -44,7 +46,7 @@ function cleanItem(raw){
   return {id,dish,day,meal:raw.meal==='midi'?'midi':'soir'};
 }
 function cleanState(raw){
-  const at=Math.floor(Number(raw?.at))||0,cutoff=iso(today()-KEEP_PAST_DAYS*DAY);
+  const at=Math.floor(Number(raw?.at))||0,cutoff=iso(addDays(today(),-KEEP_PAST_DAYS));
   const seen=new Set();
   const items=(Array.isArray(raw?.items)?raw.items:[]).map(cleanItem)
     .filter(item=>item&&item.day>=cutoff&&!seen.has(item.id)&&seen.add(item.id)).slice(-MAX_ITEMS);
@@ -60,6 +62,30 @@ function writeItems(list,{at=Date.now(),share=true}={}){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next))}catch(_){}
   document.dispatchEvent(new CustomEvent(CHANGED_EVENT,{detail:{shared:!share}}));
   if(share)scheduleShared();
+}
+/* Fusion repas par repas : ce que cet appareil a changé depuis `base` (dernière version partagée) s'ajoute à la
+   version des autres. Sans base commune, la plus récente l'emporte. */
+function sameItems(a,b){
+  const text=list=>JSON.stringify([...list].sort((x,y)=>x.id<y.id?-1:1));
+  return text(a)===text(b);
+}
+function mergeStates(base,local,remote){
+  if(!base||!local.at)return local.at>remote.at?local:remote;
+  const by=list=>new Map(list.map(item=>[item.id,item]));
+  const was=by(base.items),mine=by(local.items),out=by(remote.items);
+  for(const id of new Set([...was.keys(),...mine.keys()])){
+    if(JSON.stringify(was.get(id))===JSON.stringify(mine.get(id)))continue;
+    if(mine.has(id))out.set(id,mine.get(id));else out.delete(id);
+  }
+  return {v:1,at:Math.max(local.at,remote.at),items:[...out.values()]};
+}
+// Même fusion pour les familles (js/family/family-service.js), à partir des textes enregistrés.
+function mergeText(base,local,remote){
+  const read=raw=>{try{return typeof raw==='string'?cleanState(JSON.parse(raw)):null}catch(_){return null}};
+  const [was,mine,theirs]=[base,local,remote].map(read);
+  if(!mine||!theirs)return null;
+  const merged=mergeStates(was||cleanState(null),mine,theirs);
+  return JSON.stringify(sameItems(merged.items,mine.items)&&merged.at===mine.at?mine:cleanState(merged));
 }
 function addItem(dish,day,meal){writeItems([...items(),{id:newId(),dish,day,meal}])}
 // Plat retiré de Ma liste (js/catalog/dish-added-marker.js) : il quitte le Planning, aujourd'hui compris.
@@ -79,21 +105,34 @@ function decodeRow(row){
   const state=cleanState(payload);
   return state.at?{...state,item:String(row.uid||row.summary||'')}:null;
 }
+// Dernière version partagée connue de cet appareil : elle dit ce qui a changé ici depuis.
+const BASE_KEY='courses-meal-planning-base-v1';
+function readBase(){try{const raw=JSON.parse(localStorage.getItem(BASE_KEY)||'null');return raw?cleanState(raw):null}catch(_){return null}}
+function saveBase(state){try{localStorage.setItem(BASE_KEY,JSON.stringify(state))}catch(_){}}
 async function syncShared(){
   const [latest,...duplicates]=(await SHARED_TODO.read()).map(decodeRow).filter(Boolean).sort((a,b)=>b.at-a.at);
   const local=readState();
-  if(latest&&latest.at>local.at)writeItems(latest.items,{at:latest.at,share:false});
+  let next=local;
+  if(latest){
+    const merged=mergeStates(readBase(),local,latest);
+    const received=sameItems(merged.items,latest.items);
+    // Une fusion doit paraître plus récente que la version partagée, pour les appareils pas encore à jour.
+    next=cleanState({at:received?Math.max(merged.at,latest.at):Math.max(local.at,latest.at+1),items:merged.items});
+    if(next.at!==local.at||!sameItems(next.items,local.items))writeItems(next.items,{at:next.at,share:false});
+    if(received)saveBase(next);
+  }
   for(const row of duplicates){
     if(!SHARED_TODO.connected())return;
     if(row.item)await SHARED_TODO.write('remove_item',{item:row.item});
   }
-  if(!SHARED_TODO.connected()||!local.at||(latest&&latest.at>=local.at))return;
-  const description=SHARED_PREFIX+JSON.stringify({v:1,at:local.at,items:local.items});
+  if(!SHARED_TODO.connected()||!next.at||(latest&&sameItems(next.items,latest.items)))return;
+  const description=SHARED_PREFIX+JSON.stringify({v:1,at:next.at,items:next.items});
   if(!latest)await SHARED_TODO.write('add_item',{item:SHARED_LABEL,description});
   else{
     if(!latest.item)throw new Error('Identifiant du planning indisponible');
     await SHARED_TODO.write('update_item',{item:latest.item,description});
   }
+  saveBase(next);
 }
 const sharedPlanning=SHARED_TODO.createChannel({label:'planning',sync:syncShared});
 const connectShared=()=>sharedPlanning.connectQuietly();
@@ -132,14 +171,14 @@ function dishImage(name){
 // Repère au-dessus des jours (Fabien) : « Décembre – Semaine 52 », mois et numéro ISO pris au jeudi de la semaine.
 const HEAD_MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 function weekLabel(start){
-  const thu=new Date(start+3*DAY+12*3600e3),jan4=new Date(thu.getFullYear(),0,4);
+  const thu=new Date(addDays(start,3)+12*3600e3),jan4=new Date(thu.getFullYear(),0,4);
   const n=1+Math.round((weekStart(thu.getTime())-weekStart(jan4.getTime()))/(7*DAY));
   return HEAD_MONTHS[thu.getMonth()]+' – Semaine '+n;
 }
 function strip(start,{attr,count}){
   const t0=today();let html='';
   for(let i=0;i<count;i++){
-    const t=start+i*DAY,key=iso(t),d=new Date(t);
+    const t=addDays(start,i),key=iso(t),d=new Date(t);
     html+='<button type="button" class="meal-plan-day'+(t===t0?' is-today':'')+(t<t0?' is-past':'')+'" '+attr+'="'+key+'"'+(t<t0?' disabled':'')+
       ' aria-label="'+esc(capitalize(dayLabel(key)))+'"><small aria-hidden="true">'+LETTERS[d.getDay()]+'</small><b aria-hidden="true">'+d.getDate()+'</b></button>';
   }
@@ -178,9 +217,9 @@ let presetDay='',presetMeal='';
 function pickDay(container,{dish}={}){
   if(!stylesReady)return ensureStyles().then(()=>pickDay(container,{dish}));
   const first=today(),meals=['midi','soir'];
-  // D'aujourd'hui au dernier jour de la bande du Planning (midi de chaque jour : sans effet du changement d'heure).
+  // D'aujourd'hui au dernier jour de la bande du Planning.
   const count=TOTAL_DAYS-BACK_DAYS-Math.round((first-weekStart(first))/DAY);
-  const days=Array.from({length:count},(_,i)=>iso(first+i*DAY+DAY/2));
+  const days=Array.from({length:count},(_,i)=>iso(addDays(first,i)));
   let day=presetDay&&days.includes(presetDay)?presetDay:'',meal=presetMeal||'soir';
   // Sans jour imposé par le Planning : premier jour où ce repas est encore libre.
   if(!day)day=days.find(key=>!slotTaken(key,meal))||days[0];
@@ -346,11 +385,11 @@ function render(){
   // Tuile sous le doigt ou en train de sortir : l'affichage se met à jour juste après.
   if(swipe?.active){swipe.deferred=true;return}
   if(leaving)return;
-  const start=firstDay+dayIndex*DAY,t0=today(),list=items();
+  const start=addDays(firstDay,dayIndex),t0=today(),list=items();
   drawHead();
   let html='';
   for(let i=0;i<7;i++){
-    const t=start+i*DAY,key=iso(t),past=t<t0,isToday=t===t0;
+    const t=addDays(start,i),key=iso(t),past=t<t0,isToday=t===t0;
     const rows=list.filter(item=>item.day===key).sort((a,b)=>(a.meal==='midi'?0:1)-(b.meal==='midi'?0:1));
     html+='<section class="meal-plan-block'+(isToday?' is-today':'')+(past?' is-past':'')+(rows.length?' has-dish':'')+'" data-day="'+key+'"><h4>'+esc(dayLabel(key))+'</h4>';
     // Deux places fixes par jour (Fabien) : Midi en haut, Soir en bas. Une place libre invite à ajouter un plat.
@@ -388,7 +427,7 @@ function scheduleRender(){
 /* Bande du Planning (Fabien) : elle défile jour par jour sous le doigt, comme une liste iPhone, et reste fixée
    en haut quand on descend dans les plats. La liste montre les 7 jours à partir du premier jour visible. */
 function buildWeek(){
-  firstDay=weekStart(Date.now())-BACK_DAYS*DAY;
+  firstDay=addDays(weekStart(Date.now()),-BACK_DAYS);
   todayIndex=Math.round((today()-firstDay)/DAY);
   week.querySelector('.meal-plan-scroll').outerHTML='<div class="meal-plan-scroll">'+strip(firstDay,{attr:'data-plan-goto',count:TOTAL_DAYS})+'</div>';
   chosenDay='';dayHeld=false;
@@ -409,7 +448,7 @@ function buildWeek(){
 }
 // Mois et semaine du premier jour visible ; retour au jour même dès qu'on a fait défiler la bande (Fabien).
 function drawHead(){
-  week.querySelector('.meal-plan-when').textContent=weekLabel(weekStart(firstDay+dayIndex*DAY));
+  week.querySelector('.meal-plan-when').textContent=weekLabel(weekStart(addDays(firstDay,dayIndex)));
   week.querySelector('[data-plan-today]').hidden=dayIndex===todayIndex;
 }
 function dayStep(){const days=scroller.querySelectorAll('.meal-plan-day');return days.length>1?days[1].offsetLeft-days[0].offsetLeft:1}
@@ -686,6 +725,7 @@ function init(){
     items,
     pickDay,
     removeDish,
+    merge:mergeText,
     open:openPlanning,
     connectShared
   });

@@ -49,6 +49,7 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 9. `supabase/10-preferences-collectives.sql` — protège les personnalisations collectives des anciens clients (installé le 9 décembre 2026 ; voir `docs/PREFERENCES_COLLECTIVES.md`).
 10. `supabase/11-notification-publication.sql` — notification « disponible dans le catalogue » envoyée une seule fois.
 11. `supabase/12-achats-fiables.sql` — achats fiables (v1029) : quantité affichée des achats (`montant`) et table `erreurs_achats` (onglet « Appareils » de l’écran Familles).
+12. `supabase/13-revocation-et-statut.sql` — téléphone déconnecté : sa session est fermée par le serveur ; une demande de famille commence toujours « en attente ».
 
 ## Achats des comptes famille (v1029)
 
