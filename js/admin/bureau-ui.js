@@ -37,11 +37,11 @@ const SVG_TYPE=Object.freeze({
 });
 const SVG_MAIL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const SVG_PERSON='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 19.5c.9-3.4 3.4-5.2 6.5-5.2s5.6 1.8 6.5 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-const SVG_DONE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SVG_REFUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const SVG_COPY='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
 
 const esc=window.COURSES_TEXT.escape;
+// Outils communs aux écrans de l'administrateur : js/admin/family-admin.js (propriétaire).
+const {access,service,show,copyText,delayedRefresh,SVG_COPY,SVG_DONE}=window.COURSES_FAMILY_ADMIN.screen;
 
 /* ---------- Données (fonctions pures, testées) ---------- */
 function familyName(email){
@@ -324,9 +324,6 @@ let loading=null;
 let lastError='';
 const pendingIds=new Set();
 
-function access(){return window.COURSES_ADMIN_ACCESS||null}
-function service(){return window.COURSES_FAMILY||null}
-
 function ensureRow(){
   const card=document.querySelector('#settingsAdministratorSection .settings-card');
   if(!card)return null;
@@ -416,14 +413,6 @@ function onDossierClose(){
   if(node)delete node.dataset.dossier;
   const bureau=document.getElementById('bureauDialog');
   if(bureau?.open&&bureau.dataset.view==='bureau')renderBureau(bureau);
-}
-function show(node){
-  if(!node.open){
-    node.showModal();
-    document.dispatchEvent(new CustomEvent('courses:dialog-opened',{detail:{id:node.id}}));
-  }
-  try{node.scrollTop=0}catch(_){}
-  requestAnimationFrame(()=>{try{node.focus({preventScroll:true})}catch(_){}});
 }
 function backButton(cls,label){
   return '<button type="button" class="settings-sheet-back '+cls+'" aria-label="'+label+'"><svg aria-hidden="true"><use href="#i-chevron"></use></svg></button>';
@@ -576,15 +565,6 @@ function actionsMarkup(dossier){
   else return '';
   return '<div class="bureau-actions">'+buttons+'</div>';
 }
-async function copyText(text){
-  try{await navigator.clipboard.writeText(text);return true}catch(_){}
-  try{
-    const area=document.createElement('textarea');
-    area.value=text;area.setAttribute('readonly','');area.style.cssText='position:fixed;opacity:0;top:0;left:0';
-    document.body.appendChild(area);area.select();
-    const ok=document.execCommand('copy');area.remove();return ok;
-  }catch(_){return false}
-}
 /* Décisions de l'administrateur (Supabase prévient ensuite les agents). */
 const DECISIONS=Object.freeze({authorize:'autorise',relaunch:'autorise',republish:'valide',validate:'valide',refuse:'refuse',delete:'refuse'});
 const DONE_MESSAGES=Object.freeze({authorize:'Autorisé : les agents s’en occupent.',relaunch:'Relancé : les agents s’en occupent.',
@@ -651,16 +631,7 @@ async function openBureau(){
   if(node.open&&node.dataset.view==='bureau')renderBureau(node);
 }
 
-let refreshTimer=0;
-function scheduleRefresh(){
-  clearTimeout(refreshTimer);
-  refreshTimer=setTimeout(()=>{
-    void refresh().then(()=>{
-      const node=document.getElementById('bureauDialog');
-      if(node?.open&&node.dataset.view==='bureau')renderBureau(node);
-    }).catch(()=>{});
-  },800);
-}
+const scheduleRefresh=delayedRefresh(refresh,'bureauDialog','bureau',node=>renderBureau(node));
 function forget(){
   stopDemo();
   dossiers={valider:[],cours:[],termines:[]};loaded=false;lastError='';pendingIds.clear();

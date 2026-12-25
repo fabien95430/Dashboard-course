@@ -24,10 +24,11 @@ test('le module de navigation reste découplé de l état métier',()=>{
 });
 
 test('le module est chargé avant js/core/app.js et précaché avec sa propre révision',()=>{
-  const navIndex=index.indexOf('./js/ui/bottom-nav-liquid.js?v=573');
+  const navAsset=index.match(/\.\/js\/ui\/bottom-nav-liquid\.js\?v=\d+/)?.[0]||'';
+  const navIndex=navAsset?index.indexOf(navAsset):-1;
   const appScript=index.match(/<script src="(\.\/js\/core\/app\.js\?v=\d+)"><\/script>/)?.[1]||'';
   const appIndex=appScript?index.indexOf(appScript):-1;
   assert.ok(navIndex>=0&&appIndex>navIndex);
-  assert.match(sw,/\.\/js\/ui\/bottom-nav-liquid\.js\?v=573/);
+  assert.ok(sw.includes('"'+navAsset+'"'),'le shell précache la révision réellement chargée');
   assert.ok(sw.includes('"'+appScript+'"'),'le shell précache la révision réellement chargée de js/core/app.js');
 });

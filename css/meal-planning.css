@@ -50,19 +50,23 @@
 /* Filet fin entre les jours et les plats (choix 1 de Fabien), effacé aux deux bouts. */
 .meal-plan-week::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,rgba(20,45,31,0),rgba(20,45,31,.16) 12%,rgba(20,45,31,.16) 88%,rgba(20,45,31,0))}
 /* Fond de la bande fixée, d'un bord à l'autre de la fenêtre (la feuille impose width:100% à ses enfants directs). */
-.meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:#f6f5f0}
+.meal-plan-week::before{content:"";position:absolute;inset:0 -21px;z-index:-1;background:#f6f5f0;
+  /* Au repos, pas de fond : le dégradé vert de l'en-tête continue sous le mois et les jours (Fabien). */
+  opacity:0;
+  transition:opacity .18s ease
+}
 /* Une fois fixée, le fond remonte jusqu'au haut de la fenêtre : rien ne défile au-dessus de la bande. */
-/* Au repos, pas de fond : le dégradé vert de l'en-tête continue sous le mois et les jours (Fabien). */
-.meal-plan-week::before{opacity:0;transition:opacity .18s ease}
 /* Fixée : le fond descend un peu sous les jours et s'efface en fondu, au lieu de couper les plats d'un trait net. */
 .meal-plan-week.is-stuck::before{top:calc(-1 * var(--plan-pad,0px) - 2px);bottom:-18px;opacity:1;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 /* Bande qui défile jour par jour (Fabien) : chaque jour se cale au bord gauche ; 7 jours entiers + le suivant en fondu à droite. */
 .meal-plan-scroll{margin-right:-21px;container-type:inline-size;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),rgba(0,0,0,.25) calc(100% - 6px),transparent)}
 .meal-plan-scroll::-webkit-scrollbar{display:none}
 .meal-plan-week .meal-plan-strip{display:flex;gap:6px;width:max-content;padding:2px 30px 3px 0}
-.meal-plan-week .meal-plan-day{flex:0 0 calc((100cqw - 68px) / 7);scroll-snap-align:start}
-/* Bande du Planning façon Calendrier iPhone (choix de Fabien) : jours en simples chiffres, aujourd'hui en rond vert plein. */
-.meal-plan-week .meal-plan-day{padding:0;gap:8px}
+.meal-plan-week .meal-plan-day{flex:0 0 calc((100cqw - 68px) / 7);scroll-snap-align:start;
+  /* Bande du Planning façon Calendrier iPhone (choix de Fabien) : jours en simples chiffres, aujourd'hui en rond vert plein. */
+  padding:0;
+  gap:8px
+}
 .meal-plan-week .meal-plan-day small{color:#7d8a82;font-size:11.5px}
 .meal-plan-week .meal-plan-day b{width:38px;height:38px;font-size:19px}
 /* Jour choisi : cerclé sur fond vert pâle (choix B de Fabien). */

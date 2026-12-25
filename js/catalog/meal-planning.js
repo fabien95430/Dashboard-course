@@ -7,7 +7,7 @@
      appelle pickDay() ; l'ajout à Ma liste n'attend jamais ce choix.
    - Fenêtre Planning : bande de 7 jours, un plat par ligne (badge Midi doré ou Soir vert),
      appui long puis glisser pour changer de jour, glisser à gauche pour retirer (geste commun
-     avec Ma liste : COURSES_SWIPE_DELETE, js/core/app.js).
+     avec Ma liste : COURSES_SWIPE_DELETE, js/ui/app-ui.js).
    Partage : compte administrateur par un article « Planning des plats » de `todo.courses_demandes`
    (repas fusionnés un par un avec la dernière version partagée) ; familles par les préférences Supabase
    (js/family/family-service.js). Le mode test reste sur l'appareil. */
@@ -149,7 +149,7 @@ let stylesReady=false,stylesPending=null;
 function ensureStyles(){
   if(stylesPending)return stylesPending;
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1085';link.dataset.mealPlanning='style';
+  link.rel='stylesheet';link.href='./css/meal-planning.css?v=1088';link.dataset.mealPlanning='style';
   // En cas d'échec, on ouvre quand même : le Planning reste utilisable.
   stylesPending=new Promise(resolve=>{link.onload=link.onerror=()=>{stylesReady=true;resolve()}});
   document.head.appendChild(link);

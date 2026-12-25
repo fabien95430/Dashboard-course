@@ -4,35 +4,39 @@ import fs from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const source=fs.readFileSync(new URL('../js/catalog/catalog-liquid.js',import.meta.url),'utf8');
+// Ressort et suivi du doigt : moteur commun, partagé avec la navigation du bas.
+const engine=fs.readFileSync(new URL('../js/ui/bottom-nav-liquid.js',import.meta.url),'utf8');
 
 test('le swipe Produits Plats suit directement le doigt et ne change le mode qu à la fin',()=>{
-  const start=source.indexOf("track.addEventListener('pointermove'");
-  const end=source.indexOf('const finish=',start);
-  assert.ok(start>=0&&end>start,'gestionnaire pointermove introuvable');
-  const pointerMove=source.slice(start,end);
-  assert.doesNotMatch(pointerMove,/\.click\(\)/);
+  const start=engine.indexOf('const follow=');
+  const end=engine.indexOf('const finish=',start);
+  assert.ok(start>=0&&end>start,'suivi du doigt introuvable');
+  const pointerMove=engine.slice(start,end);
+  assert.doesNotMatch(pointerMove,/\.click\(\)|choose\(/);
   assert.match(pointerMove,/scrub\.clientX=event\.clientX;/);
   assert.match(pointerMove,/const target=scrubTarget\(\);/);
-  assert.match(pointerMove,/liquid\.x=target;/);
-  assert.match(pointerMove,/liquid\.tx=target;/);
-  assert.match(pointerMove,/liquid\.vx=0;/);
+  assert.match(pointerMove,/state\.x=target;/);
+  assert.match(pointerMove,/if\(direct\)\{\s*state\.tx=target;state\.vx=0;/);
   assert.match(pointerMove,/paint\(\);/);
-  assert.doesNotMatch(pointerMove,/start\(\)/);
-  assert.match(source,/const target=moved&&!cancelled\?nearest\(\):null;/);
-  assert.match(source,/track\.addEventListener\('pointerup',event=>finish\(event,false\)\)/);
+  assert.match(pointerMove,/if\(direct\|\|reduced\(\)\)follow\(\);\s*else start\(\);/);
+  assert.match(source,/direct:true/,'les sélecteurs suivent le doigt sans ressort');
+  assert.match(engine,/const target=moved&&!cancelled\?nearest\(\):null;/);
+  assert.match(engine,/track\.addEventListener\('pointerup',event=>finish\(event,false\)\)/);
 });
 
 
 test('un moteur commun remplace les gestions tactiles concurrentes',()=>{
   const popup=fs.readFileSync(new URL('../js/catalog/missing-products-dishes.js',import.meta.url),'utf8');
-  const modern=fs.readFileSync(new URL('../js/catalog/missing-products-modern.js',import.meta.url),'utf8');
+  const decor=fs.readFileSync(new URL('../js/catalog/missing-products-popup-ui.js',import.meta.url),'utf8');
   const styles=fs.readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
   assert.match(source,/window\.COURSES_SEGMENTED_LIQUID=api/);
   assert.match(source,/bindCatalog\(\)/);
   assert.match(source,/bindMissing\(\)/);
   assert.match(source,/bindSegment\(track,buttonSelector\)/);
-  assert.match(modern,/js\/catalog\/catalog-liquid\.js\?v=\d+/);
-  assert.doesNotMatch(modern,/liquid\.scrub|function nearest\(\)/);
+  assert.match(decor,/js\/catalog\/catalog-liquid\.js\?v=\d+/);
+  assert.doesNotMatch(decor,/liquid\.scrub|function nearest\(\)/);
+  // Une seule copie du ressort et du suivi du doigt dans toute l'application.
+  assert.doesNotMatch(source,/function (?:step|nearest|rubber|scrubTarget|markUnder|contain)\(/);
   assert.match(popup,/modeSwitch\.addEventListener\('click'/);
   assert.doesNotMatch(popup,/modeSwitch\.addEventListener\('pointerdown'/);
   assert.doesNotMatch(popup,/modeSwitch\.addEventListener\('pointerup'/);
@@ -88,6 +92,7 @@ test('clic, glissement et annulation déclenchent une seule sélection par séle
     navigator:{vibrate(){}},
     requestAnimationFrame:fn=>{fn(16);return 1},cancelAnimationFrame(){},setTimeout:fn=>{timers.push(fn);return 1}
   };
+  runInNewContext(engine,sandbox);
   runInNewContext(source,sandbox);
   const api=sandbox.window.COURSES_SEGMENTED_LIQUID;
   assert.ok(api);

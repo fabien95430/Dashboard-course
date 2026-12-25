@@ -38,7 +38,7 @@ test('les modules utilisent la clé partagée au lieu de leur propre copie',()=>
     ['js/core/missing-requests-store.js',/const normalize=window\.COURSES_TEXT\.key;/],
     ['js/catalog/purchase-intelligence.js',/const norm=window\.COURSES_TEXT\.key;/],
     ['js/admin/catalog-product-admin.js',/const norm=window\.COURSES_TEXT\.key;/],
-    ['js/core/app.js',/const key=window\.COURSES_TEXT\.key\(value\);[\s\S]*const productSlug=window\.COURSES_TEXT\.slug;/],
+    ['js/core/app.js',/const key=window\.COURSES_TEXT\.key\(value\);/],
     ['js/catalog/product-item-images.js',/const slugify=window\.COURSES_TEXT\.slug;/]
   ])assert.match(read(file),pattern,file);
   // v903 : js/catalog/repurchase-soon.js n'affiche plus de vignettes (fusion dans Favoris) et n'utilise plus de slug.

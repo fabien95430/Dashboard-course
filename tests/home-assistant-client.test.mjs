@@ -47,12 +47,12 @@ test('le client partagé respecte verrouillage, mode test et fermeture du socket
 });
 
 test('les consommateurs Home Assistant passent par le client partagé',()=>{
-  for(const file of ['js/catalog/missing-products-fixes.js','js/admin/catalog-product-admin.js']){
+  for(const file of ['js/catalog/missing-products-openai.js','js/admin/catalog-product-admin.js']){
     const source=read(file);
     assert.match(source,/window\.COURSES_HA_CLIENT/,file+' ne consomme pas le client partagé');
     assert.doesNotMatch(source,/\bhaSocket\b|\bhaSeq\b|\bhaPending\b/,file+' conserve un état WebSocket parallèle');
   }
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   const admin=read('js/admin/catalog-product-admin.js');
   assert.match(fixes,/sharedHaClient\(\)\.getStates\(\)/);
   assert.match(fixes,/sharedHaClient\(\)\.callService\(domain,service,serviceData\)/);

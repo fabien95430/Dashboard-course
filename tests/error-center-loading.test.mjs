@@ -45,7 +45,7 @@ test('le clic Messages d erreur ouvre le centre même si le bouton est créé dy
 
 test('les anomalies transitoires se referment quand leur cause a disparu',()=>{
   const errorCenter=read('js/ui/error-center.js');
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   assert.match(errorCenter,/TRANSIENT_PREFIXES[\s\S]*?'resource:'[\s\S]*?'javascript:'[\s\S]*?'promise:'[\s\S]*?'integration-local:'[\s\S]*?'notifications:'/);
   assert.match(errorCenter,/function reconcilePreviousVersionEntries\(\)[\s\S]*?String\(entry\.appVersion\|\|''\)===version[\s\S]*?entry\.resolved=true/);
   assert.match(errorCenter,/existing\.appVersion=appVersion/);

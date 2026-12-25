@@ -90,6 +90,14 @@ test('les kilogrammes gardent la précision de la saisie',()=>{
 
 // Service de liste réel (js/core/app.js) avec des adaptateurs déterministes.
 const app=read('js/core/app.js');
+// Unités et sélecteur : module réel js/catalog/quantity-editor.js.
+const editor=read('js/catalog/quantity-editor.js');
+function editorUnits(quantities){
+  const context={window:{COURSES_TEXT:{escape:String},COURSES_QUANTITIES:quantities}};
+  vm.runInNewContext(editor,context);
+  const {MANUAL_UNITS,MANUAL_GRAMS_MAX,unitLabel}=context.window.COURSES_QUANTITY_EDITOR;
+  return {MANUAL_UNITS,MANUAL_GRAMS_MAX,manualUnitLabel:unitLabel};
+}
 const start=app.indexOf('const DISH_NOTE_LINE=');
 const end=app.indexOf('function listItemUids(',start);
 assert.ok(start>=0&&end>start,'service des notes introuvable');
@@ -103,6 +111,7 @@ function list({items=[],demo=false,family=false,online=true,unit='g'}={}){
     window:{},state,norm,console,
     BY_NAME:new Map(['Carottes','Pommes'].map(name=>[norm(name),{name}])),
     manualEntryUnit:name=>name==='Pommes'?'unit':unit,
+    ...editorUnits({getManualEntryUnit:name=>name==='Pommes'?'unit':unit}),
     catalogQuantityQueue:new Map(),
     DEMO_KEY:'demo',loadJson:()=>JSON.parse(JSON.stringify(stored)),
     saveLocalItems(next){stored=next;saved.push(next)},
@@ -199,47 +208,50 @@ test('une note de poids invalide est ignorée',()=>{
 });
 
 test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur − / + dans la carte, styles du thème',()=>{
-  assert.match(app,/function bindProductQuantityBadge\(card,badge,name\)/);
-  assert.match(app,/const PRODUCT_LONG_PRESS_MS=450;/);
+  assert.match(editor,/function bindProductQuantityBadge\(card,badge,name\)/);
+  assert.match(editor,/const PRODUCT_LONG_PRESS_MS=450;/);
   assert.match(app,/if\(add\)bindProductQuantityBadge\(card,add,product\.name\)/);
   // Pas d'appui long ni de sélecteur pour un produit compté à l'unité (v945 : poids ou volume).
-  assert.match(app,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
-  assert.match(app,/const config=manualUnitConfig\(name\);\s*if\(state\.locked\|\|!card\.isConnected\|\|!config\)return;/);
+  assert.match(editor,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
+  assert.match(editor,/const config=manualUnitConfig\(name\);\s*if\(isLocked\(\)\|\|!card\.isConnected\|\|!config\)return;/);
   assert.doesNotMatch(app,/queueCatalogQuantityTarget/);
-  assert.match(app,/class="product-quantity-step" data-step="-1"/);
-  assert.match(app,/class="product-quantity-step is-plus" data-step="1"/);
+  assert.match(editor,/class="product-quantity-step" data-step="-1"/);
+  assert.match(editor,/class="product-quantity-step is-plus" data-step="1"/);
   // Départ : poids saisi, sinon unités × référence, sinon référence.
-  assert.match(app,/const start=grams\|\|Math\.min\(config\.max,count&&reference\?count\*reference:reference\);/);
+  assert.match(editor,/const start=grams\|\|Math\.min\(config\.max,count&&reference\?count\*reference:reference\);/);
   // Le tap court garde le compteur : +1 unité.
-  assert.match(app,/void queueCatalogQuantityChange\(name,1\);/);
+  assert.match(editor,/void addUnit\(name\);/);
+  assert.match(app,/isLocked:\(\)=>state\.locked,/);
+  assert.match(app,/addUnit:name=>queueCatalogQuantityChange\(name,1\),/);
+  assert.match(app,/save:\(name,value\)=>setManualGrams\(name,value\)/);
   // Clavier : la carte remonte au-dessus de la zone visible (visualViewport).
-  assert.match(app,/function keepProductEditorAboveKeyboard\(\)/);
-  assert.match(app,/viewport\.offsetTop\+viewport\.height/);
+  assert.match(editor,/function keepProductEditorAboveKeyboard\(\)/);
+  assert.match(editor,/viewport\.offsetTop\+viewport\.height/);
   // Seule la grille défile : focus sans glissement iOS de toute la page, glissement éventuel annulé.
   // Un seul toucher ouvre le clavier : focus sans défilement, toucher natif conservé (pas de preventDefault).
   // Sans glissement de page (v935, retenu en v943) : toucher natif annulé, focus sans défilement.
-  assert.match(app,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:false\}\);/);
+  assert.match(editor,/querySelector\('\.product-quantity-value'\)\.addEventListener\('touchend',event=>\{[\s\S]*?event\.preventDefault\(\);\s*input\.focus\(\{preventScroll:true\}\);\s*\},\{passive:false\}\);/);
   // Un seul toucher : aucune sélection iOS laissée par l'appui long.
-  assert.match(app,/window\.getSelection\?\.\(\)\?\.removeAllRanges\(\)/);
+  assert.match(editor,/window\.getSelection\?\.\(\)\?\.removeAllRanges\(\)/);
   // Un seul toucher, sans surlignage : champ texte à pavé numérique, curseur en fin, 1er chiffre remplace.
-  assert.match(app,/<input type="text" inputmode="numeric" pattern="\[0-9\]\*"/);
-  assert.doesNotMatch(app,/input\.select\(\)/);
-  assert.match(app,/const typed=session\.fresh&&event\.inputType==='insertText'/);
-  assert.match(app,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
+  assert.match(editor,/<input type="text" inputmode="numeric" pattern="\[0-9\]\*"/);
+  assert.doesNotMatch(editor,/input\.select\(\)/);
+  assert.match(editor,/const typed=session\.fresh&&event\.inputType==='insertText'/);
+  assert.match(editor,/window\.visualViewport\?\.addEventListener\('scroll',session\.viewport,\{passive:true\}\);/);
   // Ouverture fluide : la page est maintenue à l'origine image par image pendant l'animation du clavier.
-  assert.match(app,/function holdProductPageDuringKeyboard\(session\)/);
-  assert.match(app,/holdProductPageDuringKeyboard\(session\);\s*keepProductEditorAboveKeyboard\(\);/);
-  assert.match(app,/cancelAnimationFrame\(session\.holdFrame\);\s*document\.removeEventListener/);
-  assert.match(app,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const overflow=/);
+  assert.match(editor,/function holdProductPageDuringKeyboard\(session\)/);
+  assert.match(editor,/holdProductPageDuringKeyboard\(session\);\s*keepProductEditorAboveKeyboard\(\);/);
+  assert.match(editor,/cancelAnimationFrame\(session\.holdFrame\);\s*document\.removeEventListener/);
+  assert.match(editor,/if\(window\.scrollX\|\|window\.scrollY\)window\.scrollTo\(0,0\);\s*const overflow=/);
   // Carte toujours remontée : seconde mesure clavier ouvert, place ajoutée aux dernières rangées, repli si la zone ne rétrécit pas.
-  assert.match(app,/session\.settleTimer=setTimeout\(\(\)=>alignProductEditorAboveKeyboard\(session,true\),480\);/);
-  assert.match(app,/scroller\.style\.setProperty\('padding-bottom',/);
-  assert.match(app,/session\.paddedScroller\?\.style\.removeProperty\('padding-bottom'\);/);
-  assert.match(app,/height\*PRODUCT_EDITOR_KEYBOARD_RATIO/);
+  assert.match(editor,/session\.settleTimer=setTimeout\(\(\)=>alignProductEditorAboveKeyboard\(session,true\),480\);/);
+  assert.match(editor,/scroller\.style\.setProperty\('padding-bottom',/);
+  assert.match(editor,/session\.paddedScroller\?\.style\.removeProperty\('padding-bottom'\);/);
+  assert.match(editor,/height\*PRODUCT_EDITOR_KEYBOARD_RATIO/);
   // ✓ du clavier iOS : la sortie du champ valide, sauf juste après un toucher dans le sélecteur.
-  assert.match(app,/input\.addEventListener\('blur',\(\)=>setTimeout\(\(\)=>\{[\s\S]*?PRODUCT_EDITOR_BLUR_GRACE_MS[\s\S]*?closeProductQuantityEditor\(\{commit:true\}\);/);
+  assert.match(editor,/input\.addEventListener\('blur',\(\)=>setTimeout\(\(\)=>\{[\s\S]*?PRODUCT_EDITOR_BLUR_GRACE_MS[\s\S]*?closeProductQuantityEditor\(\{commit:true\}\);/);
   // Validation : le sélecteur s'efface en douceur, sauf si le téléphone réduit les animations.
-  assert.match(app,/session\.editor\.classList\.add\('is-closing'\);[\s\S]*?setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
+  assert.match(editor,/session\.editor\.classList\.add\('is-closing'\);[\s\S]*?setTimeout\(\(\)=>session\.editor\.remove\(\),PRODUCT_EDITOR_CLOSE_MS\);/);
   // Badge C : poids sur deux lignes dans le rond.
   assert.match(app,/<span class="badge-amount">/);
   const css=read('css/styles.css');
@@ -259,7 +271,7 @@ test('Catalogue : appui long sur + réservé aux produits au poids, sélecteur �
   assert.match(css,/@keyframes productEditorPopOut/);
   // Option A : le contenu de la carte revient avec le rebond de l'ouverture.
   assert.match(css,/\.product\.is-returning>\.badge\{animation:productEditorPop/);
-  assert.match(app,/session\.card\.classList\.add\('is-returning'\);/);
+  assert.match(editor,/session\.card\.classList\.add\('is-returning'\);/);
   assert.match(css,/\.is-closing \.product-quantity-sparks\{display:none\}/);
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\s*\.product-quantity-editor,/);
 });
@@ -294,8 +306,8 @@ test('crème fraîche : note « Quantité manuelle v1 : 400 ml », relue par Ma 
 });
 
 test('Catalogue : le sélecteur affiche et lit les cl, enregistre des ml',()=>{
-  assert.match(app,/ml:Object\.freeze\(\{step:100,max:3000,factor:10,label:'cl'/);
-  assert.match(app,/session\.value=Math\.min\(config\.max,\(Number\(digits\)\|\|0\)\*config\.factor\);/);
-  assert.match(app,/const shown=Math\.round\(session\.value\/config\.factor\);/);
+  assert.match(editor,/ml:Object\.freeze\(\{step:100,max:3000,factor:10,label:'cl'/);
+  assert.match(editor,/session\.value=Math\.min\(config\.max,\(Number\(digits\)\|\|0\)\*config\.factor\);/);
+  assert.match(editor,/const shown=Math\.round\(session\.value\/config\.factor\);/);
   assert.match(app,/'Quantité manuelle v1 : '\+value\+' '\+\(config\.token\|\|manualEntryUnit\(product\.name\)\)/);
 });

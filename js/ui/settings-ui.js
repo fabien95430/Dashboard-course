@@ -106,16 +106,6 @@ document.head.appendChild(script);
 
 (() => {
 'use strict';
-if(document.querySelector('script[data-missing-products-modern]'))return;
-const script=document.createElement('script');
-script.src='./js/catalog/missing-products-modern.js?v=929';
-script.defer=true;
-script.dataset.missingProductsModern='1';
-document.head.appendChild(script);
-})();
-
-(() => {
-'use strict';
 
 const PREFERENCE_DIALOG_SELECTOR='#preferencesDialog,#missingProductsDialog,.recipe-customization-dialog';
 const PREFERENCE_KEYBOARD_INPUT_TYPES=new Set(['text','search','number','email','url','tel','password']);

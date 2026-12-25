@@ -142,14 +142,16 @@ Propriétaires principaux :
 | --- | --- |
 | `index.html` | structure des écrans, marqueurs de version, chargement du shell |
 | `js/core/app.js` | Ma liste, connexion Home Assistant (OAuth, WebSocket), coffre, verrouillage, écran de connexion ; API `COURSES_LIST`, `COURSES_HA_CLIENT` |
-| `js/ui/app-ui.js` | affichage des versions, viewport et clavier de l'écran de connexion, état vide de Ma liste |
+| `js/ui/app-ui.js` | affichage des versions, viewport et clavier de l'écran de connexion, état vide de Ma liste, geste « glisser pour supprimer » |
 | `js/catalog/catalog.js` | catalogue produits et chargement différé des modules |
 | `js/catalog/catalog-quantities.js` | besoins, conditionnements, portions (`COURSES_QUANTITIES`) |
 | `js/catalog/dishes-ui.js`, `js/catalog/dish-*.js` | Plats : cartes, fiches, ajout, visuels locaux |
-| `js/catalog/product-item-images.js` | visuels produits (WebP unitaires) |
+| `js/catalog/quantity-editor.js` | unités et sélecteur de quantité du Catalogue (`COURSES_QUANTITY_EDITOR`) |
+| `js/catalog/product-item-images.js` | visuels produits (WebP unitaires) et dessin de secours |
+| `js/ui/bottom-nav-liquid.js` | navigation du bas et moteur unique des barres coulissantes (`COURSES_LIQUID_MOTION`) |
 | `js/ui/settings-ui.js` | Réglages et navigation (`COURSES_SETTINGS_NAV`) |
 | `js/family/family-service.js` | service famille Supabase (`COURSES_FAMILY`), seule porte vers Supabase |
-| `js/admin/family-admin.js` | écran Familles (administrateur) |
+| `js/admin/family-admin.js` | écran Familles (administrateur) et outils partagés avec le Bureau |
 | `js/admin/bureau-ui.js` | écran Bureau des agents (`docs/BUREAU_AGENTS.md`) |
 | `js/core/shared-todo.js` | synchronisation commune de la liste auxiliaire `todo.courses_demandes` (`COURSES_SHARED_TODO`) |
 | `js/catalog/missing-products-*.js`, `js/core/missing-requests-store.js` | demandes de produits et plats manquants |

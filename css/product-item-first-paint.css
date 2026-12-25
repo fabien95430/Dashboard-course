@@ -54,7 +54,7 @@ html .catalog-mode-switch{
   background:transparent!important;
   box-shadow:none!important;
   overflow:hidden!important;
-  isolation:isolate!important;
+  isolation:isolate;
 }
 html .catalog-mode-lens{
   position:absolute!important;

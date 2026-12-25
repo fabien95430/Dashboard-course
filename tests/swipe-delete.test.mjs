@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 /* Glisser vers la gauche pour supprimer (v1077) : un seul geste pour Ma liste et le Planning. */
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const app=read('js/core/app.js'),planning=read('js/catalog/meal-planning.js'),css=read('css/styles.css');
+const app=read('js/core/app.js'),ui=read('js/ui/app-ui.js'),planning=read('js/catalog/meal-planning.js'),css=read('css/styles.css');
 
 function element(width=0){
   const classes=new Set(),vars=new Map();
@@ -22,7 +22,8 @@ function swipe(width=360){
   const clock={now:1000};
   const row=element(width);
   const context={window:{matchMedia:()=>({matches:false})},document:{createElement:()=>element()},setTimeout,Promise,Math,String,Date:{now:()=>clock.now}};
-  vm.runInNewContext(app.slice(app.indexOf('const SWIPE_DELETE_PART='),app.indexOf('let listRowMenu=null;')),context);
+  const start=ui.indexOf('const SWIPE_DELETE_PART=');
+  vm.runInNewContext(ui.slice(start,ui.indexOf('})();',start)),context);
   const tile=context.window.COURSES_SWIPE_DELETE.begin(row);
   // Doigt posé un moment avant chaque position : seule la distance compte.
   const slow=value=>{clock.now+=500;tile.move(value);clock.now+=500};

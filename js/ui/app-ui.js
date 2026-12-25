@@ -686,3 +686,75 @@ else bind();
   }
   window.CoursesHaptics={play,vibrate,forMessage,kindFor};
 })();
+
+(() => {
+'use strict';
+/* Glisser vers la gauche pour supprimer (Fabien) : même geste pour les produits de Ma liste et les repas du
+   Planning (js/catalog/meal-planning.js, par COURSES_SWIPE_DELETE). La tuile suit le doigt ; la zone découverte
+   passe en fondu du rose au rouge, plein au tiers de la tuile : lâcher à ce moment supprime. Un geste vif vers la
+   gauche supprime aussi, même court (vitesse en px/ms sur les 100 dernières ms du mouvement). */
+const SWIPE_DELETE_PART=1/3,SWIPE_FLICK_SPEED=.3,SWIPE_FLICK_MIN=24,SWIPE_FLICK_MS=100,SWIPE_DELETE_GAP=8,SWIPE_DELETE_BACK_MS=240,SWIPE_DELETE_OUT_MS=200,SWIPE_DELETE_CLOSE_MS=300;
+function beginSwipeDelete(row){
+  // Geste repris pendant le retour de la tuile : une seule zone rouge à la fois.
+  row.querySelector(':scope>.swipe-delete-zone')?.remove();
+  const width=row.offsetWidth,zone=document.createElement('span');
+  zone.className='swipe-delete-zone';zone.setAttribute('aria-hidden','true');
+  zone.innerHTML='<svg><use href="#i-trash"></use></svg>';
+  row.appendChild(zone);row.classList.add('is-swiping');row.style.transition='none';
+  let shift=0,trail=[{at:Date.now(),shift:0}];
+  const flicked=()=>{
+    const last=trail[trail.length-1],first=trail[0];
+    // Doigt arrêté avant de lâcher : ce n'est plus un geste vif.
+    if(-shift<SWIPE_FLICK_MIN||Date.now()-last.at>SWIPE_FLICK_MS)return false;
+    return (first.shift-last.shift)/Math.max(1,last.at-first.at)>=SWIPE_FLICK_SPEED;
+  };
+  const place=value=>{
+    shift=Math.min(0,value);
+    const open=Math.max(0,-shift-SWIPE_DELETE_GAP),fade=Math.max(0,Math.min(1,(-shift/width-.15)/(SWIPE_DELETE_PART-.15)));
+    row.style.transform='translate3d('+shift+'px,0,0)';
+    zone.style.width=open+'px';
+    zone.style.setProperty('--swipe-show',String(Math.min(1,open/70)));
+    zone.style.setProperty('--swipe-red',String(fade*fade*(3-2*fade)));
+  };
+  const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const ease=(ms,properties)=>{
+    row.style.transition=properties.map(name=>name+' '+ms+'ms cubic-bezier(.4,0,.2,1)').join(',');
+    zone.style.transition='width '+ms+'ms cubic-bezier(.4,0,.2,1),opacity '+ms+'ms ease,background-color '+ms+'ms ease,color '+ms+'ms ease';
+    row.getBoundingClientRect();
+  };
+  return {
+    move(value){
+      place(value);
+      const at=Date.now();
+      trail=trail.filter(point=>at-point.at<=SWIPE_FLICK_MS);trail.push({at,shift});
+    },
+    shift:()=>shift,
+    armed:()=>-shift>=width*SWIPE_DELETE_PART||flicked(),
+    // Retour à sa place : geste trop court, annulé ou suppression impossible.
+    cancel(){
+      const clear=()=>{
+        if(!zone.isConnected)return;
+        zone.remove();row.classList.remove('is-swiping');row.style.transform='';row.style.transition='';
+      };
+      if(reduced()){clear();return}
+      ease(SWIPE_DELETE_BACK_MS,['transform']);place(0);
+      setTimeout(clear,SWIPE_DELETE_BACK_MS);
+    },
+    // La tuile sort, puis le rouge s'efface en fondu ; collapse referme l'espace en même temps.
+    async leave({collapse=true}={}){
+      if(reduced())return;
+      row.style.pointerEvents='none';
+      ease(SWIPE_DELETE_OUT_MS,['transform']);place(-width-SWIPE_DELETE_GAP);
+      await wait(SWIPE_DELETE_OUT_MS);
+      const set=(name,value)=>row.style.setProperty(name,value,'important');
+      if(collapse){set('min-height','0');set('height',row.offsetHeight+'px')}
+      ease(SWIPE_DELETE_CLOSE_MS,['height','margin','padding','opacity']);
+      if(collapse)['height','margin-top','margin-bottom','padding-top','padding-bottom'].forEach(name=>set(name,'0'));
+      set('opacity','0');
+      await wait(SWIPE_DELETE_CLOSE_MS);
+    }
+  };
+}
+window.COURSES_SWIPE_DELETE=Object.freeze({begin:beginSwipeDelete});
+})();

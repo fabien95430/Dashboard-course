@@ -21,7 +21,7 @@ const SCOPES={
   'js/catalog/missing-products-popup-ui.js':/#missingProductsDialog/,
   'js/ui/error-center.js':/\.courses-error/,
   'js/admin/catalog-product-admin.js':/\.courses-product-admin|\.catalog-remove-panel/,
-  'js/catalog/missing-products-fixes.js':/\.courses-openai-feedback/
+  'js/catalog/missing-products-openai.js':/\.courses-openai-feedback/
 };
 // Titres (page et popups), glyphes (« + », « × ») et pastilles de compteur : hors règle texte.
 const EXEMPT=/(^|\s)\.settings-sheet h3|settings-sheet-title|\.connection-dialog h3|\.page-header h1|missing-products-close|missing-add-start>span:first-child|courses-error-badge|settings-count|missing-mode-count/;
@@ -93,7 +93,7 @@ test('Catalogue : Annuler et Ajouter ont exactement la même taille et le même 
 });
 
 test('Catalogue : le message flottant du bas garde sa pose native (marges de 14 px, police système) et reste dans l’écran',()=>{
-  const css=read('css/styles.css'),fixes=read('js/catalog/missing-products-fixes.js');
+  const css=read('css/styles.css'),fixes=read('js/catalog/missing-products-openai.js');
   assert.match(css,/\.settings-sheet > :where\(:not\(\.courses-openai-feedback\)\),/);
   const rule=/#missingProductsDialog \.courses-openai-feedback\{([^}]*)\}/.exec(fixes);
   assert.ok(rule,'règle du message flottant absente');
@@ -103,7 +103,7 @@ test('Catalogue : le message flottant du bas garde sa pose native (marges de 14 
 });
 
 test('Catalogue : les messages du bas tiennent sur une ligne (titres courts, détail limité au nom ou à un compteur)',()=>{
-  const source=['js/catalog/missing-products-fixes.js','js/catalog/missing-products-dishes.js'].map(read).join('\n');
+  const source=['js/catalog/missing-products-openai.js','js/catalog/missing-products-dishes.js'].map(read).join('\n');
   const calls=[...source.matchAll(/appNotify\('([^']*)'(?:,([^;]*?))?\);/g)];
   assert.ok(calls.length>=8,'appels appNotify introuvables');
   const problems=[];

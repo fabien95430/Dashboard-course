@@ -6,7 +6,7 @@ const read=file=>readFileSync(new URL(file,root),'utf8');
 
 const formerObserverModules=[
   'js/catalog/dish-local-images.js','js/ui/settings-tab-badge.js','js/ui/app-ui.js','js/ui/error-center.js','js/catalog/repurchase-soon.js',
-  'js/catalog/missing-products-dishes.js','js/catalog/missing-products-fixes.js','js/catalog/missing-products-modern.js','js/admin/catalog-product-admin.js','js/catalog/missing-products-popup-ui.js',
+  'js/catalog/missing-products-dishes.js','js/catalog/missing-products-openai.js','js/admin/catalog-product-admin.js','js/catalog/missing-products-popup-ui.js',
   'js/catalog/product-item-images.js','js/catalog/catalog-quantities.js','js/catalog/dish-added-marker.js','js/catalog/purchase-intelligence.js','js/ui/settings-ui.js'
 ];
 
@@ -24,7 +24,7 @@ test('les propriétaires publient les cycles transverses restants',()=>{
 
 test('les consommateurs P1 écoutent les événements propriétaires au lieu du DOM',()=>{
   const images=read('js/catalog/dish-local-images.js'),appUi=read('js/ui/app-ui.js'),errors=read('js/ui/error-center.js'),repurchase=read('js/catalog/repurchase-soon.js');
-  const fixes=read('js/catalog/missing-products-fixes.js'),popup=read('js/catalog/missing-products-popup-ui.js'),admin=read('js/admin/catalog-product-admin.js');
+  const fixes=read('js/catalog/missing-products-openai.js'),popup=read('js/catalog/missing-products-popup-ui.js'),admin=read('js/admin/catalog-product-admin.js');
   // Les adresses et la chaîne de secours des visuels de plats appartiennent à js/catalog/dishes-ui.js ;
   // js/catalog/dish-local-images.js ne réécrit plus les images après leur rendu.
   assert.doesNotMatch(images,/courses:dishes-rendered|courses:dish-sheet-opened/);

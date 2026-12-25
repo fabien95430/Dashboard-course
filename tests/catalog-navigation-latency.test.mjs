@@ -76,7 +76,8 @@ test('grille déjà construite : mise à jour seulement après l arrivée de la 
 
 test('la navigation libère les travaux différés à l arrêt de la pastille',()=>{
   assert.match(nav,/function afterSettle\(callback\)/);
-  assert.match(nav,/markUnder\(true\);\n\s*flushSettled\(\);\n\s*return;\n\s*\}\n\s*state\.frame=requestAnimationFrame\(step\)/);
+  assert.match(nav,/markUnder\(true\);\n\s*onSettled\?\.\(\);\n\s*return;\n\s*\}\n\s*state\.frame=requestAnimationFrame\(step\)/);
+  assert.match(nav,/onSettled:flushSettled/);
   assert.match(nav,/settleTimer=setTimeout\(flushSettled,\d+\)/,'un filet de sécurité libère toujours les travaux');
   assert.match(images,/nav\.afterSettle\(scheduleDecorateProducts\)/);
 });

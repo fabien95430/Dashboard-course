@@ -1,8 +1,182 @@
 (() => {
 'use strict';
 
-const state={x:0,vx:0,tx:0,w:0,tw:0,vw:0,lift:0,vl:0,tl:0,last:0,ready:false,frame:0,scrub:null,justScrubbed:false};
+/* Moteur unique des barres coulissantes : navigation du bas (ce fichier) et sélecteurs (js/catalog/catalog-liquid.js).
+   Ressort, suivi du doigt, élément visé et fin de geste sont ici ; chaque barre fournit ses mesures, son dessin et
+   l'action du choix.
+   direct : la barre suit le doigt sans ressort. paintOnSync : premier dessin avant l'animation. */
+function reduced(){
+  return Boolean(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function contain(x,w,sx,minLeft,maxRight){
+  const room=Math.max(1,maxRight-minLeft);
+  let visual=w*sx;
+  const overshootLeft=Math.max(0,minLeft-x);
+  const overshootRight=Math.max(0,x+w-maxRight);
+  visual-=(overshootLeft+overshootRight)*0.6;
+  visual=Math.max(w*0.72,Math.min(visual,room));
+  let center=x+w/2;
+  center=Math.max(minLeft+visual/2,Math.min(maxRight-visual/2,center));
+  return {x:center-w/2,sx:visual/w};
+}
+function rubber(distance,dimension=60){
+  const d=Math.abs(distance);
+  return Math.sign(distance)*(1-1/(d*0.55/dimension+1))*dimension;
+}
+function createMotion({getTrack,items,metrics,itemSelector,paint,choose,onSettled,direct=false,paintOnSync=false}){
+  const state={x:0,vx:0,tx:0,w:0,tw:0,vw:0,lift:0,vl:0,tl:0,last:0,ready:false,frame:0,scrub:null,justScrubbed:false};
+  function scrubTarget(){
+    const list=items(),track=getTrack();
+    if(!track||!list.length||!state.scrub)return state.tx;
+    const x=state.scrub.clientX-(track.getBoundingClientRect().left+track.clientLeft)-state.w/2;
+    const first=metrics(list[0]),last=metrics(list[list.length-1]);
+    const min=first.x,max=last.x+last.w-state.w;
+    if(x<min)return min+rubber(x-min);
+    if(x>max)return max+rubber(x-max);
+    return x;
+  }
+  function nearest(){
+    const center=state.x+state.w/2;
+    let best=null,bestDistance=Infinity;
+    items().forEach(item=>{
+      const m=metrics(item),distance=Math.abs(m.x+m.w/2-center);
+      if(distance<bestDistance){bestDistance=distance;best=item}
+    });
+    return best;
+  }
+  function markUnder(clear=false){
+    const center=state.x+state.w/2;
+    items().forEach(item=>{
+      const m=metrics(item),under=!clear&&state.lift>0.18&&center>=m.x&&center<m.x+m.w;
+      if(item.classList.contains('is-liquid-under')!==under)item.classList.toggle('is-liquid-under',under);
+    });
+  }
+  function step(time){
+    state.frame=0;
+    const track=getTrack();
+    if(!track||!track.isConnected)return;
+    const dt=state.last?Math.min(0.032,Math.max(0.001,(time-state.last)/1000)):1/60;
+    state.last=time;
+    if(state.scrub){
+      state.tx=scrubTarget();
+      state.tl=1;
+    }
+    const steps=Math.max(1,Math.ceil(dt/0.008));
+    const h=dt/steps;
+    for(let i=0;i<steps;i+=1){
+      state.vx+=(250*(state.tx-state.x)-24*state.vx)*h;
+      state.x+=state.vx*h;
+      state.vw+=(250*(state.tw-state.w)-24*state.vw)*h;
+      state.w+=state.vw*h;
+      state.vl+=(360*(state.tl-state.lift)-22*state.vl)*h;
+      state.lift+=state.vl*h;
+    }
+    if(!state.scrub&&state.tl===1&&Math.abs(state.tx-state.x)<10)state.tl=0;
+    markUnder();
+    paint();
+    const settled=!state.scrub&&Math.abs(state.tx-state.x)<0.25&&Math.abs(state.vx)<4
+      &&Math.abs(state.tw-state.w)<0.25&&Math.abs(state.tl-state.lift)<0.004&&Math.abs(state.vl)<0.05;
+    if(settled){
+      Object.assign(state,{x:state.tx,vx:0,w:state.tw,vw:0,lift:state.tl,vl:0});
+      paint();
+      markUnder(true);
+      onSettled?.();
+      return;
+    }
+    state.frame=requestAnimationFrame(step);
+  }
+  function start(){
+    if(state.frame)return;
+    state.last=0;
+    state.frame=requestAnimationFrame(step);
+  }
+  function sync(animate=true){
+    const active=items().find(item=>item.classList.contains('is-active'));
+    if(!active||!active.offsetWidth)return;
+    const m=metrics(active);
+    state.tx=m.x;
+    state.tw=m.w;
+    if(!animate||!state.ready||reduced()){
+      if(state.frame)cancelAnimationFrame(state.frame);
+      Object.assign(state,{x:state.tx,vx:0,w:state.tw,vw:0,lift:0,vl:0,tl:0,last:0,ready:true,frame:0});
+      paint();
+      markUnder(true);
+      onSettled?.();
+      return;
+    }
+    if(Math.abs(state.tx-state.x)<0.25&&Math.abs(state.tw-state.w)<0.25)return;
+    if(Math.abs(state.tx-state.x)>2)state.tl=1;
+    if(paintOnSync)paint();
+    start();
+  }
+  function bindPointer(track){
+    track.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary||event.button>0)return;
+      const item=event.target?.closest?.(itemSelector);
+      if(!item||!item.classList.contains('is-active'))return;
+      if(!state.ready)sync(false);
+      state.scrub={id:event.pointerId,clientX:event.clientX,startX:event.clientX,moved:false};
+      try{track.setPointerCapture(event.pointerId)}catch(_){}
+      state.tl=1;
+      if(reduced()){
+        state.lift=1;
+        paint();
+      }else{
+        start();
+      }
+    });
+    const follow=()=>{
+      const target=scrubTarget();
+      state.x=target;
+      if(direct){
+        state.tx=target;state.vx=0;state.tl=1;
+        if(reduced())state.lift=1;
+      }
+      markUnder();
+      paint();
+    };
+    track.addEventListener('pointermove',event=>{
+      const scrub=state.scrub;
+      if(!scrub||event.pointerId!==scrub.id)return;
+      scrub.clientX=event.clientX;
+      if(Math.abs(event.clientX-scrub.startX)>6)scrub.moved=true;
+      if(direct||reduced())follow();
+      else start();
+    });
+    const finish=(event,cancelled)=>{
+      const scrub=state.scrub;
+      if(!scrub||event.pointerId!==scrub.id)return;
+      const moved=scrub.moved;
+      state.scrub=null;
+      try{track.releasePointerCapture(event.pointerId)}catch(_){}
+      state.tl=0;
+      const target=moved&&!cancelled?nearest():null;
+      if(moved&&!cancelled){
+        state.justScrubbed=true;
+        setTimeout(()=>{state.justScrubbed=false},0);
+      }
+      if(target&&!target.classList.contains('is-active'))choose(target);
+      else sync(!reduced());
+    };
+    track.addEventListener('pointerup',event=>finish(event,false));
+    track.addEventListener('pointercancel',event=>finish(event,true));
+  }
+  return {state,sync,bindPointer};
+}
+window.COURSES_LIQUID_MOTION=Object.freeze({create:createMotion,contain,reduced});
+
+function items(){return [...document.querySelectorAll('.tabs .tab')]}
 let onNavigate=null;
+const motion=createMotion({
+  getTrack:()=>document.querySelector('.tabs'),
+  items,
+  metrics:item=>({x:item.offsetLeft,w:item.offsetWidth}),
+  itemSelector:'.tab',
+  paint,
+  choose:target=>onNavigate?.(target.dataset.view||'list'),
+  onSettled:flushSettled
+});
+const {state,sync}=motion;
 const settleCallbacks=new Set();
 let settleFrame=0,settleTimer=0;
 
@@ -26,53 +200,6 @@ function afterSettle(callback){
   return ()=>{settleCallbacks.delete(callback)};
 }
 
-function reduced(){
-  return Boolean(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-}
-function items(){return [...document.querySelectorAll('.tabs .tab')]}
-function contain(x,w,sx,minLeft,maxRight){
-  const room=Math.max(1,maxRight-minLeft);
-  let visual=w*sx;
-  const overshootLeft=Math.max(0,minLeft-x);
-  const overshootRight=Math.max(0,x+w-maxRight);
-  visual-=(overshootLeft+overshootRight)*0.6;
-  visual=Math.max(w*0.72,Math.min(visual,room));
-  let center=x+w/2;
-  center=Math.max(minLeft+visual/2,Math.min(maxRight-visual/2,center));
-  return {x:center-w/2,sx:visual/w};
-}
-function rubber(distance,dimension=60){
-  const d=Math.abs(distance);
-  return Math.sign(distance)*(1-1/(d*0.55/dimension+1))*dimension;
-}
-function scrubTarget(){
-  const tabs=items(),track=document.querySelector('.tabs');
-  if(!track||!tabs.length||!state.scrub)return state.tx;
-  const rect=track.getBoundingClientRect();
-  const x=state.scrub.clientX-rect.left-track.clientLeft-state.w/2;
-  const min=tabs[0].offsetLeft;
-  const last=tabs[tabs.length-1];
-  const max=last.offsetLeft+last.offsetWidth-state.w;
-  if(x<min)return min+rubber(x-min);
-  if(x>max)return max+rubber(x-max);
-  return x;
-}
-function nearest(){
-  const center=state.x+state.w/2;
-  let best=null,bestDistance=Infinity;
-  items().forEach(item=>{
-    const distance=Math.abs(item.offsetLeft+item.offsetWidth/2-center);
-    if(distance<bestDistance){bestDistance=distance;best=item}
-  });
-  return best;
-}
-function markUnder(clear=false){
-  const center=state.x+state.w/2;
-  items().forEach(item=>{
-    const under=!clear&&state.lift>0.18&&center>=item.offsetLeft&&center<item.offsetLeft+item.offsetWidth;
-    if(item.classList.contains('is-liquid-under')!==under)item.classList.toggle('is-liquid-under',under);
-  });
-}
 function ensureLensCopies(tabs=items()){
   tabs.forEach(item=>{
     if(item.querySelector('.tab-lens-copy'))return;
@@ -200,118 +327,12 @@ function paint(){
   track.style.setProperty('--nav-liquid-lift',Math.max(0,Math.min(1,lift)).toFixed(3));
   paintLensContent(track,tabs,visualLeft,visualRight,Math.max(0,Math.min(1,lift)),speed);
 }
-function step(time){
-  state.frame=0;
-  const track=document.querySelector('.tabs');
-  if(!track||!track.isConnected)return;
-  const dt=state.last?Math.min(0.032,Math.max(0.001,(time-state.last)/1000)):1/60;
-  state.last=time;
-  if(state.scrub){
-    state.tx=scrubTarget();
-    state.tl=1;
-  }
-  const steps=Math.max(1,Math.ceil(dt/0.008));
-  const h=dt/steps;
-  for(let i=0;i<steps;i+=1){
-    state.vx+=(250*(state.tx-state.x)-24*state.vx)*h;
-    state.x+=state.vx*h;
-    state.vw+=(250*(state.tw-state.w)-24*state.vw)*h;
-    state.w+=state.vw*h;
-    state.vl+=(360*(state.tl-state.lift)-22*state.vl)*h;
-    state.lift+=state.vl*h;
-  }
-  if(!state.scrub&&state.tl===1&&Math.abs(state.tx-state.x)<10)state.tl=0;
-  markUnder();
-  paint();
-  const settled=!state.scrub&&Math.abs(state.tx-state.x)<0.25&&Math.abs(state.vx)<4
-    &&Math.abs(state.tw-state.w)<0.25&&Math.abs(state.tl-state.lift)<0.004&&Math.abs(state.vl)<0.05;
-  if(settled){
-    Object.assign(state,{x:state.tx,vx:0,w:state.tw,vw:0,lift:state.tl,vl:0});
-    paint();
-    markUnder(true);
-    flushSettled();
-    return;
-  }
-  state.frame=requestAnimationFrame(step);
-}
-function sync(animate=true){
-  const active=document.querySelector('.tabs .tab.is-active');
-  if(!active||!active.offsetWidth)return;
-  state.tx=active.offsetLeft;
-  state.tw=active.offsetWidth;
-  if(!animate||!state.ready||reduced()){
-    if(state.frame)cancelAnimationFrame(state.frame);
-    Object.assign(state,{x:state.tx,vx:0,w:state.tw,vw:0,lift:0,vl:0,tl:0,last:0,ready:true,frame:0});
-    paint();
-    markUnder(true);
-    flushSettled();
-    return;
-  }
-  if(Math.abs(state.tx-state.x)<0.25&&Math.abs(state.tw-state.w)<0.25)return;
-  if(Math.abs(state.tx-state.x)>2)state.tl=1;
-  if(!state.frame){
-    state.last=0;
-    state.frame=requestAnimationFrame(step);
-  }
-}
-function start(){
-  if(state.frame)return;
-  state.last=0;
-  state.frame=requestAnimationFrame(step);
-}
 function bind(navigate){
   if(typeof navigate==='function')onNavigate=navigate;
   const track=document.querySelector('.tabs');
   if(!track||track.dataset.liquidBound==='1')return;
   track.dataset.liquidBound='1';
-  track.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary||event.button>0)return;
-    const item=event.target?.closest?.('.tab');
-    if(!item||!item.classList.contains('is-active'))return;
-    if(!state.ready)sync(false);
-    state.scrub={id:event.pointerId,clientX:event.clientX,startX:event.clientX,moved:false};
-    try{track.setPointerCapture(event.pointerId)}catch(_){}
-    state.tl=1;
-    if(reduced()){
-      state.lift=1;
-      paint();
-    }else{
-      start();
-    }
-  });
-  track.addEventListener('pointermove',event=>{
-    const scrub=state.scrub;
-    if(!scrub||event.pointerId!==scrub.id)return;
-    scrub.clientX=event.clientX;
-    if(Math.abs(event.clientX-scrub.startX)>6)scrub.moved=true;
-    if(reduced()){
-      state.x=scrubTarget();
-      markUnder();
-      paint();
-    }else{
-      start();
-    }
-  });
-  const finish=(event,cancelled)=>{
-    const scrub=state.scrub;
-    if(!scrub||event.pointerId!==scrub.id)return;
-    const moved=scrub.moved;
-    state.scrub=null;
-    try{track.releasePointerCapture(event.pointerId)}catch(_){}
-    state.tl=0;
-    const target=moved&&!cancelled?nearest():null;
-    if(moved&&!cancelled){
-      state.justScrubbed=true;
-      setTimeout(()=>{state.justScrubbed=false},0);
-    }
-    if(target&&!target.classList.contains('is-active')){
-      onNavigate?.(target.dataset.view||'list');
-    }else{
-      sync(!reduced());
-    }
-  };
-  track.addEventListener('pointerup',event=>finish(event,false));
-  track.addEventListener('pointercancel',event=>finish(event,true));
+  motion.bindPointer(track);
   window.addEventListener('resize',()=>sync(false),{passive:true});
 }
 function shouldIgnoreClick(){return state.justScrubbed}

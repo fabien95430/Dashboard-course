@@ -107,7 +107,7 @@ test('Familles : demandes avec OpenAI, ChatGPT et refus confirmé, via les modul
   assert.match(source,/COURSES_CHATGPT_INTEGRATION\?\.start\(/);
   assert.match(source,/adminSetRequestStatus\(/);
   assert.doesNotMatch(source,/MutationObserver/);
-  assert.match(read('js/catalog/missing-products-fixes.js'),/window\.COURSES_OPENAI_INTEGRATION=Object\.freeze/);
+  assert.match(read('js/catalog/missing-products-openai.js'),/window\.COURSES_OPENAI_INTEGRATION=Object\.freeze/);
   assert.match(read('js/catalog/missing-products-dishes.js'),/window\.COURSES_CHATGPT_INTEGRATION=Object\.freeze/);
   // Les demandes des familles n'alimentent jamais « À intégrer » de l'administrateur.
   assert.doesNotMatch(source,/writeProducts|writeDishes|COURSES_MISSING_REQUESTS/);

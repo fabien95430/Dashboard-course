@@ -92,7 +92,7 @@ test('les thés gardent leur fil entier avec les profils réduits validés',()=>
   assert.equal(value(images.visualScaleStyle(asset('the-vert'))),0.885);
 });
 test('la liste transmet son contexte compact et les images de fallback le conservent avant insertion',()=>{
-  assert.ok(app.includes('visualScaleStyle?.(source,compact)'));
+  assert.ok(source.includes('const scaleStyle=visualScaleStyle(source,compact)'));
   assert.ok(source.includes("image.dataset.singleProductCompact=compact?'1':'0'"));
   assert.ok(source.includes('items[source]=[metrics.scale,metrics.shiftX,metrics.shiftY]'));
   assert.equal(model().visualScaleStyle(asset('riz-basmati')),'');

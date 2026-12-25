@@ -21,7 +21,7 @@ test('chaque produit du catalogue dispose de son WebP unitaire canonique',()=>{
 test('Ma liste et la fiche plat demandent directement leurs WebP sans délai artificiel',()=>{
   const app=read('js/core/app.js');
   const dishes=read('js/catalog/dishes-ui.js');
-  assert.ok(app.includes(`loading="eager" fetchpriority="'+(compact?'high':'auto')+'" decoding="sync"`));
+  assert.ok(read('js/catalog/product-item-images.js').includes(`loading="eager" fetchpriority="'+(compact?'high':'auto')+'" decoding="sync"`));
   assert.ok(dishes.includes("const ingredientImageSource=name=>'./www/Items/'"));
   assert.ok(dishes.includes("+'.webp';"));
   assert.ok(dishes.includes('loading="eager" fetchpriority="high"'));

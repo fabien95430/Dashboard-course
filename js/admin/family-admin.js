@@ -597,16 +597,20 @@ function onDialogClick(event){
   if(device&&!device.disabled)void disconnect(node,device);
 }
 
-let refreshTimer=0;
-function scheduleRefresh(){
-  clearTimeout(refreshTimer);
-  refreshTimer=setTimeout(()=>{
-    void refresh().then(()=>{
-      const node=document.getElementById('familyAdminDialog');
-      if(node?.open&&node.dataset.view==='families')renderFamilies(node);
-    }).catch(()=>{});
-  },800);
+// Changement signalé en temps réel : une seule relecture 0,8 s plus tard, puis l'écran est redessiné s'il est ouvert.
+function delayedRefresh(reload,dialogId,view,render){
+  let timer=0;
+  return ()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      void reload().then(()=>{
+        const node=document.getElementById(dialogId);
+        if(node?.open&&node.dataset.view===view)render(node);
+      }).catch(()=>{});
+    },800);
+  };
 }
+const scheduleRefresh=delayedRefresh(refresh,'familyAdminDialog','families',node=>renderFamilies(node));
 function init(){
   if(!ensureRow())return;
   renderSummary();
@@ -627,6 +631,8 @@ function init(){
   reload();
 }
 
-window.COURSES_FAMILY_ADMIN=Object.freeze({buildFamilies,statsFor,modifsFor,familyTitle,feedbackDetail,errorDetail,tabBody,open:openFamilies});
+window.COURSES_FAMILY_ADMIN=Object.freeze({buildFamilies,statsFor,modifsFor,familyTitle,feedbackDetail,errorDetail,tabBody,open:openFamilies,
+  // Outils partagés avec le Bureau (js/admin/bureau-ui.js).
+  screen:Object.freeze({access,service,show,copyText,delayedRefresh,SVG_COPY,SVG_DONE})});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

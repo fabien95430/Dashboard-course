@@ -66,7 +66,7 @@ test('Ma liste publie l achat accepté avec sa quantité et l état hors ligne',
 test('P1 termine le découplage des états globaux et demandes manquantes',()=>{
   const app=read('js/core/app.js');
   const missing=read('js/catalog/missing-products-dishes.js');
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   assert.match(app,/new CustomEvent\('courses:status-changed'/);
   assert.match(app,/new CustomEvent\('courses:lock-changed'/);
   assert.match(app,/new CustomEvent\('courses:dialog-opened'/);

@@ -210,11 +210,25 @@ function decorateRendered(){
   if(decorateFrame){cancelAnimationFrame(decorateFrame);decorateFrame=0}
   decorate();
 }
+// Sélecteur Produits / Plats de la fenêtre : js/catalog/catalog-liquid.js, chargé ici si le Catalogue n'a pas encore été ouvert.
+function bindSharedSelector(){
+  if(window.COURSES_SEGMENTED_LIQUID){window.COURSES_SEGMENTED_LIQUID.bindMissing();return}
+  let script=document.querySelector('script[data-catalog-liquid]');
+  if(!script){
+    script=document.createElement('script');
+    script.src='./js/catalog/catalog-liquid.js?v=1088';
+    script.async=false;
+    script.dataset.catalogLiquid='script';
+    document.body.appendChild(script);
+  }
+  script.addEventListener('load',()=>window.COURSES_SEGMENTED_LIQUID?.bindMissing(),{once:true});
+}
 function installStyle(){
   if(document.getElementById('missing-products-popup-ui-style'))return;
   const style=document.createElement('style');
   style.id='missing-products-popup-ui-style';
   style.textContent=`
+    html body #missingProductsDialog{overflow:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;overscroll-behavior:contain!important}
     #missingProductsDialog #missingProductsList[hidden],#missingProductsDialog #missingDishesList[hidden]{display:none!important}
     #missingProductsDialog .missing-products-header{position:relative!important;padding-right:0!important}
     #missingProductsDialog .missing-products-list,#missingProductsDialog .missing-dishes-list{display:block!important;padding:0!important;border:1px solid var(--tile-line,rgba(33,55,40,.035))!important;border-radius:18px!important;background:var(--tile-bg,#fffefb)!important;box-shadow:var(--tile-shadow,none)!important;overflow:hidden!important}
@@ -272,10 +286,12 @@ function bind(){
 }
 
 installStyle();
+if(document.getElementById('missingProductsDialog')?.open)bindSharedSelector();
 document.addEventListener('courses:missing-requests-rendered',decorateRendered);
 document.addEventListener('courses:missing-integration-ui-updated',queueDecorate);
 document.addEventListener('courses:dialog-opened',event=>{
   if(event.detail?.id!=='missingProductsDialog')return;
+  bindSharedSelector();
   const dialog=document.getElementById('missingProductsDialog');
   if(dialog)syncModeSelection(dialog);
   queueDecorate();

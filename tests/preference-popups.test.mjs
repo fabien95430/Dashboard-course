@@ -20,7 +20,7 @@ test('les popups de Réglages partagent une coque iOS et le même défilement in
 });
 
 test('le design moderne des produits manquants ne redéfinit plus les dimensions de la coque extérieure',()=>{
-  const source=read('js/catalog/missing-products-modern.js');
+  const source=read('js/catalog/missing-products-popup-ui.js');
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bwidth:/);
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bheight:/);
   assert.doesNotMatch(source,/#missingProductsDialog\{[^}]*\bmax-height:/);
@@ -119,7 +119,7 @@ test('les notifications finales distinguent succès, suppression et étape d éc
 
 test('la précision image reste séparée du nom et atteint les deux intégrations produit',()=>{
   const missing=read('js/catalog/missing-products-dishes.js');
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   const store=read('js/core/missing-requests-store.js');
   const generator=read('scripts/integrate_product_openai.py');
   assert.match(store,/productImageHints:'courses-missing-product-image-hints-v1'/);
@@ -214,7 +214,7 @@ test('les validations restent dans leur popup tant que celui-ci reste ouvert',()
 
 test('les demandes manquantes affichent catégorie et statut compact sur la même ligne',()=>{
   const missing=read('js/catalog/missing-products-dishes.js');
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.ok(missing.includes("appNotify('Ajout en cours',name);"));
   assert.ok(fixes.includes("const progressLabel=cancelled?'Annulé':failed?'Erreur':'En cours';"));
@@ -238,7 +238,7 @@ test('le popup produits et plats manquants conserve l ouverture native et peut t
 });
 
 test('les décorations du popup sont idempotentes et ne nourrissent plus leurs MutationObserver',()=>{
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.match(fixes,/const progressLabel=cancelled\?'Annulé':failed\?'Erreur':'En cours';/);
   assert.match(fixes,/if\(progress\.textContent!==progressLabel\)progress\.textContent=progressLabel;/);
@@ -300,13 +300,13 @@ test('les feuilles de Réglages touchent les bords iPhone, sans toucher aux safe
 });
 
 test('le titre produits manquants conserve son icône et le style des actions est cohérent',()=>{
-  const source=read('js/catalog/missing-products-dishes.js'),modern=read('js/catalog/missing-products-modern.js');
+  const source=read('js/catalog/missing-products-dishes.js'),settings=read('js/ui/settings-ui.js');
   const html=read('index.html'),notifications=read('js/core/courses-notifications.js');
   assert.match(source,/dialog\.querySelector\('\.missing-products-header \.settings-sheet-title'\)/);
   assert.doesNotMatch(source,/dialogTitle=dialog\.querySelector\('\.missing-products-header h3'\)/);
   assert.match(html,/settings-sheet-title">Connexion Home Assistant<\/span><\/h3>\s*<p class="dialog-intro">/);
   assert.match(html,/<div class="missing-add-actions" hidden>\s*<button id="missingAddCancel" class="secondary" type="button">Annuler<\/button>\s*<button id="addMissingProduct" class="primary" type="button" disabled>Ajouter<\/button>/);
-  assert.doesNotMatch(modern,/missing-products-add|missing-product-row/);
+  assert.doesNotMatch(settings,/missing-products-modern/);
   assert.match(notifications,/Notifications indisponibles : Service Worker non prêt/);
 });
 

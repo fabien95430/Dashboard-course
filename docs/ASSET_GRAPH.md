@@ -10,9 +10,9 @@ Les chemins JS ci-dessous sont relatifs à `index.html`, y compris quand un scri
 
 `js/catalog/catalog.js` charge d’abord `js/ui/app-ui.js` puis `js/core/runtime-features.js`. Après la synchronisation de **Ma liste**, le Catalogue Produits est déclaré prêt sans charger les dépendances des plats. À la première entrée dans Catalogue, `js/catalog/repurchase-soon.js` (moteur des suggestions « À racheter » affichées en tête de Favoris) peut être chargé en parallèle, puis la branche Plats prépare `js/catalog/catalog-quantities.js`, `css/dishes.css`, `css/catalog-liquid.css`, `js/catalog/dishes-ui.js`, `js/catalog/catalog-liquid.js`, `js/catalog/dish-local-images.js` et enfin `js/catalog/dish-added-marker.js`. `css/catalog-liquid.css` importe `css/dish-detail.css`.
 
-`js/core/runtime-features.js` charge `js/catalog/missing-products-fixes.js`, `js/catalog/missing-products-popup-ui.js`, `js/catalog/product-item-images.js`, `js/catalog/meal-planning.js` (Planning des plats, qui ajoute `css/meal-planning.css` à sa première utilisation) et `js/catalog/purchase-intelligence.js`. Les boutons Planning et Historique se rangent dans la tuile `#catalogActions` de `index.html`. `js/catalog/product-item-images.js` ne charge plus l’administration du catalogue et ne décore le Catalogue que lorsqu’il est visible. Quand le lot de visuels Produits actuellement visible est terminé (chargé ou en erreur), il publie `courses:product-images-idle`. `js/catalog/catalog.js` autorise alors `js/catalog/dish-local-images.js` à précharger les visuels Plats un par un et en basse priorité ; l’affichage des cartes Plats reste en `loading="lazy"` et n’est jamais déclenché automatiquement.
+`js/core/runtime-features.js` charge `js/catalog/missing-products-openai.js`, `js/catalog/missing-products-popup-ui.js`, `js/catalog/product-item-images.js`, `js/catalog/meal-planning.js` (Planning des plats, qui ajoute `css/meal-planning.css` à sa première utilisation) et `js/catalog/purchase-intelligence.js`. Les boutons Planning et Historique se rangent dans la tuile `#catalogActions` de `index.html`. `js/catalog/product-item-images.js` ne charge plus l’administration du catalogue et ne décore le Catalogue que lorsqu’il est visible. Quand le lot de visuels Produits actuellement visible est terminé (chargé ou en erreur), il publie `courses:product-images-idle`. `js/catalog/catalog.js` autorise alors `js/catalog/dish-local-images.js` à précharger les visuels Plats un par un et en basse priorité ; l’affichage des cartes Plats reste en `loading="lazy"` et n’est jamais déclenché automatiquement.
 
-`js/ui/settings-ui.js` charge `js/catalog/missing-products-dishes.js` et `js/catalog/missing-products-modern.js`. `js/admin/catalog-product-admin.js` n’est demandé qu’à l’ouverture de la vue **Suppression** du **Catalogue des produits**.
+`js/ui/settings-ui.js` charge `js/catalog/missing-products-dishes.js`. `js/admin/catalog-product-admin.js` n’est demandé qu’à l’ouverture de la vue **Suppression** du **Catalogue des produits**.
 
 ## Règle du Service Worker
 
@@ -49,7 +49,7 @@ Le comportement correspondant reste porté uniquement par les modules actifs dé
 
 ## Demandes manquantes
 
-`js/core/missing-requests-store.js` est la source locale unique pour les produits manquants, les plats manquants, les plats déjà intégrés conservés dans le popup et les précisions de visuel produit. `js/core/app.js`, `js/catalog/missing-products-dishes.js` et `js/catalog/missing-products-fixes.js` consomment cette API sans relire directement ces clés `localStorage`.
+`js/core/missing-requests-store.js` est la source locale unique pour les produits manquants, les plats manquants, les plats déjà intégrés conservés dans le popup et les précisions de visuel produit. `js/core/app.js`, `js/catalog/missing-products-dishes.js` et `js/catalog/missing-products-openai.js` consomment cette API sans relire directement ces clés `localStorage`.
 
 
 ## Frontières des modules UI
@@ -59,6 +59,15 @@ Le comportement correspondant reste porté uniquement par les modules actifs dé
 `js/ui/settings-tab-badge.js` ne gère que le badge Réglages et le badge d’application. Les préférences, la gestion de l’application, la stabilité clavier des popups et la section Administrateur appartiennent à `js/ui/settings-ui.js`.
 
 
-Le module `js/core/courses-notifications.js` est chargé directement par `index.html` avant `js/core/app.js`; il partage le client HA existant et gère exclusivement les souscriptions Web Push des appareils. Les scripts `js/catalog/missing-products-fixes.js` et `js/catalog/missing-products-dishes.js` lui délèguent l'envoi multi-iPhone, sans nouveau WebSocket ni polling.
+Le module `js/core/courses-notifications.js` est chargé directement par `index.html` avant `js/core/app.js`; il partage le client HA existant et gère exclusivement les souscriptions Web Push des appareils. Les scripts `js/catalog/missing-products-openai.js` et `js/catalog/missing-products-dishes.js` lui délèguent l'envoi multi-iPhone, sans nouveau WebSocket ni polling.
 
 Le fond de connexion `welcome-kitchen-sage-v887.webp` est préchargé par `index.html`, peint par `css/styles.css` et conservé dans `CORE_VISUALS` de `sw.js`. Il remplace le décor v855 sans étagère ni plante en haut à droite. Les images `www/startup/launch-*.jpg?v=887` utilisent le même fond pour le lancement iOS.
+
+## Modules partagés (v1088)
+
+- `js/ui/bottom-nav-liquid.js` contient le moteur unique des barres coulissantes (`COURSES_LIQUID_MOTION` : ressort, suivi du doigt, élément visé). `js/catalog/catalog-liquid.js` l'utilise pour les sélecteurs Produits / Plats et ne garde que ses mesures, son trait et son clic. La navigation du bas est toujours chargée avant lui, par `index.html`.
+- `js/catalog/quantity-editor.js` (`COURSES_QUANTITY_EDITOR`), chargé par `index.html` juste avant `js/core/app.js`, possède les unités et le sélecteur de quantité du Catalogue. `js/core/app.js` reste propriétaire des quantités et lui fournit leur lecture et leur enregistrement.
+- `js/catalog/product-item-images.js` construit aussi le visuel d'un produit et son dessin de secours (`COURSES_PRODUCT_IMAGES.sprite`, `bindFallbacks`).
+- `js/ui/app-ui.js` possède le geste « glisser pour supprimer » (`COURSES_SWIPE_DELETE`) de Ma liste et du Planning.
+- `js/admin/family-admin.js` fournit au Bureau les outils communs aux écrans de l'administrateur (`COURSES_FAMILY_ADMIN.screen`) ; il est chargé avant `js/admin/bureau-ui.js`.
+- `js/catalog/missing-products-openai.js` (ancien `missing-products-fixes.js`) suit l'intégration OpenAI des demandes. L'ancien `missing-products-modern.js` est fondu dans `js/catalog/missing-products-popup-ui.js`.

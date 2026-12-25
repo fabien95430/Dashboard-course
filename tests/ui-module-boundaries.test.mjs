@@ -37,11 +37,11 @@ test('les responsabilités extraites ont des propriétaires explicites',()=>{
   assert.match(settingsUi,/const PREFERENCE_DIALOG_SELECTOR=/);
   assert.match(settingsUi,/function initSettingsNavigation\(\)/);
   assert.match(settingsUi,/function initAccountSections\(\)/);
-  const missingFixesAsset=runtime.match(/\.\/js\/catalog\/missing-products-fixes\.js\?v=\d+/)?.[0]||'';
+  const missingFixesAsset=runtime.match(/\.\/js\/catalog\/missing-products-openai\.js\?v=\d+/)?.[0]||'';
   const missingPopupAsset=runtime.match(/\.\/js\/catalog\/missing-products-popup-ui\.js\?v=\d+/)?.[0]||'';
   const productImagesAsset=runtime.match(/\.\/js\/catalog\/product-item-images\.js\?v=\d+/)?.[0]||'';
   const purchaseIntelligenceAsset=runtime.match(/\.\/js\/catalog\/purchase-intelligence\.js\?v=\d+/)?.[0]||'';
-  for(const [asset,label] of [[missingFixesAsset,'missing-products-fixes'],[missingPopupAsset,'missing-products-popup-ui'],[productImagesAsset,'product-item-images'],[purchaseIntelligenceAsset,'purchase-intelligence']])assert.ok(asset,'asset '+label+' introuvable');
+  for(const [asset,label] of [[missingFixesAsset,'missing-products-openai'],[missingPopupAsset,'missing-products-popup-ui'],[productImagesAsset,'product-item-images'],[purchaseIntelligenceAsset,'purchase-intelligence']])assert.ok(asset,'asset '+label+' introuvable');
 });
 
 
@@ -79,10 +79,10 @@ test('P4 conserve un démarrage déterministe puis prépare Produits avant les f
 });
 
 test('le suivi « en cours » des demandes ChatGPT suit un événement du module propriétaire, sans intercepter son clic',()=>{
-  const owner=read('js/catalog/missing-products-dishes.js'),tracker=read('js/catalog/missing-products-fixes.js');
+  const owner=read('js/catalog/missing-products-dishes.js'),tracker=read('js/catalog/missing-products-openai.js');
   assert.match(owner,/new CustomEvent\('courses:chatgpt-integration-requested',\{detail:\{type,id:String\(id\|\|''\)\}\}\)/);
   assert.match(owner,/launchChatGpt\(buildDishPrompt\(item\)\);\s*publishChatGptIntegration\('dish',item\.id\);/);
   assert.match(owner,/launchChatGpt\(buildProductPrompt\(item\)\);\s*publishChatGptIntegration\('product',item\.id\);/);
   assert.match(tracker,/document\.addEventListener\('courses:chatgpt-integration-requested',event=>\{[\s\S]*?setRunning\(type,id,true\);/);
-  assert.doesNotMatch(tracker,/closest\?\.\('\[data-integrate-missing/,'js/catalog/missing-products-fixes.js ne doit plus intercepter les boutons ChatGPT');
+  assert.doesNotMatch(tracker,/closest\?\.\('\[data-integrate-missing/,'js/catalog/missing-products-openai.js ne doit plus intercepter les boutons ChatGPT');
 });

@@ -9,7 +9,7 @@ const rootPath=fileURLToPath(root);
 const read=file=>readFileSync(new URL(file,root),'utf8');
 
 test('un produit manquant utilise le même déclencheur OpenAI et le même relais Home Assistant qu’un plat',()=>{
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   const popup=read('js/catalog/missing-products-popup-ui.js');
   assert.match(fixes,/const PRODUCT_PREFIX='__courses_product__:'/);
   assert.match(fixes,/\[data-openai-missing-product\],\[data-openai-missing-dish\]/);
@@ -20,7 +20,7 @@ test('un produit manquant utilise le même déclencheur OpenAI et le même relai
 });
 
 test('le lancement OpenAI reste visible dans le popup et notifie Courses immédiatement',()=>{
-  const fixes=read('js/catalog/missing-products-fixes.js');
+  const fixes=read('js/catalog/missing-products-openai.js');
   assert.ok(fixes.includes("const progressLabel=cancelled?'Annulé':failed?'Erreur':'En cours';"));
   assert.ok(fixes.includes('if(progress.textContent!==progressLabel)progress.textContent=progressLabel;'));
   assert.ok(fixes.includes('const openAiErrors=new Set();'));
@@ -132,7 +132,8 @@ test('Ma liste reprend la même image unitaire que le Catalogue sans atlas de se
   assert.match(images,/listItems\?\.querySelectorAll\('\.list-row\[data-name\]'\)\.forEach\(card=>decorateCard\(card,true\)\)/);
   assert.match(images,/document\.addEventListener\('courses:list-rendered',scheduleDecorateList\)/);
   assert.doesNotMatch(images,/restoreAtlas|singleProductAtlasSource/);
-  assert.match(app,/const productImageSource=name=>'\.\/www\/Items\/'\+productSlug\(name\)\+'\.webp'/);
+  assert.match(app,/const \{sprite,bindFallbacks:bindProductImageFallbacks\}=window\.COURSES_PRODUCT_IMAGES;/);
+  assert.match(images,/return '\.\/www\/Items\/'\+slugify\(name\)\+'\.webp';/);
   assert.match(app,/bindProductImageFallbacks\(el\)/);
 });
 

@@ -7,6 +7,14 @@ import vm from 'node:vm';
 // Le nombre est un seul article portant « Quantité manuelle v1 : 12 pièces », additionné aux plats à la pièce près.
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const app=read('js/core/app.js');
+// Unités et sélecteur : module réel js/catalog/quantity-editor.js.
+const editor=read('js/catalog/quantity-editor.js');
+function editorUnits(quantities){
+  const context={window:{COURSES_TEXT:{escape:String},COURSES_QUANTITIES:quantities}};
+  vm.runInNewContext(editor,context);
+  const {MANUAL_UNITS,MANUAL_GRAMS_MAX,unitLabel}=context.window.COURSES_QUANTITY_EDITOR;
+  return {MANUAL_UNITS,MANUAL_GRAMS_MAX,manualUnitLabel:unitLabel};
+}
 
 function quantities(info){
   const context={window:{COURSES_LIST:{recipeState:()=>info}},document:{readyState:'loading',addEventListener(){}},
@@ -45,6 +53,7 @@ function list({items=[],online=true}={}){
     window:{},state,norm,console,
     BY_NAME:new Map(['Œufs','Carottes'].map(name=>[norm(name),{name}])),
     manualEntryUnit:name=>name==='Œufs'?'piece':'g',
+    ...editorUnits({getManualEntryUnit:name=>name==='Œufs'?'piece':'g'}),
     catalogQuantityQueue:new Map(),
     itemSummary:item=>String(item?.summary||''),itemUid:item=>String(item?.uid||''),
     isPendingItem:item=>String(item?.status||'needs_action')!=='completed',
@@ -86,10 +95,10 @@ test('0 retire le nombre choisi et les boîtes, jamais les œufs des plats ; plu
 });
 
 test('Catalogue : un tap sur + ouvre le sélecteur des œufs, l\'appui long reste réservé au poids',()=>{
-  assert.match(app,/if\(manualOpensOnTap\(name\)\)\{openProductQuantityEditor\(card,name\);return\}/);
-  assert.match(app,/getManualOpensOnTap\?\.\(name\)/);
-  assert.match(app,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
-  assert.match(app,/piece:Object\.freeze\(\{step:1,max:99,factor:1,label:'œufs'/);
+  assert.match(editor,/if\(manualOpensOnTap\(name\)\)\{openProductQuantityEditor\(card,name\);return\}/);
+  assert.match(editor,/getManualOpensOnTap\?\.\(name\)/);
+  assert.match(editor,/if\(manualEntryUnit\(name\)==='unit'\)return;\s*pointerId=/);
+  assert.match(editor,/piece:Object\.freeze\(\{step:1,max:99,factor:1,label:'œufs'/);
 });
 
 // v948 : jambon, blanc de poulet, pains, wraps et galettes au nombre, par appui long, avec leur mot.
@@ -109,10 +118,7 @@ test('produits au nombre : appui long, départ au paquet, mot propre au produit'
 });
 
 test('le badge et le sélecteur affichent le mot du produit au nombre',()=>{
-  const context={window:{COURSES_QUANTITIES:{getManualCountLabel:name=>name==='Jambon blanc'?'tranches':''}},
-    manualEntryUnit:()=>'piece',console};
-  const start=app.indexOf('const MANUAL_GRAMS_LINE='),end=app.indexOf('function manualGramsOf(',start);
-  vm.runInNewContext(app.slice(start,end)+';this.label=manualUnitLabel;',context);
-  assert.equal(context.label('Jambon blanc'),'tranches');
-  assert.equal(context.label('Œufs'),'œufs');
+  const {manualUnitLabel}=editorUnits({getManualEntryUnit:()=>'piece',getManualCountLabel:name=>name==='Jambon blanc'?'tranches':''});
+  assert.equal(manualUnitLabel('Jambon blanc'),'tranches');
+  assert.equal(manualUnitLabel('Œufs'),'œufs');
 });

@@ -10,13 +10,15 @@ const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 
 function loadBureau(){
   const sandbox={
-    console,COURSES_TEXT,
+    console,COURSES_TEXT,COURSES_CATALOG:{groups:{}},
     document:{readyState:'complete',addEventListener(){},querySelector:()=>null,getElementById:()=>null,documentElement:{dataset:{}}},
     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail}},
-    COURSES_FAMILY_ADMIN:{familyTitle:email=>{const n=String(email||'').split('@')[0];return n?'Famille '+n[0].toUpperCase()+n.slice(1):'Famille'}}
+    COURSES_FAMILY:{displayName:id=>{const n=String(id||'').split('@')[0];return n?n[0].toUpperCase()+n.slice(1):''}}
   };
   sandbox.window=sandbox;
   vm.createContext(sandbox);
+  // Chargés dans l'ordre d'index.html : le Bureau reprend les outils de l'écran Familles.
+  vm.runInContext(read('js/admin/family-admin.js'),sandbox);
   vm.runInContext(read('js/admin/bureau-ui.js'),sandbox);
   return sandbox.COURSES_BUREAU;
 }

@@ -1,4 +1,4 @@
-@import url("./dish-detail.css?v=1068");
+@import url("./dish-detail.css?v=1088");
 
 /* v494 — trait actif uniquement, aucune capsule de fond. */
 .catalog-mode-lens{top:auto!important;bottom:2px!important;height:2px!important;border:0!important;border-radius:1px!important;background:#073e2c!important;box-shadow:none!important;transform:translate3d(var(--catalog-lens-x),0,0) scaleX(var(--catalog-liquid-sx))!important;transition:none!important}
@@ -16,6 +16,13 @@
   display:flex!important;
   align-items:center!important;
   justify-content:flex-end!important;
+  position:static!important;
+  grid-column:2!important;
+  grid-row:2!important;
+  align-self:end!important;
+  min-height:34px!important;
+  margin:10px 0 0!important;
+  gap:0!important;
 }
 .dish-sheet-head .dish-servings>strong{
   color:#334139!important;
@@ -23,6 +30,7 @@
   line-height:1!important;
   font-weight:760!important;
   white-space:nowrap!important;
+  display:none!important;
 }
 
 
@@ -31,10 +39,12 @@
   margin-bottom:8px!important;
   padding-right:174px!important;
   line-height:30px!important;
-  box-sizing:border-box!important;
-  white-space:nowrap!important;
+  box-sizing:border-box;
+  white-space:nowrap;
   overflow:hidden!important;
-  text-overflow:ellipsis!important;
+  text-overflow:ellipsis;
+  content:none!important;
+  display:none!important;
 }
 
 /* v179 — Quantités d'achat lisibles en multiplicateur, sans grammage */
@@ -47,10 +57,10 @@
 .dish-ingredient-check::before{
   content:none!important;
   display:inline!important;
-  color:inherit!important;
-  font-size:.82em!important;
-  line-height:1!important;
-  font-weight:850!important;
+  color:inherit;
+  font-size:.82em;
+  line-height:1;
+  font-weight:850;
 }
 
 @media(max-width:390px){
@@ -90,16 +100,6 @@
   margin-top:10px!important;
   overflow:visible!important;
 }
-.dish-sheet-head .dish-servings{
-  position:static!important;
-  grid-column:2!important;
-  grid-row:2!important;
-  align-self:end!important;
-  min-height:34px!important;
-  margin:10px 0 0!important;
-  gap:0!important;
-}
-.dish-sheet-head .dish-servings>strong{display:none!important}
 .dish-sheet-head .dish-servings-control{
   height:34px!important;
   padding:2px!important;
@@ -118,7 +118,6 @@
   font-size:15px!important;
   line-height:28px!important;
 }
-.dish-sheet-list::before{content:none!important;display:none!important}
 .dish-sheet-list{padding-top:3px!important}
 
 @media(max-width:390px){

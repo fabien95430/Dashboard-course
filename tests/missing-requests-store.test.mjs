@@ -74,7 +74,7 @@ test('la précision image est liée au nom, limitée et nettoyée avec les produ
 });
 
 test('les modules actifs consomment le store sans dupliquer les clés métier',()=>{
-  const app=read('js/core/app.js'),dishes=read('js/catalog/missing-products-dishes.js'),fixes=read('js/catalog/missing-products-fixes.js');
+  const app=read('js/core/app.js'),dishes=read('js/catalog/missing-products-dishes.js'),fixes=read('js/catalog/missing-products-openai.js');
   for(const consumer of [app,dishes,fixes]){
     assert.match(consumer,/COURSES_MISSING_REQUESTS/);
     assert.doesNotMatch(consumer,/courses-missing-products-v1|courses-missing-dishes-v1|courses-missing-product-image-hints-v1/);

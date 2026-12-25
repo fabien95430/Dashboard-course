@@ -1,5 +1,6 @@
 (()=>{
 'use strict';
+/* Intégration OpenAI des demandes manquantes : lancement, suivi (en cours, échec, annulation) et notification de fin. */
 
 const REQUESTS=window.COURSES_MISSING_REQUESTS;
 if(!REQUESTS)throw new Error('Demandes manquantes indisponibles');
