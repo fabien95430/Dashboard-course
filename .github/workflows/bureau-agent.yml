@@ -36,8 +36,12 @@ jobs:
       - name: Installer Claude Code
         run: npm install -g @anthropic-ai/claude-code
 
+      - name: Créer l'utilisateur isolé de l'agent (sans sudo ni accès aux secrets)
+        run: sudo useradd --create-home --shell /bin/bash bureau-agent
+
       - name: Traiter la file du Bureau
         env:
+          BUREAU_AGENT_USER: bureau-agent
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

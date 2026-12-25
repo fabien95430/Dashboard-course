@@ -28,15 +28,25 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
+SCRIPTS = str(ROOT / 'scripts')
+sys.path.insert(0, SCRIPTS)
 sys.dont_write_bytecode = True
+# Chargé depuis main dès le départ : une version modifiée par l'agent n'est jamais exécutée avec les secrets.
+import manage_product_catalog as catalog_tools  # noqa: E402
+
+if __name__ == '__main__':
+    sys.path[:] = [path for path in sys.path if path not in (SCRIPTS, '')]
 
 SUPABASE_URL = 'https://tbzcvyxvoxburuuoodvh.supabase.co'
 STAGES = ('trieur', 'developpeur', 'testeur')
 # Fichiers que l'agent ne doit jamais toucher (règle Bureau d'AGENTS.md).
 FORBIDDEN = ('.github/', 'supabase/', 'AGENTS.md', 'scripts/validate_repo.sh', 'scripts/bureau_agent.py')
 MAX_ITEMS_PER_RUN = 5
-WORK = Path(os.environ.get('RUNNER_TEMP') or tempfile.gettempdir()) / 'bureau'
+# Lisible par l'utilisateur isolé (le dossier personnel du runner ne l'est pas).
+WORK = Path(tempfile.gettempdir()) / 'bureau'
+# Utilisateur sans droits créé par le workflow : il exécute Claude et le code produit par l'agent.
+AGENT_USER = os.environ.get('BUREAU_AGENT_USER', '')
+SANDBOX = Path(tempfile.gettempdir()) / 'bureau-atelier'
 
 
 # ---------- Supabase (clé de service, jamais transmise à Claude) ----------
@@ -144,8 +154,48 @@ def modified_tests(base: str = 'origin/main') -> list[str]:
     return git('diff', '--cached', '--name-only', '--diff-filter=M', base, '--', 'tests/').stdout.split()
 
 
+# ---------- Exécution isolée (Claude, et tout code qu'il a pu écrire) ----------
+def clean_env(claude_token: bool = False) -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items()
+           if key not in ('SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN')}
+    if not claude_token:
+        env.pop('CLAUDE_CODE_OAUTH_TOKEN', None)
+    return env
+
+
+def isolated(command: list[str], claude_token: bool = False, keep_changes: bool = False,
+             timeout: int | None = None) -> subprocess.CompletedProcess:
+    """Lance `command` sans secret, sur une copie du dépôt et sous un autre utilisateur.
+
+    Retirer les variables ne suffit pas : sous le même utilisateur, le code lancé pourrait lire
+    l'environnement de ce script (/proc), utiliser sudo ou poser un hook Git.
+    """
+    env = clean_env(claude_token)
+    if not AGENT_USER:
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            raise RuntimeError('BUREAU_AGENT_USER manquant : exécution refusée sans isolation.')
+        return subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=timeout)
+    subprocess.run(['sudo', '-n', 'rm', '-rf', str(SANDBOX)], check=True)
+    subprocess.run(['cp', '-a', str(ROOT), str(SANDBOX)], check=True)
+    subprocess.run(['sudo', '-n', 'chown', '-R', f'{AGENT_USER}:', str(SANDBOX)], check=True)
+    preserve = ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN'] if claude_token else []
+    try:
+        result = subprocess.run(
+            ['sudo', '-n', '-H', '-u', AGENT_USER, *preserve, 'env', 'PATH=' + env.get('PATH', ''),
+             'LANG=C.UTF-8', 'PYTHONDONTWRITEBYTECODE=1', *command],
+            cwd=SANDBOX, env=env, text=True, capture_output=True, timeout=timeout)
+    finally:
+        # Aucun processus de l'agent ne survit : les commandes Git suivantes portent un jeton.
+        subprocess.run(['sudo', '-n', 'pkill', '-KILL', '-u', AGENT_USER], capture_output=True)
+    if keep_changes:
+        # Fichiers ordinaires seulement (aucun lien), jamais .git.
+        subprocess.run(['rsync', '-rpc', '--delete', '--exclude=/.git', f'{SANDBOX}/', f'{ROOT}/'],
+                       check=True, capture_output=True)
+    return result
+
+
 def validate() -> tuple[bool, str]:
-    result = subprocess.run(['bash', 'scripts/validate_repo.sh'], cwd=ROOT, text=True, capture_output=True)
+    result = isolated(['bash', 'scripts/validate_repo.sh'])
     output = (result.stdout + result.stderr)
     passed = re.findall(r'^# pass (\d+)', output, flags=re.M)
     failed = re.findall(r'^# fail (\d+)', output, flags=re.M)
@@ -156,12 +206,10 @@ def validate() -> tuple[bool, str]:
 
 # ---------- Claude (sans secret dans son environnement) ----------
 def claude(prompt: str, tools: list[str], turns: int) -> str:
-    env = {key: value for key, value in os.environ.items()
-           if key not in ('SUPABASE_SERVICE_ROLE_KEY', 'GITHUB_TOKEN', 'GH_TOKEN', 'ACTIONS_RUNTIME_TOKEN', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN')}
-    result = subprocess.run(
+    result = isolated(
         ['claude', '-p', prompt, '--max-turns', str(turns), '--allowedTools', ','.join(tools),
          '--permission-mode', 'acceptEdits', '--output-format', 'text'],
-        cwd=ROOT, env=env, text=True, capture_output=True, timeout=45 * 60,
+        claude_token=True, keep_changes=True, timeout=45 * 60,
     )
     if result.returncode:
         raise RuntimeError('Claude a échoué : ' + (result.stderr or result.stdout)[-600:])
@@ -315,7 +363,6 @@ def process(row: dict) -> None:
 
 # ---------- Publication (après « Valider » dans le Bureau) ----------
 def bump_versions(files: list[str]) -> int:
-    import manage_product_catalog as catalog_tools
     new_version = catalog_tools.current_version() + 1
     # js/catalog/catalog.js et js/catalog/dish-local-images.js portent la version globale ; js/catalog/catalog-quantities.js suit
     # la version globale dans js/catalog/catalog.js (tests/dish-integrator-structure.test.mjs).

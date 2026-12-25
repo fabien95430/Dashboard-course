@@ -1,3 +1,5 @@
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -216,6 +218,21 @@ test('bureau : orchestrateur sans secret pour Claude, garde-fous et une seule ex
   assert.match(workflow,/concurrency:\s*\n\s*group: bureau-agent\s*\n\s*cancel-in-progress: false/);
   assert.match(workflow,/persist-credentials: false/);
   assert.match(workflow,/fetch-depth: 1/);
+});
+
+test('bureau : la validation exécute le code de l agent sans aucun secret, sous un utilisateur isolé',()=>{
+  const script=read('scripts/bureau_agent.py'),workflow=read('.github/workflows/bureau-agent.yml');
+  assert.match(script,/def validate\(\)[^\n]*\n    result = isolated\(\['bash', 'scripts\/validate_repo\.sh'\]\)/);
+  assert.match(script,/def claude\([^\n]*\n    result = isolated\(/);
+  assert.match(workflow,/useradd --create-home[^\n]* bureau-agent[\s\S]*BUREAU_AGENT_USER: bureau-agent/);
+  const env={...process.env,PYTHONDONTWRITEBYTECODE:'1',SUPABASE_SERVICE_ROLE_KEY:'s1',GITHUB_TOKEN:'s2',CLAUDE_CODE_OAUTH_TOKEN:'s3',BUREAU_AGENT_USER:''};
+  const run=(code,extra)=>spawnSync('python3',['-c','import sys; sys.path.insert(0,sys.argv[1]); import bureau_agent as b; '+code,fileURLToPath(new URL('../scripts',import.meta.url))],{encoding:'utf8',env:{...env,...extra}});
+  const seen=run("print(b.isolated(['env']).stdout)",{GITHUB_ACTIONS:''});
+  assert.equal(seen.status,0,seen.stderr);
+  assert.doesNotMatch(seen.stdout,/SUPABASE_SERVICE_ROLE_KEY|GITHUB_TOKEN|CLAUDE_CODE_OAUTH_TOKEN/);
+  const refused=run("b.isolated(['env'])",{GITHUB_ACTIONS:'true'});
+  assert.notEqual(refused.status,0,'sur GitHub, jamais sans isolation');
+  assert.match(refused.stderr,/exécution refusée sans isolation/);
 });
 
 test('bureau v869 : onglets sans recharger la scène, Supprimer, réessai de publication, titres colorés',()=>{

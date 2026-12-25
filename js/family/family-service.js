@@ -111,6 +111,14 @@ function itemToRow(item,index){
   };
 }
 function sameRow(a,b){return !!a&&!!b&&a.nom===b.nom&&!!a.coche===!!b.coche&&(a.description||null)===(b.description||null)&&Number(a.ordre)===Number(b.ordre)}
+/* Même article changé sur deux téléphones : seuls les champs modifiés ici remplacent ceux du serveur. */
+function mergeItem(item,base,remote){
+  const row=itemToRow(item,0);
+  if(base.nom===row.nom)row.nom=remote.nom;
+  if(!!base.coche===row.coche)row.coche=!!remote.coche;
+  if((base.description||null)===row.description)row.description=remote.description||null;
+  return sameRow(row,itemToRow(item,0))?item:rowToItem(row);
+}
 /* Les nouveaux articles reçoivent un identifiant UUID (clé de la table). */
 function ensureUuids(items){
   let changed=false;
@@ -172,22 +180,21 @@ async function pushList(){
       let rows=local.items.map(itemToRow);
       let changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
       // Article modifié ici mais supprimé ailleurs pendant une coupure : la suppression l'emporte,
-      // l'article n'est pas recréé.
-      const known=changed.filter(row=>serverRows.has(row.id)).map(row=>row.id);
-      if(known.length){
-        const {data:still,error}=await db.from('articles').select('id').in('id',known);
-        if(error)throw error;
+      // l'article n'est pas recréé. Modifié ailleurs : ses changements sont repris avant l'envoi.
+      // Toute la liste est relue : un retrait décale l'ordre des articles suivants, renvoyés eux aussi.
+      if(changed.some(row=>serverRows.has(row.id))){
+        const remote=new Map((await fetchList()).map(row=>[row.id,row]));
         if(generation!==listGeneration)return false;
-        const alive=new Set((still||[]).map(row=>row.id));
-        const gone=new Set(known.filter(id=>!alive.has(id)));
-        if(gone.size){
-          gone.forEach(id=>serverRows.delete(id));
-          saveListBaseline();
-          const kept=ensureUuids((readJson(KEYS.list,[])||[]).filter(item=>!gone.has(item.uid))).items;
-          publishList(kept);
-          rows=kept.map(itemToRow);
-          changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
-        }
+        const gone=new Set([...serverRows.keys()].filter(id=>!remote.has(id)));
+        const before=ensureUuids((readJson(KEYS.list,[])||[]).filter(item=>!gone.has(item.uid))).items;
+        const kept=before.map(item=>serverRows.has(item.uid)?mergeItem(item,serverRows.get(item.uid),remote.get(item.uid)):item);
+        gone.forEach(id=>serverRows.delete(id));
+        // Les ajouts faits ailleurs restent hors de cette base : absents d'ici, ils seraient pris pour des retraits.
+        for(const id of serverRows.keys())serverRows.set(id,remote.get(id));
+        saveListBaseline();
+        if(gone.size||kept.some((item,index)=>item!==before[index]))publishList(kept);
+        rows=kept.map(itemToRow);
+        changed=rows.filter(row=>!sameRow(row,serverRows.get(row.id)));
       }
       const keep=new Set(rows.map(row=>row.id));
       // Un article coché attend son achat : flushPurchases l'efface du serveur une fois l'achat confirmé.
@@ -970,7 +977,8 @@ async function signOut(){
   try{if(deviceChannel)await client?.removeChannel(deviceChannel)}catch(_){}
   try{if(preferencesChannel)await client?.removeChannel(preferencesChannel)}catch(_){}
   listChannel=null;deviceChannel=null;preferencesChannel=null;preferencesChannelUser='';
-  try{await client?.auth.signOut()}catch(_){}
+  // Tout le foyer partage ce compte : seule la session de ce téléphone se ferme.
+  try{await client?.auth.signOut({scope:'local'})}catch(_){}
   removeKey(KEYS.auth);removeKey(KEYS.device);
   clearFamilyLocalData();
   session=null;device=null;serverRows=new Map();
@@ -1016,7 +1024,7 @@ async function adminVerify(password,email=CONFIG.adminEmail){
     if(status===429)throw fail('busy','Trop de tentatives. Réessaie dans quelques minutes.');
     throw fail('unavailable','Service indisponible, réessaie plus tard.');
   }
-  try{await probe.auth.signOut()}catch(_){}
+  try{await probe.auth.signOut({scope:'local'})}catch(_){}
   return {email:account,password:String(password||'')};
 }
 async function adminOverview(credentials){
@@ -1136,7 +1144,7 @@ async function adminSignOut(){
   try{if(adminRequestsChannel)await adminClient?.removeChannel(adminRequestsChannel)}catch(_){}
   adminRequestsChannel=null;
   adminRequestListeners.clear();
-  try{await adminClient?.auth.signOut()}catch(_){}
+  try{await adminClient?.auth.signOut({scope:'local'})}catch(_){}
 }
 
 const api=Object.freeze({

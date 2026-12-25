@@ -122,3 +122,9 @@ test('la synchronisation famille préserve les quantités et l origine dans les 
   const item={uid:'8f1c2d3e-4b5a-4c6d-8e7f-001122334455',summary:'Carottes',status:'needs_action',description};
   assert.deepEqual({...family.rowToItem(family.itemToRow(item,0))},item);
 });
+
+test('déconnexion : seule la session de cet appareil se ferme, jamais celles du foyer ni des autres accès admin',()=>{
+  const calls=read('js/family/family-service.js').match(/auth\.signOut\([^)]*\)/g)||[];
+  assert.equal(calls.length,3);
+  calls.forEach(call=>assert.equal(call,"auth.signOut({scope:'local'})"));
+});

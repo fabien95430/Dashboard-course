@@ -12,7 +12,7 @@ function client(initial=[milk]){
   const store=new Map([['list',initial.map(row=>({uid:row.id,summary:row.nom,status:row.coche?'completed':'needs_action',...(row.description?{description:row.description}:{})}))]]);
   const timers=[];
   const db={from(){return {
-    select(){return {order(){return {async order(){if(beforeRead)await beforeRead();if(!online)return {error:new Error('hors ligne')};return {data:plain(remote)}}}},async in(key,ids){if(!online)return {error:new Error('hors ligne')};return {data:plain(remote.filter(row=>ids.includes(row[key])).map(row=>({id:row.id})))}}}},
+    select(){return {order(){return {async order(){if(beforeRead)await beforeRead();if(!online)return {error:new Error('hors ligne')};return {data:plain(remote)}}}},async in(key,ids){if(!online)return {error:new Error('hors ligne')};return {data:plain(remote.filter(row=>ids.includes(row[key])))}}}},
     async upsert(rows){if(!online)return {error:new Error('hors ligne')};for(const row of plain(rows)){const index=remote.findIndex(item=>item.id===row.id);if(index<0)remote.push(row);else remote[index]=row}return {}},
     delete(){return {async in(key,ids){if(!online)return {error:new Error('hors ligne')};remote=remote.filter(row=>!ids.includes(row.id));return {}}}}
   }}};
@@ -84,6 +84,29 @@ test('famille : un ajout hors ligne et un ajout distant se complètent au retour
   assert.equal(await c.api.pullList(),true);
   assert.deepEqual(c.remote().map(row=>row.nom).sort(),['Lait','Pain','Pomme']);
   assert.deepEqual(c.store.get('list').map(item=>item.summary).sort(),['Lait','Pain','Pomme']);
+});
+test('famille : retirer un article n écrase pas ce qu un autre téléphone a changé sur les suivants',async()=>{
+  const c=client([milk,bread]);c.setOnline(false);
+  c.edit(items=>{items.splice(0,1)});
+  c.setRemote([milk,{...bread,coche:true,description:'Deux baguettes'}]);c.setOnline(true);
+  assert.equal(await c.api.pullList(),true);
+  assert.deepEqual(c.remote(),[{...bread,coche:true,description:'Deux baguettes',ordre:0}]);
+  assert.deepEqual(c.store.get('list'),[{uid:bread.id,summary:'Pain',status:'completed',description:'Deux baguettes'}]);
+});
+test('famille : un article ajouté ailleurs survit au retrait d un autre article ici',async()=>{
+  const c=client([milk,bread]);c.setOnline(false);c.edit(items=>{items.splice(0,1)});
+  const apple={id:'44444444-4444-4444-8444-444444444444',nom:'Pomme',coche:false,description:null,ordre:2};
+  c.setRemote([milk,bread,apple]);c.setOnline(true);
+  assert.equal(await c.api.pullList(),true);
+  assert.deepEqual(c.remote().map(row=>row.nom),['Pain','Pomme']);
+  assert.deepEqual(c.store.get('list').map(item=>item.summary),['Pain','Pomme']);
+});
+test('famille : deux champs d un même article changés sur deux téléphones se complètent',async()=>{
+  const c=client([milk,bread]);c.setOnline(false);
+  c.edit(items=>{items[1].status='completed'});
+  c.setRemote([milk,{...bread,description:'Bien cuit'}]);c.setOnline(true);
+  assert.equal(await c.api.pullList(),true);
+  assert.deepEqual(c.remote()[1],{...bread,coche:true,description:'Bien cuit'});
 });
 test('famille : reprise sans réseau, la liste de l appareil s ouvre sans attendre Supabase',async()=>{
   const begin=source.indexOf('async function startSession(current){'),end=source.indexOf('async function signIn(',begin);
