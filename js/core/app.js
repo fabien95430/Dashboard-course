@@ -2093,7 +2093,8 @@ async function refreshItems(){
     state.items=loadJson(DEMO_KEY,[])||[];
     state.loading=false;state.error='';
     renderSelectionAndList();
-    status('',STATUS_TEXT.demoTitle,STATUS_TEXT.demoDetail);
+    if(state.family)familyStatus();
+    else status('',STATUS_TEXT.demoTitle,STATUS_TEXT.demoDetail);
     return;
   }
   if(!state.entity){

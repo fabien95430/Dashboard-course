@@ -359,7 +359,9 @@ function syncListEmptyState(root){
 }
 function syncListConfirmation(event){
   const title=String(event.detail?.title||'');
-  listEmptyStateConfirmed=title==='Synchronisé'||title==='Mode test';
+  listEmptyStateConfirmed=title==='Synchronisé'||title==='Mode test'
+    // Compte famille : la liste de l'appareil fait foi, même hors ligne.
+    ||title==='Hors ligne'&&document.documentElement.dataset.account==='family';
   syncListEmptyState(document.getElementById('listItems'));
 }
 
