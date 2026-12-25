@@ -42,8 +42,8 @@
     box-shadow:none!important;
     outline:0!important;
     filter:none!important;
-    -webkit-backdrop-filter:none!important;
-    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
   }
   .dish-filter,.dish-filter.is-active{box-shadow:none!important}
   .dishes-grid{-webkit-overflow-scrolling:auto}

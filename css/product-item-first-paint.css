@@ -28,7 +28,7 @@ html .catalog-view{
   grid-template-rows:112px 46px 58px 48px minmax(0,1fr)!important;
   gap:12px!important;
 }
-html .catalog-view>.page-header{order:0!important}
+html .catalog-view>.page-header{order:0}
 html .catalog-view>.catalog-controls{display:contents!important}
 html .catalog-mode-switch{
   /* Grand écran : trait final (108 px) centré sous Produits dès la première image. */
@@ -40,7 +40,7 @@ html .catalog-mode-switch{
   --catalog-lens-content-scale:1;
   --catalog-lens-content-shift:0px;
   position:relative!important;
-  order:1!important;
+  order:1;
   justify-self:center!important;
   box-sizing:border-box!important;
   width:100%!important;
@@ -66,7 +66,7 @@ html .catalog-mode-lens{
   height:2px!important;
   border:0!important;
   border-radius:1px!important;
-  pointer-events:none!important;
+  pointer-events:none;
   transform-origin:center!important;
   transform:translate3d(var(--catalog-lens-x),0,0) scaleX(var(--catalog-liquid-sx))!important;
   transition:none!important;
@@ -94,10 +94,10 @@ html .catalog-mode.is-active{color:#073e2c!important;touch-action:none}
 html .catalog-mode.is-active>span:last-child{font-weight:760!important}
 html .catalog-mode>svg,
 html .catalog-mode-fork{display:none!important}
-html .catalog-view>.page-search{order:2!important}
+html .catalog-view>.page-search{order:2}
 html .catalog-controls>.categories,
 html .catalog-controls>.dish-filters{
-  order:3!important;
+  order:3;
   min-width:0!important;
   align-self:end!important;
   /* 8px réservés au-dessus des filtres : le rail défile (overflow-x), il rognerait sinon
@@ -125,7 +125,7 @@ html .catalog-controls>.categories .cat{
 html .catalog-controls>.categories .cat-label{font-size:15px!important}
 html .catalog-view>#products,
 html .catalog-view>.dishes-grid{
-  order:4!important;
+  order:4;
   grid-row:5!important;
   grid-column:1!important;
   min-height:0!important;

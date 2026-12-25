@@ -2,8 +2,8 @@
    fenêtre Planning. Le bouton du Catalogue qui s'ouvre en tuile est dans css/styles.css (en-tête). */
 
 /* Bande de 7 jours façon calendrier : lettre du jour, puis la date dans un rond. */
-.meal-plan-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.meal-plan-day{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 0;border:0;background:none;color:#1d2a22;font-family:"Baskerville","Iowan Old Style",Georgia,serif}
+.meal-plan-strip{grid-template-columns:repeat(7,minmax(0,1fr))}
+.meal-plan-day{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;border:0;background:none;color:#1d2a22}
 /* Jours en Baskerville, comme tout le reste des fenêtres (Fabien : « même police pour tous »). */
 .settings-sheet .meal-plan-day,.settings-sheet .meal-plan-day :is(small,b){font-family:"Baskerville","Iowan Old Style",Georgia,serif}
 /* Lettres en vert, dates en noir (Fabien). */

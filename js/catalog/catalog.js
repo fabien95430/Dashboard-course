@@ -60,8 +60,8 @@
   const loadDishStyles=()=>{
     if(dishStylesReadyPromise)return dishStylesReadyPromise;
     dishStylesReadyPromise=Promise.all([
-      ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=1088','catalogDishes'),
-      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1088','catalogLiquid')
+      ensureStylesheet('link[data-catalog-dishes]','./css/dishes.css?v=1092','catalogDishes'),
+      ensureStylesheet('link[data-catalog-liquid]','./css/catalog-liquid.css?v=1092','catalogLiquid')
     ]).catch(error=>{
       dishStylesReadyPromise=null;
       throw error;
@@ -100,7 +100,7 @@
   const loadDishLocalImages=()=>{
     if(document.querySelector('script[data-dish-local-images]')){onDishLocalImagesReady();return}
     const images=document.createElement('script');
-    images.src='./js/catalog/dish-local-images.js?v=1091';
+    images.src='./js/catalog/dish-local-images.js?v=1092';
     images.async=false;
     images.dataset.dishLocalImages='script';
     images.addEventListener('load',onDishLocalImagesReady,{once:true});
@@ -131,7 +131,7 @@
     if(window.COURSES_QUANTITIES){loadDishes();return}
     if(document.querySelector('script[data-catalog-quantities]'))return;
     const quantities=document.createElement('script');
-    quantities.src='./js/catalog/catalog-quantities.js?v=1091';
+    quantities.src='./js/catalog/catalog-quantities.js?v=1092';
     quantities.async=false;
     quantities.dataset.catalogQuantities='script';
     quantities.addEventListener('load',loadDishes,{once:true});

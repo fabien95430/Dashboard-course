@@ -1,4 +1,4 @@
-@import url("./dish-detail.css?v=1088");
+@import url("./dish-detail.css?v=1092");
 
 /* v494 — trait actif uniquement, aucune capsule de fond. */
 .catalog-mode-lens{top:auto!important;bottom:2px!important;height:2px!important;border:0!important;border-radius:1px!important;background:#073e2c!important;box-shadow:none!important;transform:translate3d(var(--catalog-lens-x),0,0) scaleX(var(--catalog-liquid-sx))!important;transition:none!important}
@@ -35,13 +35,13 @@
 
 
 .dish-sheet-list::before{
-  min-height:30px!important;
+  min-height:30px;
   margin-bottom:8px!important;
-  padding-right:174px!important;
-  line-height:30px!important;
+  padding-right:174px;
+  line-height:30px;
   box-sizing:border-box;
   white-space:nowrap;
-  overflow:hidden!important;
+  overflow:hidden;
   text-overflow:ellipsis;
   content:none!important;
   display:none!important;
@@ -66,12 +66,12 @@
 @media(max-width:390px){
   .dish-sheet-head .dish-servings{right:11px;bottom:-33px;}
   .dish-sheet-head .dish-servings>strong{font-size:10px!important}
-  .dish-sheet-list::before{padding-right:168px!important;font-size:15px!important}
+  .dish-sheet-list::before{padding-right:168px;font-size:15px}
 }
 @media(max-width:350px){
   .dish-sheet-head .dish-servings>strong{font-size:0!important}
   .dish-sheet-head .dish-servings>strong::after{content:"Personnes";font-size:10px!important}
-  .dish-sheet-list::before{padding-right:124px!important}
+  .dish-sheet-list::before{padding-right:124px}
 }
 @media(prefers-reduced-motion:reduce){
   .catalog-mode,.catalog-mode>span{transition:none!important}
@@ -152,8 +152,8 @@
   border-radius:0!important;
   background:transparent!important;
   box-shadow:none!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
   outline:none!important;
   -webkit-appearance:none!important;
   appearance:none!important;
@@ -172,6 +172,6 @@
 @media(max-width:520px){
   .catalog-view>.dishes-grid{
     padding-bottom:calc(97px + env(safe-area-inset-bottom))!important;
-    scroll-padding-bottom:calc(97px + env(safe-area-inset-bottom))!important;
+    scroll-padding-bottom:calc(97px + env(safe-area-inset-bottom));
   }
 }
