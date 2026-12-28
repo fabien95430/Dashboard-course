@@ -56,7 +56,8 @@ Scripts à exécuter une seule fois, dans l’ordre (SQL Editor › New query �
 - Chaque coché reçoit un identifiant sur le téléphone et part dans une file d’achats (`courses-family-purchase-queue-v1:<famille>`, et en mémoire si le stockage est plein). Le serveur ignore un renvoi du même identifiant : jamais de doublon.
 - L’article coché n’est retiré du serveur qu’après la confirmation de son achat. Après 3 refus du serveur, l’article n’attend plus ; l’achat reste en attente et signalé.
 - Hors ligne, l’achat attend le retour du réseau sans erreur. Un stockage plein ou un refus du serveur est noté dans `erreurs_achats`, résolu quand l’achat arrive.
-- Les tickets de l’Historique reprennent les achats du serveur (`achats`), sans doublon (même identifiant, ou même produit à 5 s près pour les achats d’avant v1029).
+- Les tickets de l’Historique reprennent les achats du serveur (`achats`), sans doublon (même identifiant, ou même produit à 5 s près pour les achats d’avant v1029). L’Historique les demande lui-même une fois chargé (`refreshPurchases`), puis à chaque retour au premier plan.
+- Après une connexion ou une déconnexion, aucune préférence ne part tant que celles du foyer n’ont pas été relues : une coupure ne peut pas effacer le journal partagé.
 
 ## Préférences du compte
 

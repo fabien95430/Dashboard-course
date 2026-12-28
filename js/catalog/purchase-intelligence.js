@@ -1164,6 +1164,8 @@ function init(){
   });
   void warmTripIcons();
   if(SHARED_TODO.connected())void connectShared();
+  // Compte famille : achats du serveur demandés une fois l'écoute en place (sans effet pour l'administrateur).
+  void window.COURSES_FAMILY?.refreshPurchases();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

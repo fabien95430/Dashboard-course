@@ -53,6 +53,8 @@ let session=null,device=null,listChannel=null,deviceChannel=null,preferencesChan
 let serverRows=new Map(),pushTimer=0,pushing=null,pushAgain=false,localTimer=0;
 let listRevision=0,listGeneration=0;
 let preferenceSnapshot='',customizationSnapshot='';
+// Données locales effacées (connexion, déconnexion) : rien ne part avant d'avoir relu celles du foyer.
+let localDataCleared=false;
 
 function readJson(key,fallback=null){try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??fallback}catch(_){return fallback}}
 function writeJson(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(_){return false}}
@@ -330,10 +332,19 @@ async function flushPurchases(){
   return purchaseFlushing;
 }
 /* Achats du foyer enregistrés sur le serveur : ils complètent l'historique des tickets de chaque
-   téléphone (js/catalog/purchase-intelligence.js), sans doublon. */
-async function pullPurchases(){
+   téléphone (js/catalog/purchase-intelligence.js), sans doublon. Ce module, chargé après l'ouverture,
+   les demande lui-même dès qu'il écoute ; une lecture déjà en cours est partagée. */
+let purchasesPulling=null;
+function pullPurchases(){
   const owner=session;
-  if(!owner)return false;
+  if(!owner)return Promise.resolve(false);
+  if(purchasesPulling?.owner===owner)return purchasesPulling.done;
+  const pulling={owner,done:null};
+  purchasesPulling=pulling;
+  pulling.done=readPurchases(owner).finally(()=>{if(purchasesPulling===pulling)purchasesPulling=null});
+  return pulling.done;
+}
+async function readPurchases(owner){
   try{
     const db=await familyClient();
     const since=new Date(Date.now()-PURCHASE_HISTORY_DAYS*864e5).toISOString();
@@ -614,10 +625,11 @@ async function pullPreferences(){
   const server={};
   (custom||[]).forEach(row=>{if(row?.recette_id)server[row.recette_id]=row.donnees});
   customizationSnapshot=stableJson(server);
+  localDataCleared=false;
 }
 async function pushPreferences(){
   const owner=session;
-  if(!owner)return false;
+  if(!owner||localDataCleared)return false;
   // Sérialiser les envois d'un appareil ; les autres appareils sont protégés par le CAS SQL.
   if(preferencesInFlight){await preferencesInFlight;if(session!==owner)return false;return pushPreferences()}
   let release;
@@ -853,6 +865,8 @@ async function revoked(){
 /* ---------- Session ---------- */
 function clearFamilyLocalData(){
   captureCollective();collectiveSync=null;
+  // Références de l'ancienne session : comparées à un appareil vidé, elles feraient effacer les données du foyer.
+  preferenceSnapshot='';customizationSnapshot='';localDataCleared=true;
   [KEYS.list,KEYS.listSync,KEYS.customizations,KEYS.recipesSync,'courses-added-dishes-v1',...PREFERENCE_KEYS,...Object.values(MISSING_KEYS)].forEach(removeKey);
 }
 async function startSession(current){
@@ -1160,7 +1174,7 @@ const api=Object.freeze({
   config:CONFIG,
   events:Object.freeze({list:LIST_EVENT,revoked:REVOKED_EVENT}),
   emailFor,displayName,ensureUuids,rowToItem,itemToRow,customizationPayload,splitCustomizations,
-  signIn,resume,signOut,listChanged,pushList,refreshList:pullList,collectiveNeedsChanged,
+  signIn,resume,signOut,listChanged,pushList,refreshList:pullList,refreshPurchases:pullPurchases,collectiveNeedsChanged,
   registerDevice,listDevices,touchDevice,
   saveSubscription,removeSubscription,countSubscriptions,listSubscriptions,
   sendFeedback,listFeedback,
